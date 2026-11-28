@@ -26,6 +26,10 @@ export const RAPIDS = [ // a stream in a stone tunnel running south (out of the 
 export const RAPID = { speed: 12, deep: 2, air: 2 }; // blocks a second (a Swim creature sprinting at the top makes 10.5, diving 10.5 with kicks: never)
 export const TUNNEL = { x0: 140, x1: 160, z: 16, plugs: [143, 146, 149, 152, 155] }; // the hedge tunnel runs east from its mouth at x0; plugs at those x; the chest room after x1
 export const WIND = { calm: 0.6, min: 2.8, max: 3.6, burn: 1.0 }; // a calm, then a blow of min..max s, the blows taking turns in and out; a plug takes `burn` s to burn through (a wind blowing at you meanwhile blows it back)
+// How the wind is SHOWN (owner 2026-11-29: "the thorns push me back on the third one", nobody saw the wind turn): `n` leaves + streaks
+// racing through the tunnel and `out` blocks beyond its mouth, `leaves` of them leaves; speeds; the sock flaps hard `warn` s before the
+// wind stops blowing in; a backfire is a ball of fire rolling back to the mouth for `roll` s, then the puff
+export const WIND_LOOK = { n: 52, leaves: 30, out: 6, leaf: 9, streak: 16, warn: 0.8, roll: 0.6 };
 export const FALLS = { x: 40, z: 4, w: 7, d: 5, h: 18, fx: 43, hold: 8, melt: 0.12 }; // the ice cliff (w x d, h tall), the falls down its south face at x fx; frozen for `hold` s, then a row melts every `melt` s from the top
 export const FREEZE = { r: 2.2, thaw: 25, far: 22 }; // freezing water: the top within r of where you look; it thaws after `thaw` s or when you are `far` away
 export const BURN = { regrow: 18 }; // burnt brambles and melted ice grow back when you are this far away
@@ -246,7 +250,7 @@ export class FireIceRun {
     // the tunnel: a backfire puffs you back to the mouth and the brambles grow back; leaving it does the same (quietly)
     const T = this.tunnel;
     if (T) {
-      if (this.backfire != null && this.t - this.backfire > 0.35) {
+      if (this.backfire != null && this.t - this.backfire > WIND_LOOK.roll) {
         this.backfire = null; this.regrowTunnel();
         p.pos.set(T.x0 - 1.5, T.g + 1, T.z + 0.5); p.vel.set(0, 0, 0); p.yaw = -Math.PI / 2; p.climbing = false;
         ev.push({ kind: 'whoosh' });

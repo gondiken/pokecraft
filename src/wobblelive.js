@@ -16,7 +16,7 @@ import { SHAFT, dripsAt } from './wayland.js'; // chapter 3: the Drip Tower (pla
 import { SLUICE, rowsShut } from './sluice.js'; // step D: the Sluice Gate (Swim)
 import { THINGS, aimedThing, thingAt } from './things.js'; // step D: things an ability acts on (Dig, Push...)
 import { DIG_PATCH } from './earthworks.js';
-import { windAt, RAPID, WIND } from './fireice.js';
+import { windAt, RAPID, WIND, WIND_LOOK } from './fireice.js';
 import { bouldersAt, smudgeAt } from './slipthrough.js';
 import { ABILITIES } from './abilities.js';
 import { abilitySvg } from './abilityicons.js';
@@ -518,8 +518,13 @@ class FireIce extends Piece {
       cone.rotation.z = Math.PI / 2; cone.position.x = 0.8; this.sock.add(cone);
       const band = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.4, 10, 1, true), new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide })); band.rotation.z = Math.PI / 2; band.position.x = 0.9; this.sock.add(band);
       this.group.add(pole, this.sock); this.pole = pole;
-      this.leaves = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22, 0.14), new THREE.MeshLambertMaterial({ color: 0x7a9a3a, side: THREE.DoubleSide }), 24); this.group.add(this.leaves);
-      this.leafX = Array.from({ length: 24 }, (_, i) => T.x0 - 2 + ((i * 0.618) % 1) * (T.x1 - T.x0 + 4));
+      // owner 2026-11-29 (the wind was easy to miss): many big leaves and white wind streaks race through the tunnel and burst out of
+      // its mouth (or get sucked in), one instanced mesh, coloured per instance; `WIND_LOOK.leaves` leaves, the rest streaks
+      this.leaves = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.34, 0.22), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }), WIND_LOOK.n); this.group.add(this.leaves);
+      const span = T.x1 - T.x0 + 2 + WIND_LOOK.out;
+      this.leafX = Array.from({ length: WIND_LOOK.n }, (_, i) => T.x0 - WIND_LOOK.out + ((i * 0.618) % 1) * span);
+      const c = new THREE.Color();
+      for (let i = 0; i < WIND_LOOK.n; i++) this.leaves.setColorAt(i, c.set(i < WIND_LOOK.leaves ? (i % 3 ? 0x6f9a2e : 0xa8782e) : 0xf4fbff));
     }
     // foam on the rapids
     this.foam = w.fireice.rapids.map(r => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.06, 0.12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }), 30); this.group.add(m); return { r, m }; });
@@ -569,24 +574,37 @@ class FireIce extends Piece {
     this.fires = this.fires.filter(f => this.clock - f.t < (f.life ?? 1.1));
     let n = 0;
     const lean = windAt(R.t).way;
-    for (const f of this.fires) for (let k = 0; k < 5 && n < 40; k++, n++) {
+    for (const f of this.fires) for (let k = 0; k < (f.roll ? 9 : 5) && n < 40; k++, n++) {
       if (f.tunnel) f.lean = lean;
       const a = this.clock - f.t, life = f.life ?? 1.1, s = Math.max(0.05, f.life ? 1 : 1 - a / life) * (0.7 + ((k * 0.37) % 0.6));
+      if (f.roll) { // the backfire: a big ball of flames rolling back to the mouth
+        const u = Math.min(1, a / WIND_LOOK.roll), big = 1.6;
+        d.position.set(f.roll.from + (f.roll.to - f.roll.from) * u + Math.sin(k * 2.1 + this.clock * 20) * 0.35, f.y + 0.2 + Math.cos(k * 1.3 + this.clock * 17) * 0.4, f.z + Math.cos(k * 1.7) * 0.3);
+        d.rotation.set(0, 0, 0.9); d.scale.setScalar(big * (0.7 + ((k * 0.37) % 0.6))); d.updateMatrix(); this.flameMesh.setMatrixAt(n, d.matrix); continue;
+      }
       d.position.set(f.x + Math.sin(k * 2.1) * 0.3 + f.lean * a * 1.6, f.y + a * 0.8 + ((k * 0.29) % 0.4), f.z + Math.cos(k * 1.7) * 0.3);
       d.rotation.set(0, 0, -f.lean * 0.7); d.scale.set(s, s * (1 + Math.sin(this.clock * 18 + k) * 0.2), s); d.updateMatrix(); this.flameMesh.setMatrixAt(n, d.matrix);
     }
     this.flameMesh.count = n; this.flameMesh.visible = n > 0; this.flameMesh.instanceMatrix.needsUpdate = true;
-    // the wind: the windsock and the leaves
+    // the wind: the windsock, the leaves and the streaks
     const T = w.fireice.tunnel;
     if (T && this.sock) {
-      const wind = windAt(R.t), way = wind.way;
+      const wind = windAt(R.t), way = wind.way, L = WIND_LOOK;
+      const turning = way > 0 && wind.left < L.warn; // (about to stop and blow at you: the sock flaps hard)
       this.sockYaw = (this.sockYaw ?? 0) + (((way < 0 ? Math.PI : 0)) - (this.sockYaw ?? 0)) * Math.min(1, dt * 4);
-      this.sock.rotation.set(0, this.sockYaw, way === 0 ? -1.1 : -0.1 + Math.sin(this.clock * 9) * 0.06);
+      this.sock.rotation.set(0, this.sockYaw + (turning ? Math.sin(this.clock * 23) * 0.35 : 0), way === 0 ? -1.1 : -0.1 + Math.sin(this.clock * (turning ? 20 : 9)) * (turning ? 0.25 : 0.06));
+      const lo = T.x0 - L.out, span = T.x1 - T.x0 + 2 + L.out;
       this.leafX.forEach((x0, i) => {
-        this.leafX[i] += way * dt * 6;
-        if (this.leafX[i] > T.x1 + 2) this.leafX[i] -= T.x1 - T.x0 + 4; if (this.leafX[i] < T.x0 - 2) this.leafX[i] += T.x1 - T.x0 + 4;
-        d.position.set(this.leafX[i], T.g + 1.2 + ((i * 0.53) % 0.9) + Math.sin(this.clock * 5 + i) * 0.1, T.z + 0.2 + ((i * 0.71) % 0.6));
-        d.rotation.set(this.clock * 3 + i, i, way * 0.5); d.scale.setScalar(way === 0 ? 0 : 1); d.updateMatrix(); this.leaves.setMatrixAt(i, d.matrix);
+        const streak = i >= L.leaves;
+        this.leafX[i] += way * dt * (streak ? L.streak : L.leaf) * (0.8 + ((i * 0.41) % 0.4));
+        if (this.leafX[i] > lo + span) this.leafX[i] -= span; if (this.leafX[i] < lo) this.leafX[i] += span;
+        const x = this.leafX[i], outside = Math.max(0, T.x0 - x); // (outside the mouth they fan out)
+        const fz = ((i * 0.71) % 1) - 0.5, fy = (i * 0.53) % 1;
+        d.position.set(x, T.g + 1.15 + fy * 1.5 + outside * 0.12 * fy + (streak ? 0 : Math.sin(this.clock * 6 + i) * 0.12), T.z + 0.5 + fz * (0.8 + outside * 0.9));
+        if (streak) { d.rotation.set(Math.PI / 2, 0, 0); d.scale.set(4 + (i % 3), 0.12, 1); }
+        else { d.rotation.set(this.clock * 4 + i, i, way * 0.5); d.scale.setScalar(1); }
+        if (way === 0) d.scale.setScalar(0);
+        d.updateMatrix(); this.leaves.setMatrixAt(i, d.matrix);
       });
       this.leaves.instanceMatrix.needsUpdate = true;
     }
@@ -616,7 +634,7 @@ class FireIce extends Piece {
   event(e) {
     const say = t => this.game.ui?.toast(t), snd = n => { try { sound.play(n); } catch { /* optional */ } };
     if (e.kind === 'burnt' || e.kind === 'melted') { snd('fx:fire'); this.fires.push({ x: e.x + 0.5, y: e.y + 0.3, z: e.z + 0.5, t: this.clock, lean: 0 }); }
-    else if (e.kind === 'backfire') { snd('fx:fire'); this.fires = this.fires.filter(f => !f.tunnel); this.fires.push({ x: e.x + 0.5, y: this.s.world.fireice.tunnel.g + 1.3, z: e.z + 0.5, t: this.clock, lean: -1 }); }
+    else if (e.kind === 'backfire') { snd('fx:fire'); const T = this.s.world.fireice.tunnel; this.fires = this.fires.filter(f => !f.tunnel); this.fires.push({ x: e.x + 0.5, y: T.g + 1.3, z: e.z + 0.5, t: this.clock, lean: -1, life: WIND_LOOK.roll + 0.3, roll: { from: e.x + 0.5, to: T.x0 - 1.5 } }); } // (a ball of fire rolls back out of the tunnel at you)
     else if (e.kind === 'lit') { snd('fx:fire'); this.fires.push({ x: e.x + 0.5, y: e.y + 0.3, z: e.z + 0.5, t: this.clock, lean: 0, life: WIND.burn, tunnel: true }); }
     else if (e.kind === 'whoosh') { snd('pumpkinsplat'); whyOnce(this.game, 'wind', 'Whoosh! The wind blew the fire back at you.'); }
     else if (e.kind === 'frozen' || e.kind === 'falls') { snd('fx:ice'); this.s.puff({ x: e.x + 0.5, y: e.y + 1, z: e.z + 0.5, colour: 0xd6f4ff }, 1); }
