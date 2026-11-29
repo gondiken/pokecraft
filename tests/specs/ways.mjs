@@ -41,7 +41,19 @@
 //   pass:   real keys: a pencil house's faded wall as Antsy (why, the card, Swap to Flipsy: it wades through); the Sliding Smudge: straight
 //           in = inked in, back to the start; drifting with the patch = through (ways-faded-*.png, ways-smudge*.png)
 //   slipipad: the crack and the faded wall with the joystick and a tap on Swap
-//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|pose|fight|ipad|closed
+//   step D, night 2026-11-29/30, pair 1: Zap and Sprint (zapsprint.js)
+//   bots:   + runZap (the shed, the fan and the sky bridge only for zappers; the Spark Gate: zap + swap + sprint always, swapping 1 s
+//           late / walking / alone never) and runSprint (the tumble bridge and the slam huts only for sprinters; the Tumble Run: jumping
+//           each hurdle at the right moment always, never jumping / bunny-hopping / jumping at the hurdle / far too soon never)
+//   zap:    real keys: the tin shed as Sproutle (no word, why, the card, Swap to Ampup, "Zap!", the door slides up, in; it runs down and
+//           shuts once you are out); the fan (its wind up past the clouds onto the ice cliff); the sky bridge (planks slide out); the
+//           Spark Gate (Ampup alone: the dark reaches the gate first; zap, F to Vroomlet, Shift + W: through) (ways-shed-*.png,
+//           ways-fan-*.png, ways-skybridge.png, ways-gate-*.png)
+//   sprint: real keys: a slam hut as Sproutle (the door slides shut first, the card), Swap to Vroomlet, Shift + W: in; the tumble
+//           bridge (Ampup is puffed back, Vroomlet across); the Tumble Run (never jumping: caught; jumping each hurdle: across)
+//           (ways-slam-*.png, ways-tumble-*.png, ways-tumblerun-across.png)
+//   zapipad: the shed and a slam hut with taps on the action button and Swap, the joystick (pushed all the way = run)
+//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|pose|fight|ipad|closed
 import path from 'node:path';
 import { devices } from 'playwright';
 import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
@@ -87,7 +99,7 @@ export default async function ({ browser, base, t }) {
     t.ok(seen.join() === 'false,false,true' && h2.tries(place.id) === 2 && !h3.shown(place.id), `the hint only after trying: walking in 3 times (${seen}), or staying ${P.HINT.every} s counts one more (${h2.tries(place.id)} after 10 s), never while you can (${h3.tries(place.id)})`);
     const E = await (await import('../wobblenode.mjs')).wobbleEnv(), ids = E.w.needPlaces.map(q => `${q.id}:${q.needs}`).join();
     const ceil = E.w.flyCeiling, tops = E.w.spots.map(q => `${q.id} ${q.top}`).join(', ');
-    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
+    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
       `places: ${ids}; one cloud ceiling for wings at ${ceil} (owner 2026-11-14): the crags' tops and the tower's roof (${W.SHAFT.roof + 1}) above it, the clouds under it and over a jump (${tops})`);
     const TH = await import('../../src/things.js'), K = await import('../../src/earthworks.js'), A = await import('../../src/abilities.js');
     const kinds = Object.entries(TH.THINGS).map(([k, v]) => `${k}:${v.needs}/${v.how}`).join(' ');
@@ -98,7 +110,11 @@ export default async function ({ browser, base, t }) {
   }
 
   if (want('bots')) {
-    const { runTower, runSluice, runSpots, runCurrents, runDig, runPush, runBurn, runFreeze, runSqueeze, runPass } = await import('../waysbots.mjs');
+    const { runTower, runSluice, runSpots, runCurrents, runDig, runPush, runBurn, runFreeze, runSqueeze, runPass, runZap, runSprint } = await import('../waysbots.mjs');
+    { const za = await runZap(), sr = await runSprint(), g5 = (o, k) => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
+      const in5 = (o, re) => [...new Set(Object.entries(o).filter(([k, v]) => re.test(k) && v).map(([k]) => k.split('.')[1].split('@')[0]))].join(', ');
+      t.ok(!za.problems.length, `Zap, 60 · 20 fps: into the shed: ${in5(za.out, /^shed/)} only; up the fan: ${in5(za.out, /^fan/)} only; across the sky bridge: ${in5(za.out, /^skybridge/)} only; the Spark Gate: zap + swap + sprint ${g5(za.out, 'gate.skilled')} (${za.out['gate.skilled@60'].times} s), Metal + Parkour ${g5(za.out, 'gate.parkour')}, swapping 0.4 s late ${g5(za.out, 'gate.late')}, 1 s late ${g5(za.out, 'gate.slow')}, walking ${g5(za.out, 'gate.walk')}, the zapper alone ${g5(za.out, 'gate.zapperOnly')}, the sprinter alone ${g5(za.out, 'gate.sprinterOnly')}, zap + flier ${g5(za.out, 'gate.zapFlier')} ${za.problems.join('; ')}`);
+      t.ok(!sr.problems.length, `Sprint, 60 · 20 fps: across the tumble bridge: ${in5(sr.out, /^tumble1/)} only; into the slam huts: ${in5(sr.out, /^slam/)} only; the Tumble Run: skilled ${g5(sr.out, 'tumblerun.skilled')} (${sr.out['tumblerun.skilled@60'].times} s), Tightropa ${g5(sr.out, 'tumblerun.parkour')}, a kid jumping 4.5 before each hurdle ${g5(sr.out, 'tumblerun.kid')}, never jumping ${g5(sr.out, 'tumblerun.noJump')}, bunny-hopping ${g5(sr.out, 'tumblerun.hop')}, jumping at the hurdle ${g5(sr.out, 'tumblerun.late')}, far too soon ${g5(sr.out, 'tumblerun.early')}, without Sprint ${g5(sr.out, 'tumblerun.runner')} / ${g5(sr.out, 'tumblerun.flier')} / ${g5(sr.out, 'tumblerun.climber')} ${sr.problems.join('; ')}`); }
     const sq = await runSqueeze(), pa = await runPass(), g3 = (o, k) => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
     const in3 = (o, re) => [...new Set(Object.entries(o).filter(([k, v]) => re.test(k) && v).map(([k]) => k.split('.')[1].split('@')[0]))].join(', ');
     t.ok(!sq.problems.length, `Squeeze, 60 · 20 fps: into the cracked rocks: ${in3(sq.out, /^cracked/)} only; the Boulder Run: hiding in the cracks ${g3(sq.out, 'run.skilled')} (${sq.out['run.skilled@60'].times} s), Wobblock ${g3(sq.out, 'run.slime')}, straight up ${g3(sq.out, 'run.naive')}, without Squeeze ${g3(sq.out, 'run.ghost')} / ${g3(sq.out, 'run.climber')} / ${g3(sq.out, 'run.flier')} ${sq.problems.join('; ')}`);
@@ -744,6 +760,180 @@ export default async function ({ browser, base, t }) {
       t.ok(done.z > M.room + 0.5, `the Sliding Smudge as Flipsy, drifting along with each rubbed-out patch: through all three inked walls to the chest (z ${done.z.toFixed(1)})`);
     }
     t.ok(!page.errors.length, `${tag}squeeze / pass: no page errors (${page.errors.join('; ')})`);
+    await page.context().close();
+  }
+
+  // step D, night 2026-11-29/30, pair 1: Zap and Sprint (zapsprint.js) with real keys through the game's own loop (desktop, then iPad)
+  if (want('zap') || want('sprint') || want('zapipad')) for (const dev of [(want('zap') || want('sprint')) && null, want('zapipad') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
+    const ipad = !!dev, tag = ipad ? 'iPad: ' : '';
+    const page = await openGame(browser, base, { query: '?preview', ...(dev ? { contextOptions: devices[dev] } : {}) });
+    await newGame(page, 0);
+    await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = [S.makeCreature('sproutle', 30), S.makeCreature('ampup', 30), S.makeCreature('vroomlet', 30)]; });
+    await intoWobble(page, { creature: true });
+    const act = () => page.evaluate(() => window.pokecraft.touch?.cur?.().act.label ?? '');
+    const press = async () => { if (ipad) await page.tap('#btn-act'); else await page.keyboard.press('KeyE'); await frames(page, 3); };
+    const swap = async () => { if (ipad) await page.tap('#btn-place'); else await page.keyboard.press('KeyF'); await frames(page, 3); };
+    const look = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.player.lookAt({ x, y, z }), [x, y, z]);
+    const zi = () => page.evaluate(() => window.pokecraft.gymLive.of('part:wobble').info());
+    const block = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), [x, y, z]);
+    const as = async sp => { for (let k = 0; k < 3 && (await be(page)).species !== sp; k++) await page.keyboard.press(['Digit1', 'Digit2', 'Digit3'][['sproutle', 'ampup', 'vroomlet'].indexOf(sp)]).then(() => frames(page, 3)); };
+    const Z = await page.evaluate(() => { const z = window.pokecraft.world.zapsprint; return { machines: z.machines.map(m => ({ id: m.id, kind: m.kind, coils: m.coils, cells: m.cells, room: m.room, g: m.g, lift: m.lift })), slams: z.slams.map(h => ({ id: h.id, plate: h.plate, door: h.door, room: h.room, g: h.g, cells: h.cells })), tumbles: z.tumbles.map(d => ({ id: d.id, from: d.from, back: d.back, islet: d.islet, hurdles: d.hurdles })) }; });
+    const M = id => Z.machines.find(m => m.id === id);
+    let cdp = null, joy = null;
+    if (ipad) { cdp = await page.context().newCDPSession(page); joy = await page.evaluate(() => { const r = document.getElementById('joystick').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); }
+    const hold = async (on, run = false) => { // walk (W) or run (Shift + W) forward; on the iPad the joystick pushed up (all the way = run)
+      if (!ipad) { if (on) { if (run) await page.keyboard.down('Shift'); await page.keyboard.down('w'); } else { await page.keyboard.up('w'); await page.keyboard.up('Shift'); } return; }
+      if (on) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: joy[0], y: joy[1], id: 1 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: joy[0], y: joy[1] - (run ? 110 : 30), id: 1 }] }); }
+      else await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    if (want('zap') || ipad) {
+      // the tin shed as Sproutle: no word at its coil, a press says why; after 3 tries the card; Swap to Ampup: "Zap!"; the door slides up
+      const S = M('shed'), c = S.coils[0], stand = [c[0] - 0.5, S.g + 1, c[2] + 2.6, 0, -0.3];
+      await tries(page, stand, 3);
+      await put(page, ...stand); await frames(page, 2); await look(c[0] + 0.5, c[1] + 0.5, c[2] + 0.5); await frames(page, 2);
+      const a0 = await act(); await press();
+      const why = await toasts(page), n0 = await need(page);
+      t.ok(a0 === '' && /machine/i.test(why) && n0.card && n0.text === 'Needs Zap' && n0.lit === 'Ampup', `${tag}the tin shed's coil as Sproutle: no word ("${a0}"), a press says why ("${why}"), after 3 tries "${n0.text}" with ${n0.lit} lit`);
+      await shot(page, `ways-${ipad ? 'ipad-' : ''}shed-without.png`);
+      await swap(); await look(c[0] + 0.5, c[1] + 0.5, c[2] + 0.5); await frames(page, 2);
+      const a1 = await act(), who = (await be(page)).species;
+      await press(); await frames(page, 2);
+      const i1 = await zi();
+      await shot(page, `ways-${ipad ? 'ipad-' : ''}shed-zapped.png`);
+      const [dx, dy, dz] = S.cells[0];
+      t.ok(who === 'ampup' && a1 === 'Zap!' && i1.zapsprint.machines.shed > 6 && await block(dx, dy, dz) === 0, `${tag}Swap goes straight to Ampup; the button says "${a1}"; a press zaps the coil (charge ${i1.zapsprint.machines.shed} s, a bolt ${i1.bolt}) and the door slides up`);
+      await put(page, dx + 0.5, S.g + 1, dz + 2.5, 0, -0.1); await frames(page, 2);
+      await hold(true); const inside = await poll(page, `g.player.pos.z < ${S.room.z1 + 0.6} && g.player.pos.z`); await hold(false); await frames(page, 3);
+      t.ok(inside, `${tag}walked in through the open door (z ${inside?.toFixed?.(1)}), the chest inside`);
+      if (!ipad) {
+        // it runs down: lamps go out one by one, the door stays open while you are inside (push bar), slides shut once you are out
+        await page.evaluate(() => { window.pokecraft.world.trials.zapsprint.machine('shed').c = 0.4; }); await frames(page, 6);
+        const still = await block(dx, dy, dz);
+        await put(page, dx + 0.5, S.g + 1, dz + 4.5, Math.PI, -0.1); await frames(page, 6);
+        await shot(page, 'ways-shed-rundown.png');
+        const shut = await block(dx, dy, dz);
+        t.ok(still === 0 && shut !== 0, `the shed's charge runs down: open while you are inside (block ${still}), shut once you are out (block ${shut})`);
+      }
+    }
+    if (want('zap') && !ipad) {
+      await as('ampup');
+      // the fan: zap its coil, step over it, its wind carries you up past the cloud ceiling; step onto the ice cliff
+      const F = M('fan'), c = F.coils[0], l = F.lift;
+      await put(page, c[0] + 0.5, F.g + 1, c[2] + 3, 0, -0.3); await frames(page, 2); await look(c[0] + 0.5, c[1] + 0.5, c[2] + 0.5); await frames(page, 2);
+      await press();
+      await put(page, l.x[0] + 1, F.g + 1, l.z[1] + 3.5, 0, -0.1); await frames(page, 2);
+      await page.keyboard.down('w'); await poll(page, `g.player.pos.z < ${l.z[1] + 0.9} && 1`); await page.keyboard.up('w');
+      const up = await poll(page, `g.player.pos.y > ${l.y[0] + 8} && g.player.pos.y`);
+      await page.evaluate(() => { window.pokecraft.player.pitch = -0.6; }); await frames(page, 2);
+      await shot(page, 'ways-fan-rising.png');
+      await poll(page, `g.player.pos.y > ${l.y[1] - 1.2} && 1`);
+      await page.keyboard.down('w'); const top = await poll(page, `g.player.onGround && g.player.pos.z < ${l.z[0] - 0.5} && g.player.pos.y`); await page.keyboard.up('w'); await frames(page, 3);
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = Math.PI; p.pitch = -0.5; }); await frames(page, 3);
+      await shot(page, 'ways-fan-top.png');
+      t.ok(up && top >= 29.9, `the fan: zapped, its wind lifts Ampup (y ${up?.toFixed?.(1)}) up past the cloud ceiling onto the ice cliff's top (y ${top})`);
+      // the sky bridge: from the Cloud Stairs' top, zap its coil: the planks slide out over the gap; walk across to the islet
+      const B = M('skybridge'), bc = B.coils[0];
+      await put(page, 177.5, 32, 32.5, Math.PI, -0.2); await frames(page, 2);
+      const gap0 = await block(177, 31, 40);
+      await look(bc[0] + 0.5, bc[1] + 0.5, bc[2] + 0.5); await frames(page, 2); await press();
+      const gap1 = await block(177, 31, 40);
+      await page.evaluate(() => { window.pokecraft.player.yaw = Math.PI; window.pokecraft.player.pitch = -0.25; }); await frames(page, 3);
+      await shot(page, 'ways-skybridge.png');
+      await page.keyboard.down('w'); const across = await poll(page, `g.player.onGround && g.player.pos.z > 49.5 && g.player.pos.y > 31.5 && g.player.pos.z`); await page.keyboard.up('w'); await frames(page, 2);
+      t.ok(gap0 === 0 && gap1 !== 0 && across, `the sky bridge: no bridge (block ${gap0}) until Ampup zaps its coil, then planks (block ${gap1}); across to the islet (z ${across?.toFixed?.(1)})`);
+      // the Spark Gate: zap, then run as Ampup: the dark reaches the gate first; zap, F to Vroomlet at once, sprint: through
+      const G = M('sparkgate'), gc = G.coils[0], gx = G.cells[0][0];
+      const gate = async swapIt => {
+        await as('ampup');
+        await page.evaluate(() => { const r = window.pokecraft.world.trials.zapsprint; r.machine('sparkgate').c = 0; });
+        await put(page, 75.2, G.g + 1, 39.6, Math.PI / 2, -0.2); await frames(page, 6);
+        await look(gc[0] + 0.5, gc[1] + 0.5, gc[2] + 0.5); await frames(page, 1); await press();
+        if (swapIt) await page.keyboard.press('KeyF');
+        await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = Math.PI / 2; p.pitch = -0.05; });
+        await hold(true, true);
+        if (swapIt) { await poll(page, `g.player.pos.x < 62 && 1`); await shot(page, 'ways-gate-run.png'); }
+        const end = await poll(page, `(g.player.pos.x < ${gx} && 'in') || (g.world.trials.zapsprint.machine('sparkgate').c === 0 && g.player.pos.x > ${gx + 0.4} && 'shut')`);
+        await hold(false); await frames(page, 2);
+        return { end, who: (await be(page)).species, x: await page.evaluate(() => window.pokecraft.player.pos.x) };
+      };
+      const g1 = await gate(false);
+      await shot(page, 'ways-gate-shut.png');
+      const g2 = await gate(true);
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = Math.PI / 2; p.pitch = -0.4; }); await frames(page, 3);
+      await shot(page, 'ways-gate-through.png');
+      t.ok(g1.end === 'shut' && g2.end === 'in' && g2.who === 'vroomlet', `the Spark Gate: Ampup zaps and runs: the dark reaches the gate first (${g1.end} at x ${g1.x.toFixed(1)}); zap, F to ${g2.who} at once, Shift + W: through (${g2.end})`);
+    }
+    if (want('sprint') || ipad) {
+      // a slam hut as Sproutle: over the gold plate, the door slides down before it gets there; after 3 tries the card; Swap to Vroomlet; through
+      await as('sproutle');
+      const H = Z.slams.find(h => h.id === 'slam2'), [px, pz] = H.plate, behind = [px + 4.5, 11, pz + 0.5, Math.PI / 2, -0.1];
+      await tries(page, behind, 3);
+      const run = async () => {
+        await page.evaluate(() => { const g = window.pokecraft, r = g.world.trials.zapsprint; for (const s of r.slams) s.since = -99; window.__dash = 0; const f = () => { window.__dash = Math.max(window.__dash, g.player.dash ?? 0); if (window.__dash < 1) requestAnimationFrame(f); }; f(); });
+        await put(page, ...behind); await frames(page, 4);
+        await hold(true, true);
+        const r = await poll(page, `(g.player.pos.x < ${H.room.x1 + 1} && 'in') || (g.player.pos.x < ${px} && !g.world.trials.zapsprint.slams[1].on && 'shut')`);
+        await hold(false); await frames(page, 2);
+        return r;
+      };
+      const r0 = await run(), n0 = await need(page);
+      await shot(page, `ways-${ipad ? 'ipad-' : ''}slam-shut.png`);
+      t.ok(r0 === 'shut' && n0.card && n0.text === 'Needs Sprint' && n0.lit === 'Vroomlet', `${tag}a slam hut as Sproutle: over the plate, the door slides shut before it gets there (${r0}); "${n0.text}" with ${n0.lit} lit`);
+      await swap();
+      const who = (await be(page)).species, r1 = await run(), d1 = await page.evaluate(() => window.__dash);
+      t.ok(who === 'vroomlet' && r1 === 'in' && d1 > 0.9, `${tag}Swap to ${who}; running (${ipad ? 'the joystick pushed all the way' : 'Shift + W'}) it builds up speed (run-up ${d1.toFixed(2)}) and gets in before the door shuts (${r1})`);
+      if (!ipad) { await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = -Math.PI / 2; p.pitch = -0.2; }); await frames(page, 3); await shot(page, 'ways-slam-inside.png'); }
+    }
+    if (want('sprint') && !ipad) {
+      // the tumble bridge from the Cloud Stairs' top: Ampup runs: the clouds tumble down under it, a cloud puffs it back; Vroomlet: across
+      const T = Z.tumbles.find(d => d.id === 'tumble1');
+      const cross = async sp => {
+        await as(sp);
+        const n0 = await page.evaluate(() => { const r = window.pokecraft.world.trials.zapsprint; r.reset(); return r.counts.puffed ?? 0; });
+        await put(page, 177.5, 32, 33.5, 0, -0.15); await frames(page, 4);
+        await hold(true, true);
+        const r = await poll(page, `(g.player.onGround && g.player.pos.z < ${T.islet.z1 + 1} && g.player.pos.y > 31.5 && 'across') || ((g.world.trials.zapsprint.counts.puffed ?? 0) > ${n0} && 'puffed')`);
+        await hold(false);
+        if (r === 'across') { await page.evaluate(() => { window.pokecraft.player.yaw = Math.PI; window.pokecraft.player.pitch = -0.35; }); await frames(page, 1); await shot(page, 'ways-tumble-behind.png'); } // (looking back: the bridge has tumbled down behind it)
+        await frames(page, 2);
+        return r;
+      };
+      const t1 = await cross('ampup'), t2 = await cross('vroomlet');
+      await page.evaluate(() => { window.pokecraft.player.pitch = -0.3; }); await frames(page, 2);
+      await shot(page, 'ways-tumble-across.png');
+      t.ok(t1 === 'puffed' && t2 === 'across', `a tumble bridge: Ampup running is caught by the tumbling clouds and puffed back up (${t1}); Vroomlet sprints across to the islet (${t2})`);
+      // the Tumble Run as Vroomlet: never jumping, a hurdle stops it and the clouds catch it; jumping each hurdle at the right moment: across
+      const R = Z.tumbles.find(d => d.id === 'tumblerun');
+      const n1 = await page.evaluate(() => { const r = window.pokecraft.world.trials.zapsprint; r.reset(); return r.counts.puffed ?? 0; });
+      await put(page, R.back[0], 32, R.back[1], R.back[2], -0.1); await frames(page, 4);
+      await hold(true, true);
+      const naive = await poll(page, `(g.world.trials.zapsprint.counts.puffed ?? 0) > ${n1} && 'puffed'`);
+      await hold(false); await frames(page, 4);
+      const done = await page.evaluate(async ([R]) => { // (the page holds Shift + W and presses Jump like a child who reads the hurdles: tests/waysbots.mjs hurdlePlan, the same rule)
+        const g = window.pokecraft, p = g.player, run = g.world.trials.zapsprint, Z = await import('/src/zapsprint.js');
+        run.reset(); p.pos.set(R.back[0], 32, R.back[1]); p.vel.set(0, 0, 0); p.yaw = R.back[2]; p.pitch = -0.1;
+        const hs = R.hurdles.map(i => R.from[0] + i), v = 9.5 * Z.SPRINT.k, A = v * 0.834, a1 = v * 0.0996, a2 = v * 0.717, hw = p.halfW, m = 0.15;
+        const zones = hs.map(h => [h - hw - m, h + 1 + hw + m]), end = Math.max(...hs) + 2, memo = new Map();
+        const clear = x => zones.every(([a, b]) => b <= x || a >= x + A + 0.3 || (x + a1 <= a && x + a2 >= b)), gOk = (x, y) => zones.every(([a, b]) => b <= x || a >= y);
+        const can = x => { if (x >= end) return true; const k = Math.round(x * 20); if (memo.has(k)) return memo.get(k); let ok = false; for (let y = x; !ok && y < end; y += 0.05) { if (!gOk(x, y + 0.001)) break; if (clear(y) && can(y + A)) ok = true; } if (!ok && gOk(x, end)) ok = true; memo.set(k, ok); return ok; };
+        let last = performance.now(); const n0 = run.counts.puffed ?? 0;
+        return await new Promise(res => {
+          const t0 = performance.now();
+          const go = () => {
+            const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+            const x = p.pos.x, step = v * dt * 1.02, jump = p.onGround && x > R.from[0] - 1 && !(gOk(x, x + step) && can(x + step)) && clear(x);
+            p.keys = { KeyW: x < R.islet.x0 + 2, ShiftLeft: true, Space: jump };
+            const puffed = (run.counts.puffed ?? 0) > n0;
+            if ((p.onGround && x > R.islet.x0 && p.pos.y > 31.5) || puffed || now - t0 > 400000) { p.keys = {}; res({ x, puffed }); } else requestAnimationFrame(go);
+          };
+          go();
+        });
+      }, [R]);
+      await page.evaluate(() => { window.pokecraft.player.pitch = -0.3; window.pokecraft.player.yaw = Math.PI / 2; }); await frames(page, 3);
+      await shot(page, 'ways-tumblerun-across.png');
+      t.ok(naive === 'puffed' && !done.puffed && done.x > R.islet.x0, `the Tumble Run as Vroomlet: never jumping, a hurdle stops it and the clouds catch it (${naive}); jumping each hurdle at the right moment: across to the islet (x ${done.x.toFixed(1)})`);
+    }
+    t.ok(!page.errors.length, `${tag}zap / sprint: no page errors (${page.errors.join('; ')})`);
     await page.context().close();
   }
 

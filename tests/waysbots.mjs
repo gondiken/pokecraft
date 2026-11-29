@@ -51,9 +51,9 @@ export async function setup() {
 }
 
 // one try: `brain(E, tr, t, st)` -> keys each frame (and may swap: st.swap = body). -> { won, t, knocks, maxY }
-export function play(E, { body, start, yaw, phase, fps, secs, brain, won }) {
+export function play(E, { body, start, yaw, phase, fps, secs, brain, won, lost }) {
   const { player: p, w, W, C } = E;
-  p.carry = null; p.glide = null; p.ride = null; p.climbing = false; p.keys = {}; p.joy = null; p.diving = false; p.kick = null; // (nothing carried over from the last try)
+  p.carry = null; p.glide = null; p.ride = null; p.climbing = false; p.keys = {}; p.joy = null; p.diving = false; p.kick = null; p.dash = 0; p.dashDir = null; // (nothing carried over from the last try)
   let cur = body;
   const be = () => { p.be = cur ? { ...cur, slip: false } : null; if (!cur && p.ride?.be) p.ride = null; };
   be();
@@ -71,6 +71,7 @@ export function play(E, { body, start, yaw, phase, fps, secs, brain, won }) {
     if (cur) C.bodyStep(p, w, cur, RIDE);
     out.maxY = Math.max(out.maxY, p.pos.y);
     if (won(E, tr)) { out.won = true; out.t = +t.toFixed(2); break; }
+    if (lost?.(E, tr)) break; // (a try that is over: puffed back from a tumble bridge)
   }
   return out;
 }
@@ -673,9 +674,197 @@ export async function runPass({ fps = [60, 20], tries = 6 } = {}) {
   return { problems, out };
 }
 
+/* ---- step D, night 2026-11-29/30, pair 1: Zap (the shed, the fan, the sky bridge, the Spark Gate) and Sprint (the tumble bridges, the
+   slam huts, the Tumble Run) ---- */
+export async function zapSetup() {
+  const E = await slipSetup(), Z = await import('../src/zapsprint.js'), b = id => E.C.bodyOf(id, E.S.SPECIES[id]);
+  E.Z = Z;
+  Object.assign(E.B, { zapper: b('ampup'), metal: b('clanklet'), cyber: b('pixbit'), sprinter: b('vroomlet'), parkour: b('tightropa') }); // (Ampup: Electric; Clanklet: Metal; Pixbit: Cyber; Vroomlet: Racer; Tightropa: Parkour, it also climbs)
+  return E;
+}
+const pressZap = (E, tr) => { const p = E.player, hit = E.T.aimAt(E.w, p.eyePos, p.forward, 6); if (hit) tr.zapsprint.zap(hit, p.be?.abilities ?? []); return hit; };
+const runOn = (E, tr, id) => (tr.zapsprint.machine(id)?.c ?? 0) > 0;
+const standY = (E, x, z) => { for (let y = 40; y > 0; y--) if (E.w.isSolid(Math.floor(x), y, Math.floor(z))) return y + 1; return 11; };
+// a machine place: walk to `stand`, look at the coil, tap until it runs (anyone else gives up after 2 s), then `go` (keys) until won;
+// `swap`: a body to swap to as soon as it runs; `fly`: hold Jump all the way (a flier)
+function machineBrain({ id, stand, coil, go, swap, fly = false, wait = 0 }) {
+  return (E, tr, t, st) => {
+    const p = E.player;
+    st.n = (st.n ?? 0) + 1;
+    if (!st.going) {
+      const k = walkTo(p, stand[0], stand[1], 0.3);
+      if (k) return { ...k, Space: k.Space || fly };
+      p.lookAt({ x: coil[0] + 0.5, y: coil[1] + 0.5, z: coil[2] + 0.5 }); // (the coil's middle)
+      if (st.n % 6 === 0 && st.on == null) pressZap(E, tr); // (once it runs, no more presses)
+      if (runOn(E, tr, id)) st.on = st.on ?? t;
+      if ((st.on != null && t - st.on >= wait) || t > 2.5) st.going = t;
+      return { Space: fly };
+    }
+    if (swap && !st.swapped) { st.swapped = true; st.swap = swap; }
+    const k = go(E, tr, t, st) || {};
+    return { ...k, Space: k.Space || fly };
+  };
+}
+const goTo = (pts, extra = {}) => (E, tr, t, st) => { // walk through the points in turn (jumping when something is in the way)
+  const p = E.player; st.i ??= 0;
+  while (st.i < pts.length - 1 && Math.hypot(pts[st.i][0] - p.pos.x, pts[st.i][1] - p.pos.z) < 0.35) st.i++;
+  const k = walkTo(p, pts[st.i][0], pts[st.i][1], 0.2);
+  return k ? { ...k, ...extra } : {};
+};
+export async function runZap({ fps = [60, 20], tries = 6 } = {}) {
+  const E = await zapSetup(), problems = [], out = {}, B = E.B, Z = E.Z, ZS = E.w.zapsprint;
+  const without = { sprinter: B.sprinter, parkour: B.parkour, flier: B.flier, climber: B.climber, digger: B.digger, pusher: B.pusher, burner: B.burner, freezer: B.freezer, squeezer: B.squeezer, passer: B.passer, onFoot: null };
+  const zappers = { zapper: B.zapper, metal: B.metal, cyber: B.cyber };
+  const check = (key, won, want, what) => { out[key] = won; if (want === 'always' && !won) problems.push(`${key}: did not ${what}`); if (want === 'never' && won) problems.push(`${key}: ${what}`); };
+  // the shed: zap the coil, walk in through the door
+  { const S = ZS.machines.find(m => m.id === 'shed'), sx = Z.SHED.x, sz = Z.SHED.z, room = S.room;
+    const inside = E2 => { const q = E2.player.pos; return q.x > room.x0 && q.x < room.x1 + 1 && q.z > room.z0 && q.z < room.z1 + 1 && q.y < S.g + 2; };
+    const go = goTo([[sx + 2.5, sz + 6.2], [sx + 2.5, sz + 2.5]]);
+    for (const [name, body] of Object.entries({ ...zappers, ...without })) for (const f of fps) {
+      const res = play(E, { body, start: [sx + 2.5, standY(E, sx + 2.5, sz + 11.5), sz + 11.5], yaw: 0, phase: 0, fps: f, secs: 10, brain: machineBrain({ id: 'shed', stand: [sx + 3.5, sz + 8.4], coil: S.coils[0], go, fly: name === 'flier' }), won: inside });
+      check(`shed.${name}@${f}`, res.won, zappers[name] ? 'always' : 'never', 'got into the shed');
+    }
+  }
+  // the fan: zap the coil, stand over the fan, ride its wind up, step onto the ice cliff's top; a zapper may swap to anyone before riding
+  { const M = ZS.machines.find(m => m.id === 'fan'), F = Z.FAN, l = M.lift, cx = l.x[0] + 1, cz = l.z[0] + 1;
+    const onTop = E2 => { const q = E2.player.pos; return E2.player.onGround && q.y >= F.top + 0.9 && q.z < F.z + F.d && q.x > F.x && q.x < F.x + F.w; };
+    const go = (E2, tr, t, st) => { const p = E2.player; if (p.pos.y < F.top + 1.2) { const k = walkTo(p, cx, cz, 0.25); return k ? { ...k, Space: false } : {}; } steer(p, cx, F.z + 1.5); return { KeyW: true }; };
+    const rows = { ...zappers, swapWalker: [B.zapper, B.walker], swapClimber: [B.zapper, B.climber], ...without };
+    for (const [name, v] of Object.entries(rows)) for (const f of fps) {
+      const [body, swap] = Array.isArray(v) ? v : [v, null];
+      const res = play(E, { body, start: [cx, standY(E, cx, cz + 6), cz + 6], yaw: 0, phase: 0, fps: f, secs: 14, brain: (E2, tr, t, st) => {
+        if (name === 'flier' || name === 'climber' || name === 'parkour') { const p = E2.player; if (st.n > 150) { steer(p, cx, F.z + 1); return { KeyW: true, Space: name === 'flier' }; } } // (after trying the coil: fly / climb at the cliff)
+        return machineBrain({ id: 'fan', stand: [cx + 1, cz + 2.2], coil: M.coils[0], go, swap, fly: name === 'flier' })(E2, tr, t, st);
+      }, won: onTop });
+      check(`fan.${name}@${f}`, res.won, zappers[name] || swap ? 'always' : 'never', 'got up the ice cliff');
+    }
+  }
+  // the sky bridge (from the Cloud Stairs' top): zap the coil, walk across to the islet; a sprinter's long jump, a flier, a climber never
+  { const M = ZS.machines.find(m => m.id === 'skybridge'), S = Z.SKY_BRIDGE, P = Z.SKY.plat, T = Z.TOP;
+    const onIslet = E2 => { const q = E2.player.pos; return E2.player.onGround && q.y >= T + 0.9 && q.z >= S.islet.z0 && q.z < S.islet.z1 + 1; };
+    const go = goTo([[177.5, 36], [177.5, S.islet.z0 + 2.5]], { ShiftLeft: true });
+    const jumper = (E2, tr, t, st) => { const p = E2.player; steer(p, 177.5, 60); return { KeyW: true, ShiftLeft: true, Space: p.pos.z > P.z1 + 0.55 }; }; // (a run-up across the top, a jump at its edge)
+    for (const [name, body] of Object.entries({ ...zappers, ...without })) for (const f of fps) {
+      const res = play(E, { body, start: [177.5, T + 1, P.z0 + 0.5], yaw: Math.PI, phase: 0, fps: f, secs: 10, brain: zappers[name] ? machineBrain({ id: 'skybridge', stand: [176.5, P.z1 - 1.2], coil: M.coils[0], go }) : (name === 'flier' ? (E2) => { steer(E2.player, 177.5, 60); return { KeyW: true, Space: true }; } : jumper), won: onIslet });
+      check(`skybridge.${name}@${f}`, res.won, zappers[name] ? 'always' : 'never', 'got onto the islet');
+    }
+  }
+  // no long jump reaches the ice cliff's top from anything high (a sprinter's jump from the sky floor down to the cliff carries ~15 blocks)
+  { const F = Z.FAN, sky = [];
+    for (const T of ZS.tumbles) for (const c of T.cells) sky.push([c[0], c[2]]);
+    for (let x = 140; x <= 200; x++) for (let z = 0; z <= 60; z++) if (E.w.get(x, Z.TOP, z) && E.w.get(x, Z.TOP + 1, z) === 0) sky.push([x, z]);
+    const near = Math.min(...sky.map(([x, z]) => Math.hypot(Math.max(F.x - x, 0, x - (F.x + F.w - 1)), Math.max(F.z - z, 0, z - (F.z + F.d - 1)))));
+    out['jump.fanGap'] = +near.toFixed(1);
+    if (near < 17) problems.push(`the ice cliff's top is only ${near.toFixed(1)} from a sky floor: a sprinter could long-jump onto it`);
+  }
+  // the Spark Gate: zap the coil at the mouth, swap to a sprinter at once, sprint down the lane before the dark reaches the gate
+  { const M = ZS.machines.find(m => m.id === 'sparkgate'), G = Z.GATE, room = M.room;
+    const inRoom = E2 => { const q = E2.player.pos; return q.x < G.x0 - 1 && q.x > room.x0 && q.y < M.g + 2; };
+    const lane = (shift) => (E2) => { const p = E2.player; steer(p, G.room, G.z + 0.5); return { KeyW: true, ShiftLeft: shift }; };
+    const rows = {
+      skilled: [B.zapper, { swap: B.sprinter }, 'always'], parkour: [B.metal, { swap: B.parkour }, 'always'], cyber: [B.cyber, { swap: B.sprinter }, 'always'],
+      late: [B.zapper, { swap: B.sprinter, wait: 0.4 }, 'any'], slow: [B.zapper, { swap: B.sprinter, wait: 1.0 }, 'never'], walk: [B.zapper, { swap: B.sprinter, shift: false }, 'never'],
+      zapperOnly: [B.zapper, {}, 'never'], sprinterOnly: [B.sprinter, {}, 'never'], zapFlier: [B.zapper, { swap: B.flier }, 'never'], zapClimber: [B.zapper, { swap: B.climber }, 'never'],
+    };
+    for (const [name, [body, how, want]] of Object.entries(rows)) for (const f of fps) {
+      let wins = 0, times = [];
+      for (let i = 0; i < tries; i++) {
+        const res = play(E, { body, start: [G.x1 + 1.6 + (i % 3) * 0.2, M.g + 1, G.z + 0.5 + ((i % 2) - 0.5) * 0.4], yaw: Math.PI / 2, phase: 0, fps: f, secs: 9,
+          brain: machineBrain({ id: 'sparkgate', stand: [G.x1 + 1.7, G.z + 0.6], coil: M.coils[0], swap: how.swap, wait: how.wait ?? 0, go: lane(how.shift ?? true) }), won: inRoom });
+        if (res.won) { wins++; times.push(res.t); }
+      }
+      out[`gate.${name}@${f}`] = { wins, of: tries, times: times.join(' ') };
+      if (want === 'always' && wins < tries) problems.push(`the Spark Gate: ${name} at ${f} fps got through only ${wins}/${tries}`);
+      if (want === 'never' && wins) problems.push(`the Spark Gate: ${name} at ${f} fps got through ${wins}/${tries}`);
+    }
+  }
+  return { problems, out };
+}
+
+// the Tumble Run's hurdles: a skilled runner plans its jumps: the jump's arc (up at RIDE.land.jump, gravity 28) is over a hurdle's top
+// between HOP.t1 and HOP.t2 and lands at HOP.t; it keeps running while it can still get through from one step further, else jumps now
+const HOP = { t1: 0.0996, t2: 0.717, t: 0.834, m: 0.15 }; // (the arc starts half a 60 fps gravity step over the jump speed: player.js)
+export function hurdlePlan(hurdles, v, hw) {
+  const air = v * HOP.t, a1 = v * HOP.t1, a2 = v * HOP.t2, zones = hurdles.map(h => [h - hw - HOP.m, h + 1 + hw + HOP.m]), end = Math.max(...hurdles) + 2, memo = new Map();
+  const clear = x => zones.every(([a, b]) => b <= x || a >= x + air + 0.3 || (x + a1 <= a && x + a2 >= b)); // a jump from x clears what it meets
+  const groundOk = (x, y) => zones.every(([a, b]) => b <= x || a >= y); // running from x to y meets nothing
+  const can = x => { // standing at x: a way on to the end exists
+    if (x >= end) return true;
+    const k = Math.round(x * 20);
+    if (memo.has(k)) return memo.get(k);
+    let ok = false;
+    for (let y = x; !ok && y < end; y += 0.05) { if (!groundOk(x, y + 0.001)) break; if (clear(y) && can(y + air)) ok = true; }
+    if (!ok && groundOk(x, end)) ok = true;
+    memo.set(k, ok); return ok;
+  };
+  return { air, clear, groundOk, can, decide: (x, step) => !(groundOk(x, x + step) && can(x + step)) && clear(x) };
+}
+const KID_JUMP = { late: 1.2, early: 11, kid: 4.5 }; // (jump when the next hurdle is this close)
+function tumbleBrain(kind) {
+  return (E, tr, t, st) => {
+    const p = E.player, T = E.w.zapsprint.tumbles.find(d => d.id === 'tumblerun'), hs = T.hurdles.map(i => T.from[0] + i);
+    steer(p, 200, T.from[1] + 0.5);
+    if (p.pos.x > T.islet.x0 + 2) return {}; // (across: stop on the islet)
+    if (kind === 'noJump') return { KeyW: true, ShiftLeft: true };
+    if (kind === 'hop') return { KeyW: true, ShiftLeft: true, Space: true };
+    if (kind === 'flier') return { KeyW: true, ShiftLeft: true, Space: true };
+    if (kind in KID_JUMP) { const d = hs.map(h => h - p.halfW - p.pos.x).filter(d => d > 0).sort((a, b) => a - b)[0]; return { KeyW: true, ShiftLeft: true, Space: p.onGround && d != null && d < KID_JUMP[kind] }; } // (a kid who jumps right at each fence, far too soon, or a few blocks before it)
+    const v = (p.ride?.sprint ?? 6.2) * (p.be?.sprint ? E.Z.SPRINT.k : 1), dt = st.dt ?? 1 / 60, plan = st.plan ??= hurdlePlan(hs, v, p.halfW); // (its top speed: it runs the bridge at full speed)
+    return { KeyW: true, ShiftLeft: true, Space: p.onGround && p.pos.x > T.from[0] - 1 && plan.decide(p.pos.x, v * dt * 1.02) };
+  };
+}
+export async function runSprint({ fps = [60, 20], tries = 6 } = {}) {
+  const E = await zapSetup(), problems = [], out = {}, B = E.B, Z = E.Z, ZS = E.w.zapsprint, TOP = Z.TOP;
+  const sprinters = { sprinter: B.sprinter, parkour: B.parkour };
+  const without = { runner: B.walker, zapper: B.zapper, flier: B.flier, climber: B.climber, swimmer: B.swimmer, squeezer: B.squeezer, onFoot: null };
+  const puffed = (id) => (E2, tr) => tr.zapsprint.log.some(e => e.kind === 'puffed' && e.id === id);
+  // the natural tumble bridge from the Cloud Stairs' top: run north across it to the islet (a runner jumps at the very end too)
+  { const T = ZS.tumbles.find(d => d.id === 'tumble1'), I = T.islet;
+    const onIslet = E2 => { const q = E2.player.pos; return E2.player.onGround && q.y >= TOP + 0.9 && q.z < I.z1 + 1 && q.z >= I.z0; };
+    const rows = { ...sprinters, standing: B.sprinter, ...without, runnerHop: B.walker };
+    for (const [name, body] of Object.entries(rows)) for (const f of fps) {
+      const res = play(E, { body, start: [177.5, TOP + 1, name === 'standing' ? T.from[1] + 1.4 : 34.5], yaw: 0, phase: 0, fps: f, secs: 8,
+        brain: (E2) => { const p = E2.player; steer(p, 177.5, 0); return { KeyW: true, ShiftLeft: true, Space: name === 'flier' || (name === 'runnerHop' && p.onGround && p.pos.z < 22) }; }, won: onIslet, lost: puffed('tumble1') });
+      out[`tumble1.${name}@${f}`] = res.won ? res.t : false;
+      if (sprinters[name] || name === 'standing' ? !res.won : res.won) problems.push(`tumble1: ${name} at ${f} fps ${res.won ? 'got across' : 'did not get across'}`);
+    }
+  }
+  // the slam huts: run over the plate and on to the door before it slides shut (a sprinter standing on the plate first makes it too)
+  for (const h of ZS.slams) {
+    const dir = h.side === 's' ? [0, -1] : [-1, 0], [px, pz] = h.plate, yaw = h.side === 's' ? 0 : Math.PI / 2;
+    const inside = E2 => { const q = E2.player.pos; return q.x > h.room.x0 && q.x < h.room.x1 + 1 && q.z > h.room.z0 && q.z < h.room.z1 + 1 && q.y < h.g + 2; };
+    const rows = { ...sprinters, standing: B.sprinter, ...without, runnerJump: B.walker };
+    for (const [name, body] of Object.entries(rows)) for (const f of fps) {
+      const back = name === 'standing' ? 0 : 4, sx = px + 0.5 - dir[0] * back, sz = pz + 0.5 - dir[1] * back;
+      const res = play(E, { body, start: [sx, standY(E, sx, sz), sz], yaw, phase: 0, fps: f, secs: 6,
+        brain: (E2) => { const p = E2.player; steer(p, h.room.x0 + 1.5, h.room.z0 + 1.5); return { KeyW: true, ShiftLeft: true, Space: name === 'flier' || name === 'runnerJump' }; }, won: inside });
+      out[`${h.id}.${name}@${f}`] = res.won ? res.t : false;
+      if (sprinters[name] || name === 'standing' ? !res.won : res.won) problems.push(`${h.id}: ${name} at ${f} fps ${res.won ? 'got in' : 'did not get in'}`);
+    }
+  }
+  // the Tumble Run: jump each hurdle at the right moment (skilled); never jumping, bunny-hopping all the way, a runner, a flier: never
+  { const T = ZS.tumbles.find(d => d.id === 'tumblerun'), I = T.islet;
+    const onIslet = E2 => { const q = E2.player.pos; return E2.player.onGround && q.y >= TOP + 0.9 && q.x >= I.x0; };
+    const rows = { skilled: [B.sprinter, 'skilled', 'always'], parkour: [B.parkour, 'skilled', 'always'], noJump: [B.sprinter, 'noJump', 'never'], hop: [B.sprinter, 'hop', 'never'], parkourHop: [B.parkour, 'hop', 'never'], late: [B.sprinter, 'late', 'never'], early: [B.sprinter, 'early', 'never'], kid: [B.sprinter, 'kid', 'any'],
+      runner: [B.walker, 'skilled', 'never'], zapper: [B.zapper, 'skilled', 'never'], climber: [B.climber, 'skilled', 'never'], flier: [B.flier, 'flier', 'never'], onFoot: [null, 'skilled', 'never'] };
+    for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
+      let wins = 0, times = [];
+      for (let i = 0; i < tries; i++) {
+        const start = [T.back[0] + (kind === 'hop' ? i * 1.1 : i * 0.13), TOP + 1, T.back[1] + ((i % 3) - 1) * 0.35]; // (a bunny-hopper starts at different places: every phase of its hops)
+        const res = play(E, { body, start, yaw: T.back[2], phase: 0, fps: f, secs: 12, brain: (E2, tr, t, st) => { st.dt = 1 / f; return tumbleBrain(kind)(E2, tr, t, st); }, won: onIslet, lost: puffed('tumblerun') });
+        if (res.won) { wins++; times.push(res.t); }
+      }
+      out[`tumblerun.${name}@${f}`] = { wins, of: tries, times: times.join(' ') };
+      if (want === 'always' && wins < tries) problems.push(`the Tumble Run: ${name} at ${f} fps got across only ${wins}/${tries}`);
+      if (want === 'never' && wins) problems.push(`the Tumble Run: ${name} at ${f} fps got across ${wins}/${tries}`);
+    }
+  }
+  return { problems, out };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass').split(',');
-  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass }, problems = [];
+  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint').split(',');
+  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint }, problems = [];
   for (const w of which) { const a = await runs[w](); for (const [k, v] of Object.entries(a.out)) console.log(k.padEnd(24), JSON.stringify(v)); problems.push(...a.problems); }
   if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
   console.log('ok');

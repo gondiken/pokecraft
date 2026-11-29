@@ -12,6 +12,7 @@ import { areaFlat, waysLand, Trials } from './wayland.js';
 import { sluiceFlow, sluiceDrag } from './sluice.js';
 import { rapidsFlow, fallsFlow } from './fireice.js'; // step D: Freeze's rapids and falls
 import { fadedAt } from './slipthrough.js'; // step D: Pass through's faded walls // step D: the Swim place // chapter 3: the first way places (the Drip Tower, a Climb place; step C) in Bumpy Hills
+import { fanLift } from './zapsprint.js'; // step D: Zap's fan (world.liftAt)
 import { kit, buildWayBack } from './picturelands.js';
 import { GROUND } from './groundrules.js'; // Slippy Lake: the ice's rule (the player and the fight both ask world.groundAt)
 
@@ -376,6 +377,7 @@ export function wobbleLand(world) {
   world.pushAt = p => rapidsFlow(world, p);
   world.fadedAt = (x, y, z) => fadedAt(world, x, y, z, world.slipT ?? 0); // (step D: a ghostly creature walks through these solid cells; slipthrough.js SlipRun keeps world.slipT) // (step D: the rapids' spray pushes a flier back too, and nobody grips the wet walls there)
   world.dragAt = p => sluiceDrag(p);
+  world.liftAt = p => fanLift(world, p); // (step D, Zap: a running fan's wind carries you up; player.js reads world.liftAt)
   world.flyCeiling = FLY_CEILING; // owner 2026-11-14: wings go up to the cloud layer, the same height everywhere (player.js fly; never 6 over whatever is under you here) // step D: the Sluice Gate's kelp slows a swimmer (player.js; undefined in every other world)
   world.skyDim = (x, y, z) => (y < CAVE.roof && inCave(x, z) ? CAVE.dim : 1); // Glowcap Caves: no daylight inside (world.skyAt: the blocks' baked light; main.js: underground) // the floating river's current, the lake's chutes and leads (player.js)
   world.groundAt = p => iceUnder(world, p) ?? darkIn(p); // Slippy Lake: on ice you slide; Glowcap Caves: inside it is dark (groundrules.js; the player and the fight ask it)

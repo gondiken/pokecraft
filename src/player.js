@@ -1,7 +1,8 @@
 // First-person player: movement, gravity, swimming and AABB collision.
 import * as THREE from 'three';
 import { B, BLOCKS } from './blocks.js';
-import { SQUASH, FADE } from './slipthrough.js'; // chapter 3 step D: squashing flat (Squeeze), wading through faded walls (Pass through)
+import { SQUASH, FADE } from './slipthrough.js';
+import { SPRINT } from './zapsprint.js'; // chapter 3 step D: a creature with Sprint builds up speed while it runs // chapter 3 step D: squashing flat (Squeeze), wading through faded walls (Pass through)
 import { GRAV, FRAMES, toWorld, toLocal, upOf, downOf, turnTo, frameOf, frameWorld, centreOf, pivot } from './gravity.js'; // Cube Planets: the frame branch (only a world with gravityAt)
 
 // T41: dive swimming (only in a world's `deepWater`, the Sunken City's crater): you swim where you look, up and down too; Jump kicks
@@ -332,6 +333,8 @@ export class Player {
     let speed = (sprint ? 6.2 : 4.3) * analog * (this.speedK ?? 1); // speedK: a race's pace on foot (racelive.js)
     let jump = 8.6;
     if (r && r.kind === 'land' && !water) { speed = (sprint ? r.sprint : r.speed) * analog; jump = r.jump; }
+    if (this.be?.sprint) speed *= this.dashStep(dt, sprint && len > 0 && !water && r?.kind === 'land', wx, wz); // chapter 3 (zapsprint.js): a sprinter's run builds up (1 everywhere else)
+    else this.dash = 0;
     if (water && !(r && r.kind === 'water')) speed *= 0.55 * (this.world.dragAt?.(this.pos) ?? 1); // (chapter 3 step D: kelp drags a paddler too)
     if (water && this.be?.swim && !(r && r.kind === 'water')) speed = (sprint ? 6.2 : 4.3) * analog * BE_SWIM * (this.world.dragAt?.(this.pos) ?? 1); // (owner 2026-11-15: a Swim creature is fast in shallow water too, where it wades)
     // T27: a water creature floats on top of the water; on land it is slow.
@@ -403,6 +406,17 @@ export class Player {
       return this.moveStep(dt, dy);
     }
     this.moveStep(dt, this.vel.y * dt);
+  }
+  // Chapter 3 step D (zapsprint.js, ?preview: only a creature with Sprint, `be.sprint`): its run builds up over SPRINT.build s on the
+  // ground to SPRINT.k x the run; in the air it keeps what it has; a bump (hitWall) or a turn sharper than SPRINT.turn loses it, and so
+  // does stopping or walking. -> the speed factor for this sub-step
+  dashStep(dt, running, wx, wz) {
+    if (!running || this.hitWall) { this.dash = 0; this.dashDir = running ? [wx, wz] : null; return 1; }
+    const d = this.dashDir;
+    if (d && d[0] * wx + d[1] * wz < SPRINT.turn) this.dash = 0;
+    this.dashDir = [wx, wz];
+    if (this.onGround) this.dash = Math.min(1, (this.dash ?? 0) + dt / SPRINT.build);
+    return 1 + (SPRINT.k - 1) * (this.dash ?? 0);
   }
   // Chapter 3 (plans/chapter3-ways.md, ?preview): being a creature with Climb (`this.be`, being.js; step C: the ability, abilities.js). Push into a wall and you climb it; let go
   // of the stick and you hang there; push any other way and you step off (into a nook, over the top); Jump lets go. Ice is too slippery to grip. A drip that knocks you off (`be.slip`) lets you fall

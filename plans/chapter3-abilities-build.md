@@ -421,3 +421,81 @@ drop Freeze and fold Lift into Mind's Sense.
   the tunnel and out of its mouth, the windsock flaps hard before the wind turns, a backfire rolls back as a ball of fire (`WIND_LOOK`).
 - Bots unchanged (`node tests/waysbots.mjs`: every row as before); spec `ways`: `dig` digs plain grass one deep and sees it fill in,
   `burn` melts a hole in Slippy Lake and sees it freeze over, the Drip Tower's icy wall says Burn! and only steams.
+
+## 9. Overnight 2026-11-29/30
+
+*Morning summary: (written last)*
+
+*Pair 1: Zap + Sprint* (`src/zapsprint.js`; built by wayland.js `waysLand`, stepped by `Trials` (`ZapSprintRun`), drawn by wobblelive.js
+`ZapSprint`; Sprint's speed is player.js `dashStep`; the fan's wind is `world.liftAt`):
+- **Zap (Electric, Metal, Cyber): one rule for every machine.** Each machine has a copper **coil** on a stone foot with a board of five
+  lamps (things.js kind `coil`: look at it and press the big button, "Zap!"; anyone else is told once "A machine! Only a zappy creature can
+  power it up."). A zap fills it with charge: it runs (a door slides up, a fan blows, a plank bridge slides out) while the lamps are lit;
+  they go out one by one (the last one blinks) and when the last goes out the machine goes back by itself. A zap while it runs tops it up.
+  Doors also open from inside (a push bar), so nobody is ever shut in. Charges: door 8 s, fan 8 s, bridge 9 s, the Spark Gate 3 s.
+  A bolt of light jumps from you to the coil; the `zap` sound.
+- **Zap, natural spots** (each with a chest): the **stone shed** (Bumpy Hills, x 122, z 17: a little stone-brick shed with a grey metal
+  door, the coil two blocks in front of it); the **fan** under an **ice cliff** (Bumpy Hills, x 139, z 60: a 5 x 4 cliff of ice up past the
+  cloud layer to y 30, a fan's grate in front of it: zapped, its wind (white streaks rising) carries anyone standing over it up the
+  cliff; climbers find no grip on ice, fliers stop at the clouds); the **sky bridge** (from the top of the **Cloud Stairs**, Bumpy Hills
+  x 154..179, z 30..34: 21 stone steps up over the clouds; south of the top a 14-block gap to a floating cloud islet; zapped, planks
+  slide out over the gap; a sprinter's long jump reaches 12-13, so it never jumps it).
+- **Sprint (Parkour, Racer): one rule.** Running (Shift, or the stick pushed all the way, as running everywhere) a sprinter builds up
+  speed over 0.6 s to 1.6 x the run (9.5 -> 15.2 blocks a second); in the air it keeps its speed; bumping into something, turning
+  sharper than 50 degrees or stopping loses the run-up. Dust puffs fly up behind it at full speed. Nothing else changes.
+  *On the iPad:* the joystick pushed all the way already runs (player.js `stickSprint`, analog > 0.95), so a sprinter sprints with it.
+- **Sprint, natural spots** (each with a chest): two **slam huts** (plank huts; Bumpy Hills x 152, z 44 and x 89, z 17): a gold plate 16
+  blocks in front of the door; stepping on it flips the heavy wooden door up and it slides down again over 1.35 s (you watch it
+  coming down). From the plate only a sprinter gets in (a runner arrives about 3 blocks too late). It is not a machine: no coil, Zap does
+  nothing. And the **tumble bridge** north of the Cloud Stairs' top: a rickety cloud bridge (3 wide, 20 long, over the clouds at y 31) to a
+  cloud islet. **One rule for tumble bridges:** step on one and it tumbles down behind you, from where you stepped on, at 13.5 blocks a
+  second (faster than anyone runs, slower than a sprinter): the cloud blocks fall away as tumbling chunks; anyone it catches falls and a
+  cloud puffs them back up to its start ("Run! The bridge is tumbling down!" once); 2.5 s after it reached the end the clouds drift
+  back.
+- **Sprint, the deeper place: the Tumble Run** (Bumpy Hills, stairs at x 46..66, z 25..27 up to a run-up of stone, then a tumble bridge
+  60 long east over the clouds to a cloud islet at x 135..143): the same tumbling rule, plus five wooden **hurdles** across the bridge
+  (at 7, 10, 25, 40, 55: a double, then singles). Bumping a hurdle stops you and your run-up, so the collapse catches you; jumping too
+  early lands you short of the next one or comes down on it; at full speed a jump carries about 12.7 blocks. Skill: take a run-up and
+  jump each hurdle at the right moment (one jump clears the double), never slowing down. Found by a search over hurdle layouts: every
+  phase of a bunny-hopper meets a hurdle at least twice, while a planned run keeps take-off windows of 4 blocks (0.28 s).
+- **Zap, the deeper place: the Spark Gate (Zap + Sprint, the owner's own example)** (Bumpy Hills, x 34..76, z 37..41): a lane 3 wide
+  and 34 long under a glass roof, a heavy metal gate at its far (west) end with the chest room behind it, the coil outside the mouth.
+  The gate's lamps (17) run along the lane's north wall; a zap lights them all and they go dark from the mouth toward the gate in 3 s
+  (the dark chases you). Zap, Swap (F / the Place button) to a sprinter at once, sprint down the lane before the dark reaches the gate.
+  The zapper running alone, walking, or swapping a second late never makes it.
+- **Bots** (the real Player in Node, 60 · 20 fps; `node tests/waysbots.mjs`, `WAYS_PLACES=zap,sprint`; old rows unchanged):
+
+  | Place | skilled | naive with the ability | without it (every other kind, swap mixes) |
+  | --- | --- | --- | --- |
+  | Stone shed (Zap) | Ampup, Clanklet, Pixbit | (no skill) | never (11 kinds incl. Sprint, Fly, Climb, Burn, Push, on foot) |
+  | Fan + ice cliff (Zap) | every zapper; a zapper that swaps to a walker or climber after zapping too | (no skill) | never (a flier stops at the clouds, a climber slips on ice) |
+  | Sky bridge (Zap) | every zapper | (no skill) | never (a sprinter's long jump, a flier, a climber) |
+  | Spark Gate (Zap + Sprint) | zap + swap + sprint 6/6 · 6/6 (2.5 s), Metal + Parkour, Cyber too; swapping 0.4 s late still 6/6 | swapping 1 s late 0, walking 0, the zapper alone 0 | the sprinter alone 0, zap + flier 0, zap + climber 0 |
+  | Slam huts (Sprint) | Vroomlet, Tightropa (from a run-up or standing on the plate) | (no skill) | never (a runner, also jumping; a flier, climber, swimmer, zapper, on foot) |
+  | Tumble bridge (Sprint) | Vroomlet, Tightropa, also from standing at its start (1.3-1.7 s) | (no skill) | never (a runner, also hopping at the end; a flier, a climber...) |
+  | Tumble Run (Sprint) | planned jumps 6/6 · 6/6 (4.9 s), Tightropa too; a kid jumping 4.5 blocks before each hurdle 6/6 | never jumping 0, bunny-hopping (6 phases) 0, jumping right at the hurdle 0, far too soon 0 | a runner, zapper, climber, flier, on foot: 0 |
+
+- **Spec `ways`:** new parts `zap`, `sprint`, `zapipad` (real keys; an emulated iPad with real taps and the joystick), and `bots` runs
+  `runZap` / `runSprint`. Screenshots in `plans/chapter3/zap-sprint/`. Draw calls in Wobbleland: 397 (unchanged: every new model is one
+  instanced mesh per kind, hidden when far).
+- **Choices** (each with what I dropped):
+  - *Every machine has a coil* (the one thing you zap), not "zap the door itself": the Spark Gate's gate is far from its coil by design,
+    so the rule had to be the same everywhere. Dropped: zapping any part of a machine (then the gate could be zapped from the lane's end).
+  - *An overload rule* (zapping a full machine pops it) to stop mashing: dropped as an invented rule; mashing never helps anyway (a full
+    machine is just topped up, and the Spark Gate's coil is out of reach once you run).
+  - *The fan as Zap's lift* (a column of wind: world.liftAt, as the Swirl's lift streams) instead of a moving platform (a `carry` ride):
+    simpler, and a child sees the wind. Fliers are not lifted by it (they stop at the cloud ceiling as everywhere in Wobbleland).
+  - *Sprint builds up* (0.6 s) and a bump or a sharp turn loses it: reads as a run, and makes hurdles matter. Dropped: an instant 1.5 x
+    (a bump would cost nothing, so the Tumble Run had no skill).
+  - *Tumble bridges over the clouds* (y 31): fliers in Wobbleland stop at y 26, so a falling floor can't simply be flown over. Dropped:
+    a crumbling floor on the ground (any flier crosses it) and a long-jump course (its take-off windows were 0.15-0.2 s, too tight for a
+    child, and a runner that swaps to a flier mid-jump could sink across).
+  - *Slam doors are not machines* (no coil): otherwise a zapper would just zap one open and walk in.
+  - *A fall from a tumble bridge puffs you back up* to its start (like the Windy Bramble Tunnel's puff), so a child does not walk back
+    round and up 21 steps each time.
+  - *The Spark Gate's 3 s*: a quick child swapping 0.4 s late still makes it; 1 s late never.
+- Questions for the owner:
+  1. The Tumble Run (Bumpy Hills, north-west, a long white cloud bridge over the clouds with five wooden hurdles): is jumping hurdles
+     while the bridge falls behind you the right kind of hard, or should the hurdles be fewer on Easy (step E)?
+  2. The Spark Gate (a long glass-roofed stone lane with lamps along its wall, Bumpy Hills west): zap, swap, sprint in 3 s. Fun with the
+     swap, or would you rather Zap had a place of its own that needs no second creature?

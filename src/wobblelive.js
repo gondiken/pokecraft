@@ -18,6 +18,7 @@ import { THINGS, aimedThing, thingAt } from './things.js'; // step D: things an 
 import { DIG_PATCH } from './earthworks.js';
 import { windAt, RAPID, WIND, WIND_LOOK } from './fireice.js';
 import { bouldersAt, smudgeAt } from './slipthrough.js';
+import { ZAP, SLAM, TOP as SKY_TOP } from './zapsprint.js'; // step D (night 2026-11-29/30): Zap and Sprint
 import { ABILITIES } from './abilities.js';
 import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
@@ -719,6 +720,181 @@ class SlipPieces extends Piece {
   info() { return this.run ? { slip: this.run.info() } : {}; }
 }
 
+// Step D, night 2026-11-29/30, pair 1 (zapsprint.js): Zap and Sprint. The rules are wayland.js Trials' ZapSprintRun (and player.js: a
+// sprinter's run builds up); this draws every machine's copper coil with its lamps (lit = charge left, going out one by one; the Spark
+// Gate's lamps run along its lane and go dark from the mouth toward the gate), the doors and the gate sliding up, the fan's blades and
+// its wind, a bolt from you to the coil you zap, the slam doors sliding down and their gold plates, the tumble bridges' clouds tumbling
+// down, and dust kicked up behind a sprinter at full speed. All instanced; models far away are hidden (FAR). It is the big button's "Zap!".
+function coilGeometry() { // a copper coil on a stone post, a lamp board on top, a yellow lightning sign: vertex colours, merged
+  const pos = [], nor = [], col = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+  const add = (geo, at, c, rot = null, scale = one) => {
+    const g = geo.toNonIndexed(); g.applyMatrix4(m.compose(at, rot ? q.setFromEuler(rot) : q.identity(), scale));
+    const P = g.attributes.position.array, N = g.attributes.normal.array, cc = new THREE.Color(c);
+    for (let i = 0; i < P.length; i++) { pos.push(P[i]); nor.push(N[i]); }
+    for (let i = 0; i < P.length / 3; i++) col.push(cc.r, cc.g, cc.b);
+  };
+  add(new THREE.BoxGeometry(0.5, 0.25, 0.5), new THREE.Vector3(0, -0.375, 0), 0x6a6a72);         // the foot
+  add(new THREE.CylinderGeometry(0.17, 0.17, 0.8, 10), new THREE.Vector3(0, 0.05, 0), 0x5a3a22); // the core
+  for (let k = 0; k < 5; k++) add(new THREE.TorusGeometry(0.22, 0.06, 6, 14), new THREE.Vector3(0, -0.2 + k * 0.13, 0), 0xd07a32, new THREE.Euler(Math.PI / 2, 0, 0));
+  add(new THREE.BoxGeometry(0.95, 0.28, 0.12), new THREE.Vector3(0, 0.62, 0), 0x3a3a44);        // the lamp board
+  const bolt = new THREE.Shape([[0.06, 0.2], [-0.08, 0.0], [0.0, 0.0], [-0.06, -0.2], [0.1, 0.04], [0.02, 0.04]].map(([x, y]) => new THREE.Vector2(x, y)));
+  for (const s of [1, -1]) add(new THREE.ShapeGeometry(bolt), new THREE.Vector3(0, 0.05, s * 0.2), 0xffd21a, new THREE.Euler(0, s > 0 ? 0 : Math.PI, 0), new THREE.Vector3(1.6, 1.6, 1));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+function fanGeometry() { // four blades round a hub, lying flat (it spins round y)
+  const pos = [], nor = [], m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  const add = (geo, at, rot) => { const g = geo.toNonIndexed(); g.applyMatrix4(m.compose(at, q.setFromEuler(rot), new THREE.Vector3(1, 1, 1))); pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); };
+  add(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 12), new THREE.Vector3(0, 0, 0), new THREE.Euler());
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; add(new THREE.BoxGeometry(0.85, 0.05, 0.3), new THREE.Vector3(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5), new THREE.Euler(0.35, -a, 0)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g;
+}
+const LAMP_ON = new THREE.Color(0xffe14a), LAMP_OFF = new THREE.Color(0x3a3428), ZAP_KINDS = new Set(['coil']);
+class ZapSprint extends Piece {
+  constructor(scene) {
+    super(scene);
+    this.run = this.s.world.trials?.zapsprint ?? null;
+    const Z = this.s.world.zapsprint;
+    if (!this.run || !Z) return;
+    this.d = new THREE.Object3D(); this.clock = 0; this.bolts = []; this.chunks = []; this.dust = []; this.dustT = 0;
+    // coils, and their lamps (five on each board; the gate's along its lane too)
+    this.coilList = []; this.lampList = [];
+    for (const s of this.run.machines) for (const c of s.m.coils) {
+      this.coilList.push({ s, at: [c[0] + 0.5, c[1] + 0.5, c[2] + 0.5] });
+      for (let k = 0; k < ZAP.lamps; k++) this.lampList.push({ s, k, n: ZAP.lamps, at: [c[0] + 0.5 + (k - 2) * 0.17, c[1] + 1.12, c[2] + 0.5], r: 0.07 });
+    }
+    for (const s of this.run.machines) s.m.lamps.forEach((at, k) => this.lampList.push({ s, k: s.m.lamps.length - 1 - k, n: s.m.lamps.length, at, r: 0.17 })); // (k from the gate: the mouth's lamps go out first)
+    this.coils = new THREE.InstancedMesh(coilGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }), this.coilList.length);
+    this.lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), this.lampList.length);
+    // the doors and the gate (metal), the slam doors (wood) and their plates (gold)
+    const metal = new THREE.MeshLambertMaterial({ color: 0x9aa4b2, emissive: 0x1a2030 }), wood = new THREE.MeshLambertMaterial({ color: 0x8a5a2e });
+    const panel = (cells, room, g) => {
+      const xs = cells.map(c => c[0]), zs = cells.map(c => c[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+      const thinZ = x1 > x0 || (room && (z0 < room.z0 || z0 > room.z1));
+      return { cx: (x0 + x1 + 1) / 2, cz: (z0 + z1 + 1) / 2, sx: thinZ ? x1 - x0 + 1 : 0.22, sz: thinZ ? 0.22 : z1 - z0 + 1, y: g + 2, open: 0 };
+    };
+    this.doorList = this.run.machines.filter(s => s.m.kind === 'door' || s.m.kind === 'gate').map(s => ({ s, ...panel(s.m.cells, s.m.room, s.m.g) }));
+    this.slamList = this.run.slams.map(s => ({ s, ...panel(s.h.cells, s.h.room, s.h.g) }));
+    this.doors = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 2, 1), metal, this.doorList.length);
+    this.slamDoors = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 2, 1), wood, this.slamList.length);
+    this.plates = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.46, 0.5, 0.08, 18), new THREE.MeshLambertMaterial({ color: 0xf2c418, emissive: 0x6a4a00 }), this.slamList.length);
+    // the fan: blades over its grate, its wind (streaks rising while it runs)
+    this.fanList = this.run.machines.filter(s => s.m.lift).map(s => ({ s, spin: 0, w: 0 }));
+    this.fans = new THREE.InstancedMesh(fanGeometry(), new THREE.MeshLambertMaterial({ color: 0x6a7480 }), this.fanList.length * 4);
+    this.wind = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.9, 0.05), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }), 36);
+    // a zap's bolt (a jagged line), tumbling clouds, a sprinter's dust
+    this.bolt = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xfff27a })); this.bolt.geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(16 * 3 * 2), 3)); this.bolt.visible = false; this.bolt.frustumCulled = false;
+    this.chunkMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.42, 0.5), new THREE.MeshLambertMaterial({ color: 0xffffff }), 120); this.chunkMesh.count = 0;
+    this.dustMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshBasicMaterial({ color: 0xf0eadc, transparent: true, opacity: 0.8 }), 24); this.dustMesh.count = 0;
+    this.lampList.forEach((_, i) => this.lamps.setColorAt(i, LAMP_OFF)); for (let i = 0; i < 120; i++) this.chunkMesh.setColorAt(i, LAMP_ON); // (the colour buffers exist from the start)
+    this.group.add(this.coils, this.lamps, this.doors, this.slamDoors, this.plates, this.fans, this.wind, this.bolt, this.chunkMesh, this.dustMesh);
+    this.group.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
+  }
+  // the big button's word: "Zap!" when the creature you are can zap and looks at a coil
+  near(p) { const a = this.run && aimedThing(this.s.world, p, p.be?.abilities ?? []); return a && ZAP_KINDS.has(a.kind) ? a.word : null; }
+  use(p) { const a = this.run && aimedThing(this.s.world, p, p.be?.abilities ?? []); if (!a || !ZAP_KINDS.has(a.kind)) return false; this.run.zap(a.cell, p.be.abilities); return true; }
+  hit(block) { // a tap on a coil: zap it if you can, else why (once)
+    if (!this.run) return false;
+    const th = thingAt(this.s.world, block.x, block.y, block.z);
+    if (!th || !ZAP_KINDS.has(th.kind)) return false;
+    const p = this.game.player;
+    if ((p?.be?.abilities ?? []).includes('zap')) { this.run.zap(block, p.be.abilities); return true; }
+    whyOnce(this.game, th.kind);
+    return true;
+  }
+  update(dt, p) {
+    if (!this.run) return;
+    this.clock += dt;
+    const R = this.run, d = this.d, me = this.game.player?.pos, far = (x, z) => !me || Math.hypot(me.x - x, me.z - z) > FAR;
+    for (const e of R.log.splice(0)) this.event(e, p);
+    const put = (mesh, i, show, f) => { if (show) { f(); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); } else mesh.setMatrixAt(i, ZERO); return show; };
+    const reset = () => { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); };
+    let any = false;
+    this.coilList.forEach((c, i) => { any = put(this.coils, i, !far(c.at[0], c.at[2]), () => { reset(); d.position.set(...c.at); }) || any; });
+    this.coils.visible = any; this.coils.instanceMatrix.needsUpdate = true;
+    any = false;
+    this.lampList.forEach((L, i) => {
+      const lit = R.lit(L.s, L.n), on = L.k < lit, blink = on && L.k === lit - 1 && L.s.c < L.s.m.full * 0.25 && Math.sin(this.clock * 18) > 0; // (the last lamp blinks before it goes out)
+      this.lamps.setColorAt(i, on && !blink ? LAMP_ON : LAMP_OFF);
+      any = put(this.lamps, i, !far(L.at[0], L.at[2]), () => { reset(); d.position.set(...L.at); d.scale.setScalar(L.r * (on ? 1.15 : 1)); }) || any;
+    });
+    this.lamps.visible = any; this.lamps.instanceMatrix.needsUpdate = true; if (this.lamps.instanceColor) this.lamps.instanceColor.needsUpdate = true;
+    // doors and the gate slide up while they are open (they hide in the wall over them), the slam doors slide down as their time runs out
+    any = false;
+    this.doorList.forEach((D, i) => {
+      D.open += ((D.s.on ? 1 : 0) - D.open) * Math.min(1, dt * 9);
+      any = put(this.doors, i, !far(D.cx, D.cz), () => { reset(); d.position.set(D.cx, D.y + D.open * 1.9, D.cz); d.scale.set(D.sx, 1, D.sz); }) || any;
+    });
+    this.doors.visible = any; this.doors.instanceMatrix.needsUpdate = true;
+    any = false;
+    this.slamList.forEach((D, i) => {
+      const want = 1 - R.slamShut(D.s); D.open = want > D.open ? D.open + (want - D.open) * Math.min(1, dt * 14) : want;
+      const show = !far(D.cx, D.cz);
+      any = put(this.slamDoors, i, show, () => { reset(); d.position.set(D.cx, D.y + D.open * 1.9, D.cz); d.scale.set(D.sx, 1, D.sz); }) || any;
+      const [px, pz] = D.s.h.plate;
+      put(this.plates, i, show, () => { reset(); d.position.set(px + 0.5, D.s.h.gp + 1.04 - (R.t - D.s.since < 0.3 ? 0.03 : 0), pz + 0.5); });
+    });
+    this.slamDoors.visible = this.plates.visible = any; this.slamDoors.instanceMatrix.needsUpdate = this.plates.instanceMatrix.needsUpdate = true;
+    // the fan
+    any = false; let w = 0;
+    this.fanList.forEach((F, i) => {
+      const l = F.s.m.lift, on = F.s.c > 0, show = !far(l.x[0] + 1, l.z[0] + 1);
+      F.w += ((on ? 22 : 0) - F.w) * Math.min(1, dt * (on ? 3 : 0.8)); F.spin += F.w * dt;
+      for (let k = 0; k < 4; k++) any = put(this.fans, i * 4 + k, show, () => { reset(); d.position.set(l.x[0] + 0.5 + (k % 2), l.y[0] + 0.05, l.z[0] + 0.5 + (k >> 1)); d.rotation.y = F.spin + k; }) || any;
+      if (on && show) for (let k = 0; k < this.wind.count && w < this.wind.count; k++, w++) {
+        const u = ((k * 0.618) + this.clock * 0.9) % 1, H = l.y[1] - l.y[0];
+        reset(); d.position.set(l.x[0] + 0.2 + ((k * 0.37) % 1) * 1.6, l.y[0] + u * H, l.z[0] + 0.2 + ((k * 0.71) % 1) * 1.6); d.updateMatrix(); this.wind.setMatrixAt(w, d.matrix);
+      }
+    });
+    this.fans.visible = any; this.fans.instanceMatrix.needsUpdate = true;
+    for (let k = w; k < this.wind.count; k++) this.wind.setMatrixAt(k, ZERO);
+    this.wind.visible = w > 0; this.wind.instanceMatrix.needsUpdate = true;
+    // the bolt
+    this.bolts = this.bolts.filter(b => this.clock - b.t < 0.4);
+    const b = this.bolts[this.bolts.length - 1];
+    this.bolt.visible = !!b;
+    if (b) {
+      const P = this.bolt.geometry.attributes.position.array, n = 16, from = b.from, to = b.to;
+      let prev = from;
+      for (let k = 1; k <= n; k++) {
+        const u = k / n, j = k === n ? 0 : 0.35 * Math.sin(u * Math.PI), pt = [from[0] + (to[0] - from[0]) * u + (Math.random() - 0.5) * j, from[1] + (to[1] - from[1]) * u + (Math.random() - 0.5) * j, from[2] + (to[2] - from[2]) * u + (Math.random() - 0.5) * j];
+        P.set(prev, (k - 1) * 6); P.set(pt, (k - 1) * 6 + 3); prev = pt;
+      }
+      this.bolt.geometry.attributes.position.needsUpdate = true;
+    }
+    // tumbling clouds (and hurdles) falling away
+    this.chunks = this.chunks.filter(c => this.clock - c.t < 1.3);
+    this.chunks.forEach((c, i) => {
+      const a = this.clock - c.t; reset();
+      d.position.set(c.x + c.vx * a, c.y + c.vy * a - 9 * a * a, c.z + c.vz * a); d.rotation.set(a * c.r, a * c.r * 0.7, 0); d.scale.setScalar(Math.max(0.05, 1 - a / 1.3));
+      d.updateMatrix(); this.chunkMesh.setMatrixAt(i, d.matrix); this.chunkMesh.setColorAt(i, c.colour);
+    });
+    this.chunkMesh.count = this.chunks.length; this.chunkMesh.visible = this.chunks.length > 0; this.chunkMesh.instanceMatrix.needsUpdate = true; if (this.chunkMesh.instanceColor) this.chunkMesh.instanceColor.needsUpdate = true;
+    // dust behind a sprinter at full speed
+    const P0 = this.game.player;
+    if (P0?.be?.sprint && (P0.dash ?? 0) > 0.5 && P0.onGround && (this.dustT += dt) > 0.04) { this.dustT = 0; this.dust.push({ x: P0.pos.x - P0.vel.x * 0.03, y: P0.pos.y + 0.1, z: P0.pos.z - P0.vel.z * 0.03, t: this.clock }); if (this.dust.length > 24) this.dust.shift(); }
+    this.dust = this.dust.filter(q => this.clock - q.t < 0.45);
+    this.dust.forEach((q, i) => { const a = this.clock - q.t; reset(); d.position.set(q.x, q.y + a * 1.2, q.z); d.scale.setScalar(0.6 + a * 3); d.updateMatrix(); this.dustMesh.setMatrixAt(i, d.matrix); });
+    this.dustMesh.count = this.dust.length; this.dustMesh.visible = this.dust.length > 0; this.dustMesh.instanceMatrix.needsUpdate = true;
+  }
+  event(e, p) {
+    const snd = n => { try { sound.play(n); } catch { /* optional */ } };
+    if (e.kind === 'zapped') {
+      snd('zap'); const me = this.game.player?.pos;
+      if (me) this.bolts.push({ t: this.clock, from: [me.x, me.y + 0.9, me.z], to: [e.x + 0.5, e.y + 0.6, e.z + 0.5] });
+    } else if (e.kind === 'rundown') snd('crumble');
+    else if (e.kind === 'heavy') whyOnce(this.game, e.what);
+    else if (e.kind === 'crumble') { const plank = e.y > SKY_TOP; this.chunks.push({ x: e.x + 0.5, y: e.y + 0.5, z: e.z + 0.5, vx: (Math.random() - 0.5) * 1.5, vy: 1 + Math.random(), vz: (Math.random() - 0.5) * 1.5, r: 2 + Math.random() * 4, t: this.clock, colour: new THREE.Color(plank ? 0x8a5a2e : 0xf4f6fa) }); if (this.chunks.length > 120) this.chunks.shift(); if (Math.random() < 0.3) snd('crumble'); }
+    else if (e.kind === 'tumble') { snd('whoosh'); whyOnce(this.game, 'tumble', 'Run! The bridge is tumbling down!'); }
+    else if (e.kind === 'puffed') { snd('boing'); const q = this.game.player?.pos; if (q) this.s.puff({ x: q.x, y: q.y, z: q.z, colour: 0xf4f6fa }); }
+    else if (e.kind === 'plate') snd('checkpoint');
+    else if (e.kind === 'slammed') snd('drawbridge');
+    else if (e.kind === 'through') snd('win');
+  }
+  info() { return this.run ? { zapsprint: this.run.info(), dash: +(this.game.player?.dash ?? 0).toFixed(2), sprint: !!this.game.player?.be?.sprint, bolt: !!this.bolt?.visible, chunks: this.chunks?.length ?? 0 } : {}; }
+}
+
 // Step C (plans/chapter3-abilities-build.md): "the world says what it needs", generic: it reads `game.being.need()` (abilityplaces.js:
 // `world.needPlaces` data + the tries) and knows no ability. Owner 2026-11-14: discovery first, so nothing shows at first (no badges,
 // no button word: abilities work with the usual controls). Only after a few tries without what a place needs (being.js `hints`) a card
@@ -794,7 +970,7 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Earthworks, FireIce, SlipPieces, NeedPlaces, CloudLayer];
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Earthworks, FireIce, SlipPieces, ZapSprint, NeedPlaces, CloudLayer];
 
 export class WobbleLive {
   constructor(game, part) {
