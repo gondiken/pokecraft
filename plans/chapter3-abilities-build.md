@@ -399,3 +399,25 @@ drop Freeze and fold Lift into Mind's Sense.
   (`floorBelow`), so over a tall building you are 6 over its roof, but you can never get there if its wall rises more than 6 over the
   ground you fly from: you meet the wall first. The same in chapters 1 and 2.
 - Voltwing keeps its small wings (owner 2026-11-14): a look only; it has no `flies` and never flies.
+
+## 8. Owner 2026-11-29: one rule per ability, the world heals (answers to the overnight questions)
+
+- **The owner's rule:** "I really hate these things where our decisions have to have guardrails because it doesn't fit the game." So an
+  ability works the same everywhere, and the world puts itself right instead of saying no. A special place is special by what it asks
+  of you (timing, order, two abilities), never because an ability is switched off elsewhere.
+- **Burn** (fireice.js `meltIce`, `MELT`): any ice can be burnt (things.js `ice`, the button says Burn!). Ice on water melts into a
+  hole (`MELT.r` 1.2 round where you aim: about 5 blocks) that freezes over again after `MELT.refreeze` 8 s, never round you; Freeze on
+  a burnt hole makes lake ice again; ice that Freeze made goes back to water. Thick ice (nothing but ice or ground under it: the Drip
+  Tower's shell, the Frozen Falls' cliff, the chutes) only steams, with the one line "Fsssh! This ice is too thick to melt." Real ice
+  works this way, and it keeps the tower and the falls fair: you can't burn steps into them.
+- **Dig** (earthworks.js `dig`, things.js `ground` / `groundThing` / `SOFT_GROUND`): a digger digs any soft ground (grass, dirt, sand,
+  snow, gravel, mud) where it is the ground's own top block (`world.ground`) with air over it: a hole is one block deep (always a hop
+  out; nobody tunnels into a hill or under water). It fills in again once you are away (like the mounds). The mounds and the
+  Warm-or-Cold Dig keep their deeper soft earth.
+- **Freeze** already worked on any water; **Squeeze** already into any one-high gap. Burn and lake ice: decided above (it melts, it
+  freezes again). The Frozen Falls' 8 s: kept. The Sliding Smudge: kept as is (Easy unchanged). The Warm-or-Cold Dig's wrong holes and
+  the grey hills' colour spots: no change asked.
+- The Windy Bramble Tunnel's wind is now seen (owner: "the thorns push me back on the third one"): leaves and wind streaks race through
+  the tunnel and out of its mouth, the windsock flaps hard before the wind turns, a backfire rolls back as a ball of fire (`WIND_LOOK`).
+- Bots unchanged (`node tests/waysbots.mjs`: every row as before); spec `ways`: `dig` digs plain grass one deep and sees it fill in,
+  `burn` melts a hole in Slippy Lake and sees it freeze over, the Drip Tower's icy wall says Burn! and only steams.

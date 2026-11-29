@@ -16,12 +16,25 @@ export const THINGS = {
   thorns: { needs: 'burn', how: 'aim', word: 'Burn!', why: 'Thorns! Only fire can burn them away.' },          // fireice.js
   icewall: { needs: 'burn', how: 'aim', word: 'Burn!', why: 'Thick ice! Only fire can melt it.' },
   water: { needs: 'freeze', how: 'aim', word: 'Freeze!', why: '' },                                        // (any water: no line, it is just water)
+  // owner 2026-11-29 ("one rule per ability, the same everywhere, and the world heals instead of saying no"): any ice can be burnt (ice on
+  // water melts into a hole that freezes over again, thick ice only steams: fireice.js) and any soft ground dug (one block deep, it fills
+  // in again once you are away: earthworks.js). No line for either: it is just the ground.
+  ice: { needs: 'burn', how: 'aim', word: 'Burn!', why: '' },
+  ground: { needs: 'dig', how: 'aim', word: 'Dig!', why: '' },
   falls: { needs: 'freeze', how: 'aim', word: 'Freeze!', why: 'A waterfall! Only ice could stop it.' },
   crack: { needs: 'squeeze', how: 'walk', why: 'Too narrow! Only a squishy creature fits in a crack.' },                  // slipthrough.js
   faded: { needs: 'pass', how: 'walk', why: 'A faded pencil wall! Only a ghostly creature can pass through it.' },
 };
-// things a block is by itself (no entry in world.things): any water can be frozen
-const BLOCK_THINGS = { [B.WATER]: { kind: 'water' } };
+// things a block is by itself (no entry in world.things): any water can be frozen, any ice burnt
+const BLOCK_THINGS = { [B.WATER]: { kind: 'water' }, [B.ICE]: { kind: 'ice' } };
+// soft ground a digger digs: the ground's own top block (world.ground: its natural surface) with air over it, so a hole is one block deep
+// (always a hop out) and nobody tunnels into a hill or under water
+export const SOFT_GROUND = new Set([B.GRASS, B.DIRT, B.SAND, B.SNOW, B.GRAVEL, B.MUD]);
+const GROUND = { kind: 'ground' };
+export function groundThing(world, x, y, z) {
+  const W = world.W, g = world.ground?.[x + z * W];
+  return g === y && SOFT_GROUND.has(world.get(x, y, z)) && world.get(x, y + 1, z) === B.AIR ? GROUND : null;
+}
 
 // The first cell the eye's ray meets that is not air (water counts: Freeze aims at it), within `reach`. Pure DDA (world.js raycastVoxel
 // skips water). -> { x, y, z, id, t } or null
@@ -40,7 +53,7 @@ export function aimAt(world, eye, dir, reach = 6) {
   }
   return null;
 }
-export const thingAt = (world, x, y, z) => (world.inBounds(x, y, z) ? world.things?.get(world.index(x, y, z)) ?? BLOCK_THINGS[world.get(x, y, z)] ?? null : null);
+export const thingAt = (world, x, y, z) => (world.inBounds(x, y, z) ? world.things?.get(world.index(x, y, z)) ?? BLOCK_THINGS[world.get(x, y, z)] ?? groundThing(world, x, y, z) : null);
 
 // What the big button would do now: the aimed thing an `aim` kind of the creature you are can act on. abilities = yours ([] as yourself).
 // -> { cell, thing, kind, word } or null

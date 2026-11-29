@@ -16,6 +16,7 @@
 // Everything moves through `set` (LiveCells in the game: never solid inside you); nothing is saved but the opened chests (the game's
 // own chests, +3 Capture Cubes each).
 import { B } from './blocks.js';
+import { thingAt } from './things.js';
 
 export const PROP = B.HOUSE_PROP; // (solid, never drawn: a model shows the boulder or ball; wobblelive.js Earthworks)
 export const SOFT = B.MUD;        // soft earth's block
@@ -161,6 +162,7 @@ export class EarthRun {
   // everything back as built (a new run on the same world: a reload of the live part, each bot try)
   reset() {
     const w = this.w, G = this.garden, P = this.patch;
+    if (w.earth?.memo) { for (const [x, y, z, id] of w.earth.memo.values()) this.set(x, y, z, id); w.earth.memo.clear(); } // (dug ground)
     for (const [i, th] of [...(w.things ?? [])]) {
       if (th.rock) { w.things.delete(i); const y = Math.floor(i / (w.W * w.D)), r = i - y * w.W * w.D; this.set(r % w.W, y, Math.floor(r / w.W), B.AIR); }
       else if (th.kind === 'soft') { const y = Math.floor(i / (w.W * w.D)), r = i - y * w.W * w.D; if (w.data[i] !== SOFT) this.set(r % w.W, y, Math.floor(r / w.W), SOFT); }
@@ -179,9 +181,17 @@ export class EarthRun {
   }
   // a dig at the cell (the big button). abilities = the creature you are's. -> true when something happened
   dig(cell, abilities) {
-    const w = this.w, th = cell && w.things?.get(w.index(cell.x, cell.y, cell.z));
-    if (!th || th.kind !== 'soft') return false;
-    if (!(abilities || []).includes('dig')) { this.events.push({ kind: 'heavy', what: 'soft' }); return true; }
+    const w = this.w, th = cell && thingAt(w, cell.x, cell.y, cell.z);
+    if (!th || (th.kind !== 'soft' && th.kind !== 'ground')) return false;
+    if (!(abilities || []).includes('dig')) { if (th.kind === 'ground') return false; this.events.push({ kind: 'heavy', what: 'soft' }); return true; }
+    if (th.kind === 'ground') { // any soft ground: a hole one block deep, filled in again once you are away (memo: a new run puts it back)
+      const i = w.index(cell.x, cell.y, cell.z), id = w.get(cell.x, cell.y, cell.z);
+      const memo = w.earth ? (w.earth.memo ??= new Map()) : new Map();
+      if (!memo.has(i)) memo.set(i, [cell.x, cell.y, cell.z, id]);
+      this.dug.set(i, [cell.x, cell.y, cell.z, id]); this.set(cell.x, cell.y, cell.z, B.AIR);
+      this.events.push({ kind: 'dug', x: cell.x, y: cell.y, z: cell.z, ground: true });
+      return true;
+    }
     const P = this.patch;
     if (th.group === 'patch' && P) return this.digPatch(cell);
     this.clear(cell.x, cell.y, cell.z);
@@ -264,7 +274,7 @@ export class EarthRun {
     for (const [i, [x, y, z]] of [...this.dug]) {
       const th = this.w.things.get(i);
       if (th?.group === 'patch') continue;
-      if (Math.hypot(p.pos.x - x, p.pos.z - z) > PUSH.away + 4) { this.set(x, y, z, SOFT); this.dug.delete(i); }
+      if (Math.hypot(p.pos.x - x, p.pos.z - z) > PUSH.away + 4) { this.set(x, y, z, this.dug.get(i)[3] ?? SOFT); this.dug.delete(i); this.w.earth?.memo?.delete(i); }
     }
     this.log.push(...ev); if (this.log.length > 64) this.log.splice(0, this.log.length - 64);
     return ev;

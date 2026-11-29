@@ -330,7 +330,14 @@ export default async function ({ browser, base, t }) {
       // nothing breaks in Wobbleland: at a plain wall the button says nothing (owner 2026-11-15: it said "Break")
       await put(page, 141.5, 11, 116.6, 0, 0.1); await frames(page, 3);
       const wall = await act();
-      t.ok(wall.act === '' && wall.dim, `${tag}looking at the Drip Tower's wall the action button says nothing (was "Break"): "${wall.act}", dim ${wall.dim}`);
+      // owner 2026-11-29: any ice can be burnt (one rule everywhere): Scalewing (Drake) says "Burn!" at the tower's icy shell, but thick
+      // ice only steams: the wall stays
+      const aimed = () => page.evaluate(async () => { const g = window.pokecraft, T = await import('/src/things.js'), h = T.aimAt(g.world, g.player.eyePos, g.player.forward, 6); return h ? g.world.get(h.x, h.y, h.z) : null; });
+      const before = await aimed();
+      t.ok(wall.act === 'Burn!' && !wall.dim, `${tag}looking at the Drip Tower's icy wall as a fire creature the button says "Burn!" (never "Break"): "${wall.act}", dim ${wall.dim}`);
+      await press(); await frames(page, 4);
+      const after = await aimed();
+      t.ok(before != null && after === before, `${tag}the tower's thick ice only steams: the wall stays (block ${before} -> ${after})`);
       // a mound as Scalewing (no Dig): the button says nothing; a press says why once; after 3 tries the card, Swap goes to Rattlepup
       const m = E.mounds[0], top = [m.x + 0.5, m.g + 1.98, m.z + 0.5];
       await tries(page, [m.x + 0.5, m.g + 1, m.z + 2.8, 0, -0.5], 3);
@@ -383,6 +390,35 @@ export default async function ({ browser, base, t }) {
       await put(page, P.case.x + 0.5, P.g + 1, P.case.z + 3.2, 0, -0.35); await frames(page, 6);
       await shot(page, 'ways-digpatch-found.png');
       t.ok(won.patchOpen && won.holesDug.length <= 4, `the Warm-or-Cold Dig with E presses: holes glow red / orange / yellow / blue (${won.holesDug.join(', ')}), the key found within ${won.holesDug.length + 1} digs, the glass case opens`);
+    }
+    if (want('dig') && !ipad) {
+      // owner 2026-11-29 (one rule everywhere): a digger digs ANY soft ground, one block deep, and it fills in again once you are away
+      if ((await be(page)).species !== 'rattlepup') { await page.keyboard.press('Digit2'); await frames(page, 3); }
+      const spot = await page.evaluate(async () => {
+        const g = window.pokecraft, w = g.world, B = (await import('/src/blocks.js')).B;
+        for (let x = 104; x < 140; x++) for (let z = 120; z < 160; z++) {
+          const y = w.ground[x + z * w.W]; let clear = true;
+          for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 3; dz++) { const c = w.ground[x + dx + (z + dz) * w.W]; if (c !== y || w.get(x + dx, y, z + dz) !== B.GRASS || w.get(x + dx, y + 1, z + dz) || w.get(x + dx, y + 2, z + dz) || w.things?.has(w.index(x + dx, y, z + dz))) clear = false; }
+          if (clear) return { x, y, z };
+        }
+        return null;
+      });
+      await put(page, spot.x + 0.5, spot.y + 1, spot.z + 2.5, 0, -0.5); await frames(page, 2);
+      await look(spot.x + 0.5, spot.y + 0.98, spot.z + 0.5); await frames(page, 2);
+      const d0 = await act();
+      await press(); await frames(page, 3);
+      const hole = await page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), [spot.x, spot.y, spot.z]);
+      await put(page, spot.x + 0.5, spot.y + 1, spot.z + 1.7, 0, -0.5); await frames(page, 2); // (right at its edge, so the eye sees its bottom)
+      await look(spot.x + 0.5, spot.y - 0.02, spot.z + 0.5); await frames(page, 2);
+      const seen = await page.evaluate(async () => { const g = window.pokecraft, T = await import('/src/things.js'), h = T.aimAt(g.world, g.player.eyePos, g.player.forward, 6); return h && [h.x, h.y, h.z].join(); });
+      const d1 = await act();
+      await press(); await frames(page, 3);
+      const under = await page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), [spot.x, spot.y - 1, spot.z]);
+      await shot(page, 'ways-dig-ground.png');
+      t.ok(d0.act === 'Dig!' && hole === 0 && d1.act === '' && under !== 0, `plain grass as Rattlepup: "${d0.act}", E digs a hole (block ${hole}); its bottom (${seen}) says "${d1.act}" and stays (block ${under}): one block deep`);
+      await put(page, spot.x + 0.5, spot.y + 1, spot.z + 30.5); await frames(page, 4);
+      const back = await page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), [spot.x, spot.y, spot.z]);
+      t.ok(back !== 0, `walk away and the hole fills in again (block ${back})`);
     }
     if (want('push') || ipad) {
       // a boulder cave: as Scalewing walking into the boulder: why once; as Woolumph walking on: it pushes in
@@ -502,6 +538,30 @@ export default async function ({ browser, base, t }) {
       await put(page, T.x1 + 1.5, T.g + 1, T.z + 0.5, -Math.PI / 2, -0.3); await frames(page, 4);
       await shot(page, 'ways-tunnel-through.png');
       t.ok(left === 0, `all five plugs burnt by lighting each as the wind blew in (${left} left); the chest room at the end`);
+    }
+    if (want('burn') && !ipad) {
+      // owner 2026-11-29 (one rule everywhere): fire melts the lake's ice into a hole that freezes over again
+      if ((await be(page)).species !== 'blazehound') { await page.keyboard.press('Digit2'); await frames(page, 3); }
+      const ice = await page.evaluate(async () => {
+        const g = window.pokecraft, w = g.world, B = (await import('/src/blocks.js')).B, L = await import('/src/wobbleland.js'), y = L.LAKE.y;
+        for (let x = 14; x < 46; x++) for (let z = 150; z < 200; z++) {
+          let ok = true;
+          for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 4; dz++) if (w.get(x + dx, y, z + dz) !== B.ICE || w.get(x + dx, y - 1, z + dz) !== B.WATER || w.get(x + dx, y + 1, z + dz)) ok = false;
+          if (ok) return { x, y, z };
+        }
+        return null;
+      });
+      await put(page, ice.x + 0.5, ice.y + 1, ice.z + 3.5, 0, -0.5); await frames(page, 2);
+      await look(ice.x + 0.5, ice.y + 0.98, ice.z + 0.5); await frames(page, 2);
+      const b0 = await act();
+      await press(); await frames(page, 3);
+      const melted = await page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), [ice.x, ice.y, ice.z]);
+      await shot(page, 'ways-lake-hole.png');
+      t.ok(b0.act === 'Burn!' && melted === 5, `Slippy Lake's ice as Blazehound: "${b0.act}", E melts a hole (block ${melted})`);
+      await page.evaluate(() => { window.pokecraft.world.trials.fireice.t += 9; }); // (skip the 8 s wait)
+      await frames(page, 4);
+      const refrozen = await page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), [ice.x, ice.y, ice.z]);
+      t.ok(refrozen !== 5, `the hole freezes over again (block ${refrozen})`);
     }
     if (want('freeze') || ipad) {
       // the rapids as Frostling: "Freeze!" at the water; it freezes over; walk up on the ice

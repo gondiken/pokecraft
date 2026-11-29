@@ -374,7 +374,7 @@ class WayPlaces extends Piece {
 const FAR = 56; // (blocks: a place's models further away than this are not drawn)
 // the one line a creature without the ability is told, once a session (things.js THINGS[kind].why)
 function whyOnce(game, kind, text = THINGS[kind]?.why) { const id = 'thing:' + kind; if (!text || game.toldOnce?.has(id)) return; game.toldOnce?.add(id); game.ui?.toast(text); }
-const EARTH_KINDS = new Set(['soft']), FIRE_KINDS = new Set(['thorns', 'icewall', 'water', 'falls']);
+const EARTH_KINDS = new Set(['soft', 'ground']), FIRE_KINDS = new Set(['thorns', 'icewall', 'water', 'falls', 'ice']);
 const WARM_COLOURS = [0xffd84a, 0xff3a2a, 0xff9a2a, 0xffe14a, 0x4aa8ff]; // 0 the key (gold), 1 red, 2 orange, 3 yellow, 4 cold blue
 function outlined(geo, colour) {
   const g = new THREE.Group();
@@ -633,7 +633,9 @@ class FireIce extends Piece {
   }
   event(e) {
     const say = t => this.game.ui?.toast(t), snd = n => { try { sound.play(n); } catch { /* optional */ } };
-    if (e.kind === 'burnt' || e.kind === 'melted') { snd('fx:fire'); this.fires.push({ x: e.x + 0.5, y: e.y + 0.3, z: e.z + 0.5, t: this.clock, lean: 0 }); }
+    if (e.kind === 'burnt' || e.kind === 'melted') { snd('fx:fire'); this.fires.push({ x: e.x + 0.5, y: e.y + 0.3, z: e.z + 0.5, t: this.clock, lean: 0 }); if (e.hole) this.s.puff({ x: e.x + 0.5, y: e.y + 1, z: e.z + 0.5, colour: 0xeaf6ff }, 1); }
+    else if (e.kind === 'steam') { snd('fx:fire'); this.s.puff({ x: e.x + 0.5, y: e.y + 1.2, z: e.z + 0.5, colour: 0xf4f8fb }, 1); whyOnce(this.game, 'thickice', 'Fsssh! This ice is too thick to melt.'); }
+    else if (e.kind === 'refroze') this.s.puff({ x: e.x + 0.5, y: e.y + 1, z: e.z + 0.5, colour: 0xd6f4ff }, 0.5);
     else if (e.kind === 'backfire') { snd('fx:fire'); const T = this.s.world.fireice.tunnel; this.fires = this.fires.filter(f => !f.tunnel); this.fires.push({ x: e.x + 0.5, y: T.g + 1.3, z: e.z + 0.5, t: this.clock, lean: -1, life: WIND_LOOK.roll + 0.3, roll: { from: e.x + 0.5, to: T.x0 - 1.5 } }); } // (a ball of fire rolls back out of the tunnel at you)
     else if (e.kind === 'lit') { snd('fx:fire'); this.fires.push({ x: e.x + 0.5, y: e.y + 0.3, z: e.z + 0.5, t: this.clock, lean: 0, life: WIND.burn, tunnel: true }); }
     else if (e.kind === 'whoosh') { snd('pumpkinsplat'); whyOnce(this.game, 'wind', 'Whoosh! The wind blew the fire back at you.'); }

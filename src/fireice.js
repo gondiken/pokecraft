@@ -16,6 +16,7 @@
 //     a chest on top. Frozen, the falls are rough ice a climber can climb (the cliff's smooth ice it cannot); it melts again after `hold`
 //     seconds, from the top down. Skill: freeze it, swap to a climber at once, climb without stopping.
 import { B } from './blocks.js';
+import { thingAt } from './things.js';
 
 export const PROP = B.HOUSE_PROP; // (a bramble or the frozen falls: solid, never drawn; models show them)
 export const THICKETS = [{ id: 'thicket1', x: 66, z: 76 }, { id: 'thicket2', x: 156, z: 74 }, { id: 'thicket3', x: 60, z: 2 }]; // hedge huts 5 x 5, the door south
@@ -32,7 +33,10 @@ export const WIND = { calm: 0.6, min: 2.8, max: 3.6, burn: 1.0 }; // a calm, the
 export const WIND_LOOK = { n: 52, leaves: 30, out: 6, leaf: 9, streak: 16, warn: 0.8, roll: 0.6 };
 export const FALLS = { x: 40, z: 4, w: 7, d: 5, h: 18, fx: 43, hold: 8, melt: 0.12 }; // the ice cliff (w x d, h tall), the falls down its south face at x fx; frozen for `hold` s, then a row melts every `melt` s from the top
 export const FREEZE = { r: 2.2, thaw: 25, far: 22 }; // freezing water: the top within r of where you look; it thaws after `thaw` s or when you are `far` away
-export const BURN = { regrow: 18 }; // burnt brambles and melted ice grow back when you are this far away
+export const BURN = { regrow: 18 };
+// owner 2026-11-29: fire melts any ice on water into a hole (`r` round where you aim), which freezes over again after `refreeze` s (never
+// round you); thick ice (no water under it: a cliff, a tower's shell, a chute) only steams
+export const MELT = { r: 1.2, refreeze: 8 }; // burnt brambles and melted ice grow back when you are this far away
 // The flat ground under the places (wayland.js areaFlat)
 export const FLATS2 = [
   ...THICKETS.map(t => ({ x0: t.x - 3, x1: t.x + 7, z0: t.z - 3, z1: t.z + 8 })),
@@ -154,6 +158,7 @@ export class FireIceRun {
     this.w = world; this.set = set; this.t = 0; this.events = []; this.log = [];
     this.burnt = new Map();   // index -> { x, y, z, id (what it was), kind, group }
     this.frozen = new Map();  // index -> { x, y, z, t (when) }
+    this.melted = new Map();  // index -> { x, y, z, t (when) }: holes burnt in ice on water (they freeze over again)
     this.fallsT = null;       // when the falls froze (null = running water)
     this.tunnelAway = 0; this.backfire = null; this.burning = null;
     this.reset();
@@ -166,16 +171,20 @@ export class FireIceRun {
     const memo = this.w.fireice ? (this.w.fireice.memo ??= new Map()) : new Map();
     for (const [x, y, z, id] of memo.values()) this.set(x, y, z, id);
     memo.clear(); this.memo = memo;
-    this.burnt.clear(); this.frozen.clear();
+    this.burnt.clear(); this.frozen.clear(); this.melted.clear();
     const Fa = this.falls;
     if (Fa) for (const [x, y, z] of Fa.cells) this.set(x, y, z, B.WATER);
     this.fallsT = null;
   }
   // the big button on a thing (things.js aimedThing; abilities = the creature you are's). -> true when it did something
   act(cell, abilities) {
-    const w = this.w, i = at(w, cell.x, cell.y, cell.z), th = w.things?.get(i) ?? (w.get(cell.x, cell.y, cell.z) === B.WATER ? { kind: 'water' } : null);
+    const w = this.w, th = thingAt(w, cell.x, cell.y, cell.z);
     if (!th) return false;
     const can = a => (abilities || []).includes(a);
+    if (th.kind === 'ice') {
+      if (!can('burn')) return false;
+      this.meltIce(cell); return true;
+    }
     if (th.kind === 'thorns' || th.kind === 'icewall') {
       if (!can('burn')) { this.events.push({ kind: 'heavy', what: th.kind }); return true; }
       if (th.tunnel) return this.burnTunnel(cell, th);
@@ -214,6 +223,23 @@ export class FireIceRun {
   regrowTunnel() {
     for (const [i, b] of [...this.burnt]) if (b.tunnel) { this.set(b.x, b.y, b.z, b.id); this.burnt.delete(i); }
   }
+  // fire on ice: ice on water melts (a hole round where you aim); ice Freeze made goes back to water; thick ice steams
+  meltIce(cell) {
+    const w = this.w, R = Math.ceil(MELT.r);
+    const thin = (x, y, z) => w.get(x, y, z) === B.ICE && (w.get(x, y - 1, z) === B.WATER || this.frozen.has(at(w, x, y, z)));
+    if (!thin(cell.x, cell.y, cell.z)) { this.events.push({ kind: 'steam', x: cell.x, y: cell.y, z: cell.z }); return; }
+    let n = 0;
+    for (let dx = -R; dx <= R; dx++) for (let dz = -R; dz <= R; dz++) {
+      if (Math.hypot(dx, dz) > MELT.r) continue;
+      const x = cell.x + dx, y = cell.y, z = cell.z + dz;
+      if (!thin(x, y, z)) continue;
+      const i = at(w, x, y, z);
+      if (this.frozen.has(i)) this.frozen.delete(i); // (it was water: it stays water)
+      else { this.melted.set(i, { x, y, z, t: this.t }); if (!this.memo.has(i)) this.memo.set(i, [x, y, z, B.ICE]); }
+      this.set(x, y, z, B.WATER); n++;
+    }
+    this.events.push({ kind: 'melted', x: cell.x, y: cell.y, z: cell.z, n, hole: true });
+  }
   freezeAround(cell) {
     const w = this.w, r = FREEZE.r, R = Math.ceil(r);
     let y = cell.y; while (w.get(cell.x, y + 1, cell.z) === B.WATER) y++; // (the top of the water there)
@@ -225,6 +251,7 @@ export class FireIceRun {
       const x = cell.x + dx, z = cell.z + dz;
       if (w.get(x, y, z) !== B.WATER || w.get(x, y + 1, z) === B.WATER || w.things?.get(at(w, x, y, z))?.kind === 'falls') continue;
       const i = at(w, x, y, z);
+      if (this.melted.delete(i)) { this.set(x, y, z, B.ICE); n++; continue; } // (a melted hole: ice again for good)
       this.frozen.set(i, { x, y, z, t: this.t }); if (!this.memo.has(i)) this.memo.set(i, [x, y, z, B.WATER]); this.set(x, y, z, B.ICE); n++;
     }
     if (n) this.events.push({ kind: 'frozen', x: cell.x, y, z: cell.z, n });
@@ -271,6 +298,10 @@ export class FireIceRun {
       if (!this.meltSaid && this.t - this.fallsT > Fa.hold - 2) { this.meltSaid = true; ev.push({ kind: 'melting' }); }
       Fa.cells.forEach(([x, y, z], k) => { if (k >= rows && w.get(x, y, z) === PROP) this.set(x, y, z, B.WATER); });
       if (rows === 0) { this.fallsT = null; this.meltSaid = false; ev.push({ kind: 'thawed', what: 'falls' }); }
+    }
+    // burnt holes in ice freeze over again (never round you)
+    for (const [i, m] of [...this.melted]) if (this.t - m.t > MELT.refreeze && !p.overlapsBlock?.(m.x, m.y, m.z) && !p.overlapsBlock?.(m.x, m.y + 1, m.z)) {
+      this.set(m.x, m.y, m.z, B.ICE); this.melted.delete(i); this.memo.delete(i); ev.push({ kind: 'refroze', x: m.x, y: m.y, z: m.z });
     }
     // frozen water thaws after a while or when you are far away
     for (const [i, f] of [...this.frozen]) if (this.t - f.t > FREEZE.thaw || Math.hypot(p.pos.x - f.x, p.pos.z - f.z) > FREEZE.far) {
