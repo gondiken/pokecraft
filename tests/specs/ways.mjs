@@ -92,8 +92,8 @@ export default async function ({ browser, base, t }) {
     const TH = await import('../../src/things.js'), K = await import('../../src/earthworks.js'), A = await import('../../src/abilities.js');
     const kinds = Object.entries(TH.THINGS).map(([k, v]) => `${k}:${v.needs}/${v.how}`).join(' ');
     const c1 = K.keyCandidates([[3, 3, 4]]).length, c2 = K.keyCandidates([[3, 3, 1]]).length, worst = Math.max(...Array.from({ length: 49 }, (_, i) => K.keyCandidates([[0, 0, K.warmth(0, 0, i % 7, Math.floor(i / 7))]]).length));
-    t.ok(Object.entries(TH.THINGS).every(([k, v]) => A.ABILITIES[v.needs] && (v.why || k === 'water') && (v.how === 'walk' || v.word)) && c1 === 0 && c2 === 8 && worst === 33,
-      `things an ability acts on (things.js): ${kinds}; every one says why (but plain water); the Warm-or-Cold Dig: a cold hole in the middle leaves ${c1} squares, a red one ${c2}, a cold corner hole ${worst} (of 49)`);
+    t.ok(Object.entries(TH.THINGS).every(([k, v]) => A.ABILITIES[v.needs] && (v.why || ['water', 'ice', 'ground'].includes(k)) && (v.how === 'walk' || v.word)) && c1 === 0 && c2 === 8 && worst === 33,
+      `things an ability acts on (things.js): ${kinds}; every one says why (but plain water, ice and ground: owner 2026-11-29); the Warm-or-Cold Dig: a cold hole in the middle leaves ${c1} squares, a red one ${c2}, a cold corner hole ${worst} (of 49)`);
     t.ok(G.BRIGHT.slice().sort().join() === 'atlantis,cosmic,electric,fire,light,rainbow' && G.KEEN.join() === 'ghost,ninja', `Glowcap Caves: the glowing types are the Glow ability's (${G.BRIGHT}); Ghost / Ninja still sense (${G.KEEN})`);
   }
 
