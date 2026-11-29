@@ -13,6 +13,7 @@ import { NpcManager } from './npc.js';
 import { GYMS, TOWER, ORIGINAL_GYMS, REMATCH_CAP, trainersOf, trainerKey } from './gyms.js';
 import { createRematch, loadWins } from './rematch.js';
 import { createBosses, loadBossWins } from './pictureboss.js'; // T40
+import { createPhoto } from './photo.js'; // owner 2026-11-29: photo mode (game.photo)
 import { createStudio } from './studio.js'; // wave 19: the Wizard's battle, the drawing board, the ending (game.studio)
 import { createCubeCam } from './cubecam.js'; // Cube Planets: the third-person steady camera
 import { createScribble } from './scribble.js'; // chapter 3 Test A / B: one scribbled patch near the start, ?preview only
@@ -176,6 +177,7 @@ game.creatures.onBump = wild => { if (playing() && wild.disguise) startBattle({ 
 game.npcs.onBump = npc => { if (playing()) talkTo(npc); }; // walked into a disguised trainer (Hidden Hill)
 game.homes = new HomeManager(game); // T22
 game.ui = new UI(game, atlas);
+game.photo = createPhoto(game, { atlas }); // owner 2026-11-29: photo mode (the pause screen's Photo button)
 game.homeUi = createHomeUi(game, { atlas, texture });
 game.missionUi = createMissionUi(game, { atlas }); // T29
 game.fx = new Fx(scene, camera); // the camera: an effect can keep its bits out of your face (movekinds.js)
@@ -586,6 +588,11 @@ game.openBoard = () => { if (game.started && !game.inBattle && !game.ui.panelOpe
 game.closeBoard = () => { if (game.ui.boardOpen) togglePanel(); };
 document.getElementById('drawboard-close').addEventListener('click', () => { if (game.ui.boardOpen) togglePanel(); });
 /* ==== end of Wizard ==== */
+// Owner 2026-11-29: photo mode (photo.js fills #photo-body): the pause screen's Photo button
+game.openPhoto = () => { if (game.started && !game.inBattle && !game.ui.panelOpen && !game.ui.asking) togglePanel('photo'); };
+game.closePhoto = () => { if (game.ui.photoOpen) togglePanel(); };
+document.getElementById('photo-close').addEventListener('click', () => game.closePhoto());
+document.getElementById('photo-btn').addEventListener('click', e => { e.stopPropagation(); pauseEl.classList.add('hidden'); game.openPhoto(); });
 game.openTrade = () => {
   if (game.ui.panelOpen) game.ui.closePanel();
   game.ui.tradeView = game.swapUi.view;
@@ -721,7 +728,7 @@ document.addEventListener('wheel', e => {
   game.ui.renderHud();
 }, { passive: true });
 
-document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('contextmenu', e => { if (!e.target?.closest?.('#photo-shot')) e.preventDefault(); }); // (a photo just taken may be saved with a right click / a long press)
 
 document.addEventListener('mousedown', e => {
   if (!locked || game.inBattle || game.hideSeek?.frozen) return; // T30

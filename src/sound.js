@@ -123,6 +123,7 @@ const SOUNDS = {
   lose: () => notes([392, 349, 294], 0.14, { len: 0.2, type: 'triangle', vol: 0.3 }),
   heal: () => notes([659, 880, 1175], 0.08, { len: 0.18, vol: 0.3 }),
   ask: () => notes([784, 988], 0.1, { len: 0.12, type: 'triangle', vol: 0.3 }),
+  camera: () => { noise({ freq: 3200, len: 0.03, vol: 0.5, q: 2 }); noise({ at: 0.07, freq: 1800, len: 0.06, vol: 0.45, q: 1.5 }); tone(1320, { at: 0.02, len: 0.05, vol: 0.12 }); }, // photo mode's shutter
   // Weather.
   thunder: () => { rumble(); rumble({ at: 0.4, vol: 0.2 }); },
   rainbow: () => notes([784, 988, 1175, 1568], 0.09, { len: 0.18, type: 'triangle', vol: 0.25 }),

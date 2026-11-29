@@ -15,12 +15,12 @@
 // Aiming is unchanged: what you tag / pick is still worked out from your avatar's eyes and look (player.js eyePos / forward), and a tap
 // on the screen is a ray from this camera (main.js), so both work. Nothing here is saved, sent or a block.
 import * as THREE from 'three';
-import { buildPerson } from './npc.js';
+import { buildPerson, PLAYER_OUTFIT } from './npc.js';
 import { disposeModel } from './species.js';
 import { FRAMES, upOf, toLocal } from './gravity.js';
 
 export const CAM = { dist: 9, rise: 0.6, hold: 0.2, ease: 1.6, yawRate: 0.8, yawMax: 1.2, pitchK: 0.25, head: 1.2, look: 1.6, turn: 0.1, key: 'pokecraft-cube-cam' };
-const OUTFIT = { shirt: 0x3b6fd8, pants: 0x2a2a3a, hair: 0x3a2a1a, skin: 0xe8b98a };
+const OUTFIT = PLAYER_OUTFIT;
 const FRAME_Q = FRAMES.map(({ m }) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1)));
 const Y = new THREE.Vector3(0, 1, 0);
 const smooth = k => k * k * (3 - 2 * k);

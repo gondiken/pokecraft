@@ -92,6 +92,7 @@ export function createStudio(game, { startBattle, save }) {
     // ---- state ----
     get won() { return S.won; }, set won(v) { S.won = !!v; },
     get ally() { return S.ally; }, set ally(v) { S.ally = !!v; },
+    get guardian() { return myGuardian(); }, // the guardian creature in your team or box (null = none yet); photo mode asks
     get paint() { return S.paint; }, set paint(v) { S.paint = cleanTriple(v); },
     get design() { return S.design; }, set design(v) { S.design = v; },
     get wins() { return S.wins; }, set wins(v) { S.wins = Math.max(0, v | 0); },

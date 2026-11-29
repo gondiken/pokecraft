@@ -139,7 +139,7 @@
         <button id="pb-team">Team</button> <button id="pb-blocks">Blocks</button> <button id="pb-book">Book</button>
         <button id="pb-missions" class="hidden">Missions</button> <button id="pb-where">Where to go</button> <button id="pb-home" class="hidden">My home</button>
       </div>
-      <p class="pause-btns"><button id="resume" class="primary">Resume</button> <button id="menu">Main menu</button> <button id="sound-btn"></button> <button id="fx-btn"></button> <button id="level-btn"></button></p>
+      <p class="pause-btns"><button id="resume" class="primary">Resume</button> <button id="menu">Main menu</button> <button id="sound-btn"></button> <button id="fx-btn"></button> <button id="level-btn"></button> <button id="photo-btn">📷 Photo</button></p>
       <p class="hint"><span class="desktop-only">Or click</span><span class="touch-only">Or tap</span> anywhere outside the boxes</p>
       <div id="cloud-status"></div>
       <div id="mp"></div>
@@ -216,6 +216,14 @@
     <div class="panel wide">
       <div id="drawboard-body"></div>
       <p class="hint"><button id="drawboard-close" class="primary">Not now</button><span class="desktop-only"> or press <b>Esc</b></span></p>
+    </div>
+  </div>
+
+  <!-- Photo mode (photo.js): the pause screen's Photo button -->
+  <div id="photo" class="overlay hidden">
+    <div class="panel wide">
+      <div id="photo-body"></div>
+      <p class="hint"><button id="photo-close" class="primary">Close</button><span class="desktop-only"> or press <b>Esc</b></span></p>
     </div>
   </div>
 

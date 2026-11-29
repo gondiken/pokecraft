@@ -16,7 +16,7 @@ import { B } from './blocks.js';
 import { LiveCells } from './livecells.js';
 import { sound } from './sound.js';
 import { disposeModel } from './species.js';
-import { buildPerson } from './npc.js';
+import { buildPerson, PLAYER_OUTFIT } from './npc.js';
 import { BounceRound, COURT_RULES, COURT_ROUNDS } from './bounceback.js';
 import { TwinRoom, TWIN_RULES, ballU, mopAngle } from './lookingglass.js';
 import { SpotRound, SPOT_RULES, SPOT_ROUNDS, BEAM, beamOf, dirOf } from './spotlight.js';
@@ -30,7 +30,7 @@ const WORDS = {
   court: 'Bounce it past Cleo! She copies you.', twin: 'You and your twin: both on the gold pads!', beam: 'Shine on the Gloomies till they pop!',
   puff: ['Blub! Back to the last gold pad.', 'Bonk! Back to the last gold pad.'],
 };
-const OUTFIT = { shirt: 0x3b6fd8, pants: 0x2a2a3a, hair: 0x3a2a1a, skin: 0xe8b98a }; // (what the page draws you in, as the Cube Planets' steady camera does)
+const OUTFIT = PLAYER_OUTFIT; // (what the page draws you in, as the Cube Planets' steady camera does)
 const rad = d => d * Math.PI / 180;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const CX = 20, CZ = 117.5, G1 = G + 1; // the court: x = 20 + u, z = 117.5 - v

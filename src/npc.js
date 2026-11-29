@@ -17,6 +17,9 @@ function box(parent, w, h, d, color, x, y, z) {
   return m;
 }
 
+// What you look like wherever the game draws YOU (the Cube Planets' steady camera, the funny mirrors, photo mode).
+export const PLAYER_OUTFIT = { shirt: 0x3b6fd8, pants: 0x2a2a3a, hair: 0x3a2a1a, skin: 0xe8b98a };
+
 // A blocky, Minecraft-style person. Faces +Z.
 // look: 'alien' (no hair, big black eyes, antennae with glowing tips in the hair colour) or
 // 'star' (a little yellow star on top of the head or hat) or 'sport' (a red sweatband, no hat; T36).
