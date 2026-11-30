@@ -22,6 +22,7 @@ import { ZAP, SLAM, TOP as SKY_TOP } from './zapsprint.js'; // step D (night 202
 import { GROW, SUN, DROP_RULES, geodeAt, wellFor } from './growheal.js'; // step D (night 2026-11-29/30): Grow and Heal
 import { B } from './blocks.js';
 import { ECHO, HUSH, WALK, TOP } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense
+import { FLOAT, REWIND, shutterBox } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
 import { ABILITIES } from './abilities.js';
 import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
@@ -1249,6 +1250,158 @@ class SneakSense extends Piece {
   }
 }
 
+// Step D, night 2026-11-29/30, pair 4 (liftrewind.js): Lift and Rewind. The rules are wayland.js Trials' LiftRewindRun; this draws the float
+// stones (round lilac stones with a purple swirl band; lifted: glowing purple in a soft halo, a purple string from you to it and a little
+// dot where you point, so you see it lag behind your look), the stone bowls (gold for the Glass Maze's cup), the maze's wooden shutters,
+// every clockwork thing's brass dial (its hand runs round once in 3 s; red when it is about to reach the top; pale blue while a fallen
+// thing can still be turned back; gone when it is too late), falling planks tumbling down, and a golden swirl spinning backward while a
+// thing is turned back (the plank flying back up). Instanced; far ones hidden (FAR). It is the big button's "Lift!" / "Drop!" / "Rewind!",
+// and a tap on a stone or a clockwork thing acts on it (or says why once).
+const LR_LILAC = new THREE.Color(0xb8a8d8), LR_GLOW = new THREE.Color(0xc884ff), LR_BRASS = new THREE.Color(0xd8a838), LR_RED = new THREE.Color(0xe8402a), LR_GHOST = new THREE.Color(0x9ad0ff), LR_GOLD = new THREE.Color(0xffd84a), LR_STONE = new THREE.Color(0x8a8690);
+function bowlGeometry() { // a shallow stone bowl on its foot (lathe)
+  const pts = [[0.0, 0], [0.32, 0], [0.36, 0.05], [0.5, 0.14], [0.56, 0.3], [0.5, 0.31], [0.42, 0.2], [0.0, 0.16]].map(([x, y]) => new THREE.Vector2(x, y));
+  return new THREE.LatheGeometry(pts, 16);
+}
+class LiftRewind extends Piece {
+  constructor(scene) {
+    super(scene);
+    this.run = this.s.world.trials?.liftrewind ?? null;
+    if (!this.run) return;
+    const R = this.run, lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
+    this.d = new THREE.Object3D(); this.clock = 0; this.falls = []; this.swirls = [];
+    // stones, their swirl bands, the held one's halo, the string and the dot
+    this.stones = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(FLOAT.r, 1), lam(0xffffff, { emissive: 0x201030 }), Math.max(1, R.stones.length));
+    this.bands = new THREE.InstancedMesh(new THREE.TorusGeometry(FLOAT.r + 0.02, 0.05, 5, 16), new THREE.MeshBasicMaterial({ color: 0x8a3ae0 }), Math.max(1, R.stones.length));
+    this.halo = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 10), new THREE.MeshBasicMaterial({ color: 0xc884ff, transparent: true, opacity: 0.28, depthWrite: false }));
+    this.string = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 5), new THREE.MeshBasicMaterial({ color: 0xd8a0ff, transparent: true, opacity: 0.7, depthWrite: false }));
+    this.dot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }));
+    // bowls (the Glass Maze's start cup too) and shutters
+    this.bowlAt = R.bowls.map(B0 => ({ x: B0.b.x, y: B0.b.y - FLOAT.r - 0.12, z: B0.b.z, c: B0.b.goal ? LR_GOLD : LR_STONE }));
+    const ms = R.stones.find(S => S.s.maze); if (ms) this.bowlAt.push({ x: ms.s.home.x, y: ms.s.home.y - FLOAT.r - 0.12, z: ms.s.home.z, c: LR_STONE });
+    this.bowls = new THREE.InstancedMesh(bowlGeometry(), lam(0xffffff), Math.max(1, this.bowlAt.length));
+    this.bowlAt.forEach((b, i) => { this.d.position.set(b.x, b.y, b.z); this.d.rotation.set(0, 0, 0); this.d.scale.set(1, 1, 1); this.d.updateMatrix(); this.bowls.setMatrixAt(i, this.d.matrix); this.bowls.setColorAt(i, b.c); });
+    this.shutters = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lam(0xa8743a), Math.max(1, R.maze?.shutters.length ?? 1));
+    // dials (a brass face and its hand) and falling planks, golden swirls
+    this.dials = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.34, 0.34, 0.06, 20), lam(0xffffff, { emissive: 0x2a2010 }), Math.max(1, R.clocks.length));
+    this.rims = new THREE.InstancedMesh(new THREE.TorusGeometry(0.35, 0.04, 5, 20), new THREE.MeshBasicMaterial({ color: 0x5a3a12 }), Math.max(1, R.clocks.length));
+    this.hands = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.28, 0.03), new THREE.MeshBasicMaterial({ color: 0x1a1410 }), Math.max(1, R.clocks.length));
+    this.fallers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lam(0xb08850), 12); this.fallers.count = 0;
+    this.swirl = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.07, 5, 24, Math.PI * 1.5), new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.85, depthWrite: false }), 8); this.swirl.count = 0;
+    this.group.add(this.stones, this.bands, this.halo, this.string, this.dot, this.bowls, this.shutters, this.dials, this.rims, this.hands, this.fallers, this.swirl);
+    this.group.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
+    for (const m of [this.stones, this.dials]) for (let i = 0; i < m.count; i++) m.setColorAt(i, LR_LILAC);
+    // each dial's frame: its middle, its face (normal), "up" on its face, and "right"
+    this.frames = R.clocks.map(C => {
+      const D = C.c.dial, n = C.c.kind === 'plank' ? new THREE.Vector3(-0.75, 0.55, -0.35).normalize() : new THREE.Vector3(D.face[0], 0, D.face[1]);
+      const at = C.c.kind === 'plank' ? new THREE.Vector3((C.c.box.x0 + Math.min(C.c.box.x1, C.c.box.x0 + 4)) / 2 - 0.6, TOP_DIAL(C), C.c.box.z0 - 0.35) : new THREE.Vector3(D.x, D.y, D.z);
+      const up = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize(), right = new THREE.Vector3().crossVectors(n, up).normalize();
+      return { at, n, up, right };
+    });
+  }
+  abilities() { return this.game.player?.be?.abilities ?? []; }
+  near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
+  use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
+  hit() { const p = this.game.player; return !!this.run && !!p && this.run.why(p.eyePos, p.forward, p.be?.abilities ?? []); } // (E at a stone or clockwork without the ability: why, once)
+  tap(origin, dir) { // a tap on a stone or a clockwork thing (from the camera: a bit more reach)
+    const p = this.game.player;
+    if (!this.run || !p) return false;
+    const ab = p.be?.abilities ?? [], extra = origin.distanceTo(p.eyePos);
+    if (this.run.useRay(origin, dir, ab, undefined, p)) return true;
+    return this.run.why(origin, dir, ab, Math.max(FLOAT.reach, REWIND.reach) + extra);
+  }
+  update(dt, p) {
+    if (!this.run) return;
+    this.clock += dt;
+    const R = this.run, d = this.d, me = this.game.player?.pos, far = (x, z) => !me || Math.hypot(me.x - x, me.z - z) > FAR;
+    for (const e of R.log.splice(0)) this.event(e);
+    const set = (mesh, i) => { d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); };
+    const reset = () => { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); };
+    // stones
+    let any = false;
+    R.stones.forEach((S, i) => {
+      const show = !far(S.pos.x, S.pos.z), held = S.state === 'held';
+      if (!show) { this.stones.setMatrixAt(i, ZERO); this.bands.setMatrixAt(i, ZERO); return; }
+      any = true;
+      const bob = held ? Math.sin(this.clock * 6) * 0.03 : 0;
+      reset(); d.position.set(S.pos.x, S.pos.y + bob, S.pos.z); d.rotation.set(0, this.clock * (held ? 2 : 0.3), 0); set(this.stones, i);
+      d.rotation.set(Math.PI / 2 + 0.4, this.clock * (held ? 2 : 0.3), 0.3); set(this.bands, i);
+      this.stones.setColorAt(i, held ? LR_GLOW : LR_LILAC);
+    });
+    this.stones.visible = this.bands.visible = any;
+    this.stones.instanceMatrix.needsUpdate = this.bands.instanceMatrix.needsUpdate = true; if (this.stones.instanceColor) this.stones.instanceColor.needsUpdate = true;
+    const H = R.held, pl = this.game.player;
+    this.halo.visible = this.string.visible = this.dot.visible = !!H && !!pl;
+    if (H && pl) {
+      this.halo.position.set(H.pos.x, H.pos.y, H.pos.z); this.halo.scale.setScalar(1 + Math.sin(this.clock * 5) * 0.08);
+      const a = this.va ??= new THREE.Vector3(), b = this.vb ??= new THREE.Vector3();
+      a.set(pl.pos.x, pl.pos.y + pl.eye * 0.75, pl.pos.z); b.set(H.pos.x, H.pos.y, H.pos.z);
+      const len = a.distanceTo(b); this.string.position.copy(a).add(b).multiplyScalar(0.5); this.string.scale.set(1, len, 1);
+      this.string.quaternion.setFromUnitVectors(this.vy ??= new THREE.Vector3(0, 1, 0), b.sub(a).normalize());
+      if (H.target) this.dot.position.set(H.target.x, H.target.y, H.target.z); else this.dot.visible = false;
+    }
+    this.bowls.visible = this.bowlAt.some(b => !far(b.x, b.z));
+    // the maze's shutters
+    const M = R.maze;
+    if (M) {
+      const on = !far(M.x0 + 8, M.z);
+      this.shutters.visible = on;
+      if (on) { M.shutters.forEach((_, k) => { const b = shutterBox(k, R.mazeT(), M.g, M); reset(); d.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2); d.scale.set(b.x1 - b.x0, b.y1 - b.y0, 0.8); set(this.shutters, k); }); this.shutters.instanceMatrix.needsUpdate = true; }
+    }
+    // dials and their hands
+    const m = this.m1 ??= new THREE.Matrix4(), q = this.q1 ??= new THREE.Quaternion(), v = this.v1 ??= new THREE.Vector3(), sc = this.s1 ??= new THREE.Vector3(), yAx = this.vy2 ??= new THREE.Vector3(0, 1, 0);
+    const hx = this.hx ??= new THREE.Vector3(), hy = this.hy ??= new THREE.Vector3();
+    let dialsOn = false;
+    R.clocks.forEach((C, i) => {
+      const F = this.frames[i], dl = R.dial(C);
+      if (far(F.at.x, F.at.z) || dl.look === 'late') { this.dials.setMatrixAt(i, ZERO); this.rims.setMatrixAt(i, ZERO); this.hands.setMatrixAt(i, ZERO); return; }
+      dialsOn = true;
+      q.setFromUnitVectors(yAx, F.n); m.compose(F.at, q, sc.set(1, 1, 1)); this.dials.setMatrixAt(i, m);
+      q.setFromUnitVectors(this.vz ??= new THREE.Vector3(0, 0, 1), F.n); m.compose(v.copy(F.at).addScaledVector(F.n, 0.03), q, sc.set(1, 1, 1)); this.rims.setMatrixAt(i, m);
+      const soon = dl.look === 'run' && C.due - R.t < 0.6;
+      this.dials.setColorAt(i, dl.look === 'ghost' ? LR_GHOST : dl.look === 'replay' ? LR_GOLD : soon ? LR_RED : LR_BRASS);
+      const ang = 2 * Math.PI * (dl.u + (dl.look === 'replay' ? 1 - dl.k : 0)); // (replay: it spins back a whole turn)
+      hy.copy(F.up).multiplyScalar(Math.cos(ang)).addScaledVector(F.right, Math.sin(ang)); hx.crossVectors(hy, F.n);
+      m.makeBasis(hx, hy, F.n); m.setPosition(v.copy(F.at).addScaledVector(hy, 0.13).addScaledVector(F.n, 0.05)); this.hands.setMatrixAt(i, m);
+    });
+    this.dials.visible = this.rims.visible = this.hands.visible = dialsOn;
+    for (const x of [this.dials, this.rims, this.hands]) x.instanceMatrix.needsUpdate = true; if (this.dials.instanceColor) this.dials.instanceColor.needsUpdate = true;
+    // falling planks (and the ones flying back up while turned back), golden swirls
+    let f = 0;
+    this.falls = this.falls.filter(o => this.clock - o.t < 1.3);
+    for (const o of this.falls) { if (f >= 12) break; const a = this.clock - o.t; reset(); d.position.set(o.x + a * 0.3, o.y + 0.5 - 5 * a * a, o.z); d.rotation.set(a * 1.3, 0, a * 0.8 * o.s); d.scale.set(o.w, 0.9, o.d); set(this.fallers, f++); }
+    let w = 0;
+    for (const C of R.clocks) {
+      if (C.state !== 'replay' || far(C.c.box.x0, C.c.box.z0)) continue;
+      const k = Math.min(1, (R.t - C.from) / REWIND.replay), b = C.c.box, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+      if (C.c.kind === 'plank' && f < 12) { reset(); d.position.set(cx, b.y0 + 0.5 - 5 * (1 - k) * (1 - k), cz); d.scale.set(b.x1 - b.x0, 0.9, b.z1 - b.z0); set(this.fallers, f++); }
+      if (w < 8) { const r = C.c.kind === 'plank' ? Math.min(2.6, (b.x1 - b.x0) / 2) : 1.2; reset(); d.position.set(cx, b.y0 + (C.c.kind === 'plank' ? 1.2 : 1.1), cz); d.rotation.set(C.c.kind === 'plank' ? Math.PI / 2 : 0, C.c.kind === 'plank' ? 0 : Math.atan2(C.c.dial.face[0], C.c.dial.face[1]), -this.clock * 14); d.scale.set(r, r, r); set(this.swirl, w++); }
+    }
+    this.fallers.count = f; this.fallers.visible = f > 0; this.fallers.instanceMatrix.needsUpdate = true;
+    this.swirl.count = w; this.swirl.visible = w > 0; this.swirl.instanceMatrix.needsUpdate = true;
+  }
+  event(e) {
+    const snd = n => { try { sound.play(n); } catch { /* optional */ } };
+    if (e.kind === 'lift') snd('fizzlift');
+    else if (e.kind === 'drop' && e.why !== 'drop') snd('wobble');
+    else if (e.kind === 'bonk') { snd('boing'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0xc884ff }); whyOnce(this.game, 'lrbonk', 'Bonk! It floats home. Steer it round things.'); }
+    else if (e.kind === 'home') this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0xc884ff });
+    else if (e.kind === 'landed') snd('pebbleland');
+    else if (e.kind === 'bowl') { snd(e.goal ? 'win' : 'keyfound'); this.s.puff({ x: e.x, y: e.y + 0.3, z: e.z, colour: e.goal ? 0xffd84a : 0xc884ff }, 1); }
+    else if (e.kind === 'happen') {
+      snd(e.what === 'door' ? 'knock' : 'crumble');
+      const C = this.run.clocks.find(q => q.c.id === e.id);
+      if (C && C.c.kind === 'plank') { const b = C.c.box; this.falls.push({ t: this.clock, x: (b.x0 + b.x1) / 2, y: b.y0, z: (b.z0 + b.z1) / 2, w: b.x1 - b.x0, d: b.z1 - b.z0, s: e.k % 2 ? 1 : -1 }); }
+    }
+    else if (e.kind === 'rewind') snd('swirlwarp');
+    else if (e.kind === 'back') snd('ticktock');
+    else if (e.kind === 'late') snd('miss');
+    else if (e.kind === 'puffed') { snd('puff'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0xffd84a }); }
+    else if (e.kind === 'heavy') whyOnce(this.game, e.what);
+  }
+  info() { return this.run ? { liftrewind: this.run.info(), fallersDrawn: this.fallers?.count ?? 0, swirls: this.swirl?.count ?? 0, string: !!this.string?.visible } : {}; }
+}
+const TOP_DIAL = () => TOP + 1.25; // (the planks' dials stand just over the bridge, on its north edge)
+
 // Step C (plans/chapter3-abilities-build.md): "the world says what it needs", generic: it reads `game.being.need()` (abilityplaces.js:
 // `world.needPlaces` data + the tries) and knows no ability. Owner 2026-11-14: discovery first, so nothing shows at first (no badges,
 // no button word: abilities work with the usual controls). Only after a few tries without what a place needs (being.js `hints`) a card
@@ -1324,7 +1477,7 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, SneakSense, NeedPlaces, CloudLayer];
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, LiftRewind, SneakSense, NeedPlaces, CloudLayer]; // (LiftRewind before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere)
 
 export class WobbleLive {
   constructor(game, part) {

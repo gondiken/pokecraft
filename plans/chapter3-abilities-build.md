@@ -634,3 +634,86 @@ drop Freeze and fold Lift into Mind's Sense.
      give the stones longer (step E)?
   2. The Lantern Walk (Bumpy Hills' far east, a long hedge tunnel with a glass roof): is following Snoozle and stepping back when he turns
      round clear from one look, or should his lantern flicker before he turns?
+
+*Pair 4: Lift + Rewind* (`src/liftrewind.js`; built by wayland.js `waysLand`, stepped by `Trials` (`LiftRewindRun`), drawn by wobblelive.js
+`LiftRewind`):
+- **Lift (Mind, Alien): one rule for every FLOAT STONE** (a round lilac stone with a purple swirl band: the one thing Lift moves). Look at
+  one and press the big button ("Lift!"): it floats up 0.6, glowing purple in a soft halo, and then **moves with your look** on the wall
+  in front of you (from where it floated up: keep looking at it and it just hangs there) (it keeps its distance, like a cursor; at most 3.2 blocks a second, so it lags behind a quick look). A purple string
+  runs from you to it and a little white dot shows where you point. Press again ("Drop!") and it drops straight down. Turn away (more than
+  1.1 rad off it) or go more than 15 away and it drops too. **If it touches anything at all (a wall, glass, a shutter) it is knocked out of
+  the air and floats back home** ("Bonk! It floats home. Steer it round things." once). It is never solid (no standing on it, no
+  staircase, no riding it), and a stone left away from home floats back once you are 16 away (the world heals). A stone set down in a stone
+  **bowl** weighs it down: the bowl's glass case opens (it shuts when the stone is lifted out). Anyone else: no word, a press or a tap says
+  once "A float stone! Only a creature that can lift things can float it."
+- **Lift, natural spots** (each with a chest in a glass case): two **glass pens** (a 3 x 3 pen of glass three high, open on top, the stone
+  inside; a stone bowl on a post 5 east, the case 3 further: hills strip west of the test area x 66, z 88, and north between the first
+  geode and the Dig patch x 114, z 43): up over the glass, across, down, Drop!; and the **ice shelf** (a single ice pillar 7 tall with the
+  stone on top, nobody grips ice; the bowl 5 east, the case beyond it: north, x 106, z 53).
+- **Lift, the deeper place: the Glass Maze** (the hills strip west of the test area, x 64..80, z 100, the case at x 82, z 104): a maze
+  standing on its edge, 16 wide and 13 tall, purple walls on white between a pane of glass in front and a white back, 5 x 4 cells two blocks
+  wide. The float stone sits in a cup at the bottom left; the gold cup is top right, entered from the side. Steer the stone cell by cell
+  (14 cells, 13 corners, 6 dead ends) and Drop! it in the gold cup: the case opens. Touch any wall and it bonks back to the start. Two
+  wooden shutters slide across the way (open 1.2 s, shut 1.6 s, sliding 0.3 s, on the maze's own clock from when you lift the stone): one in the floor between the first and second row, one in
+  the last passage into the gold cup. Skill: steady pointing along corridors (looking ahead cuts a corner), waiting for each shutter.
+- **Rewind (Time): one rule for every CLOCKWORK thing** (it wears a brass clock dial: a clock door, a clock plank). A clockwork thing
+  **happens** (a door slams, a plank falls) the moment you get there: it is already too late. Its hand runs round once in 3 s; when it
+  reaches the top the thing happens (the dial goes red in the last 0.6 s). Look at one that has just happened and press ("Rewind!"): its
+  last 3 s are turned back (a golden swirl spins backward round it, the hand spins back a whole turn, a fallen plank flies back up) and it
+  is as it was **until its hand comes round to the top again**: then it happens again, and can be turned back again. A fallen thing's dial
+  is pale blue while it can still be turned back; after a whole turn it fades away: too late, until you go away and come back (the world
+  heals: 16 away for a hut, off the stairs' top for a bridge). A door never slams on you, opens from inside when you walk up to it, and is
+  open again once you are away. Sprinting never beats it: it happens before anyone gets there. Anyone else: no word, a press says once
+  "Clockwork! Only a time creature can turn it back." (Rewind acts only on clockwork, not on the Sprint places' tumble bridges and slam
+  doors: see the questions.)
+- **Rewind, natural spots** (each with a chest): two **clock huts** (plank huts with a roof of time wool; the clock door slams as you come
+  within 6 of it from outside: north x 120, z 51, door south; far north-west x 4, z 18, door south) and the **clock plank** (one long plank,
+  14, off the east side of Zap's Cloud Stairs top over the cave hill's slope to a little cloud islet: it falls as you step up to it; a
+  sprinter's long jump is 12-13).
+- **Rewind, the deeper place: the Clock Bridge** (east of the Sluice Gate: 21 stone stairs rising north at x 152..154 from z 114, a stone
+  landing at z 91..93, five clock planks of 4 east to a cloud islet at x 175..179 with the chest, over the clouds; fliers stop at the
+  clouds). As you step onto the landing the bridge falls in a jumble: the first plank at once, then the last, the fourth, the second, the
+  middle one (0, 0.5, 1, 1.5, 2.5 s). Turn each back as it falls (the far ones first: they fell first); every plank then falls again 3 s
+  after its last fall, so you keep turning them back, and you step onto a plank only when its hand is far from the top: wait at the end of
+  the one you are on until the next has fallen and come back. A fall puffs you back to the top step and the bridge stands again. The
+  order was found by a search with the bots over all orders: in a plain far-to-near or near-to-far order "turn back the plank in front of
+  you and walk" won, so the jumble is what makes you read the hands.
+- **Bots** (the real Player in Node, 60 · 20 fps; `node tests/waysbots.mjs`, `WAYS_PLACES=lift,rewind`; every old row unchanged, also its
+  times):
+
+  | Place | skilled | naive with the ability | without it |
+  | --- | --- | --- | --- |
+  | Glass pens, ice shelf (Lift) | Thinkit, Zorbit (up, across, down, Drop!) | straight at the bowl: never at the pens | never (13 kinds incl. Time, Fly, Climb, Sprint, Push, on foot) |
+  | Glass Maze | cell by cell, waiting for the shutters 4/4 · 4/4 (14.6-14.7 s), Zorbit too; a kid 0.3 s late and 0.22 off 4/4 · 4/4 | straight at the cup 0, cutting corners 0, rushing through without waiting for a shutter 0/4 · 0/4 | 0 (13 kinds) |
+  | Clock huts, clock plank (Rewind) | Flipsand, Pendulo (also running at the hut) | (no skill) | never (13 kinds; a sprinter running at the door, a sprinter's long jump at the plank, a flier) |
+  | Clock Bridge | turning each back, reading the hands 6/6 · 6/6 (5.8-6.0 s), Pendulo too; a kid 0.35-0.55 s late 3/6 · 2/6 | walking on 0, only the plank in front 0, turning back for 3.5 s then running 0, turning back everything but never waiting 0 | 0, a sprinter 0 |
+
+- **Draw calls** in Wobbleland (the wobble spec's Camp view): 397, unchanged (every model is instanced, far ones hidden).
+- **Spec `ways`:** new parts `lift`, `rewind`, `liftipad` (real keys; the Glass Maze and the Clock Bridge with a player through the game's
+  own loop and E key events; an emulated iPad with taps on a stone, on a slammed door, Swap and the action button); `data` checks the
+  shutters, a dial's turn and the new place ids; `bots` runs `runLift` / `runRewind`. Screenshots in `plans/chapter3/lift-rewind/`.
+- **Choices** (each with what I dropped):
+  - *One kind of thing for Lift: float stones*, not crates, chests or keys. A chest that floats would need its opened state saved at a
+    moving place; a stone in a bowl opens the game's own chest case instead. Dropped: lifting any loose block (that would be building).
+  - *The stone moves on the wall in front of you* (the plane through it facing the way you looked when you lifted it), like a cursor. So it
+    never comes toward you or goes away, which a child can't steer, and the maze behind glass works with the same rule. Dropped: holding it
+    at a fixed distance on your look (in the maze it would touch the glass at once).
+  - *Any touch knocks it home* (the buzz-wire rule) everywhere, not only in the maze; a lifted stone is never solid. Dropped: sliding along
+    walls (no skill), a stone you can stand on (a Lift staircase over every wall).
+  - *A top speed* (3.2 blocks a second): the lag is the skill: pointing far ahead cuts corners.
+  - *The shutters run on the maze's own clock*, which starts when its stone is lifted out of the start cup, and their phases are set so a stone
+    rushed straight through meets both shut (at first a rusher got lucky 1 time in 4). Dropped: shutters on the world clock (luck decides).
+  - *Rewind = its last 3 seconds turned back, literally*: a thing that happened 1 s ago comes back for the 2 s until its hand comes round;
+    the dial shows it. Dropped: a fresh 3 s from every rewind (then pressing late is as good as pressing at once, and mashing wins).
+  - *Rewind acts on clockwork only* (one visible kind, a dial on it), like Zap acts on machines with a coil.
+  - *The Clock Bridge's planks*: a search over every order of falls (the bots' table for each); the chosen jumble is the only kind where
+    a skilled player always gets across, a child usually does and every naive way never does. 4 planks of 4 (16) was too short: the plank
+    in front was always enough.
+  - *Places*: kept away from Zap's ice cliff (the waysbots check that no sky floor is within 17 of it: the first try of the Clock Bridge at
+    z 52 was 5 from it and a sprinter could have long-jumped onto the cliff), from the lake's shore and from every old place.
+- Questions for the owner:
+  1. The Clock Bridge (east of the Sluice Gate, stairs up over the clouds, five planks with brass clock dials to a cloud islet): turning
+     planks back in a rhythm and reading their dials is the hardest of tonight's places (a child who reacts slowly falls). Keep it, or give
+     the planks longer on Easy (step E)?
+  2. Rewind only turns back clockwork things (with a brass dial). Should it also turn back the Sprint places' tumble bridges and slam doors
+     (one rule for everything that "happens"), even though a time creature could then get into the Sprint places?

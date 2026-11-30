@@ -26,6 +26,8 @@ export const THINGS = {
   faded: { needs: 'pass', how: 'walk', why: 'A faded pencil wall! Only a ghostly creature can pass through it.' },
   seam: { needs: 'grow', how: 'aim', word: 'Grow!', why: 'A mossy seam! Only a growing creature can split it.' },                  // growheal.js (geodes, slabs)
   wilted: { needs: 'heal', how: 'aim', word: 'Heal!', why: 'A wilted flower! Only a healer can bring it back.' },
+  float: { needs: 'lift', how: 'aim', word: 'Lift!', why: 'A float stone! Only a creature that can lift things can float it.' },        // liftrewind.js (not blocks: the stones and clockwork are aimed at by their own ray)
+  clock: { needs: 'rewind', how: 'aim', word: 'Rewind!', why: 'Clockwork! Only a time creature can turn it back.' },
   coil: { needs: 'zap', how: 'aim', word: 'Zap!', why: 'A machine! Only a zappy creature can power it up.' },                   // zapsprint.js (every machine's copper coil)
 };
 // things a block is by itself (no entry in world.things): any water can be frozen, any ice burnt

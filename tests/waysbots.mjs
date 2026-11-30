@@ -38,7 +38,11 @@
 //   heal:  every bud hut and the hollow tree: a healer (Snugbun, Bitesize, Twinklet) brings the door back and walks in, nobody else; the
 //          Sunflower Steps: healing the next flower when level with it and hopping across always gets up to the pillar (Twinklet too,
 //          sinking onto the next over the clouds), healing it as soon as it can be or waiting for the top never; nobody without Heal.
-//   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal, WAYS_ROWS=...)
+//   lift (pair 4): the glass pens and the ice shelf: a lifter (Thinkit, Mind; Zorbit, Alien) floats the stone up, across and down into the
+//          bowl, nobody else; the Glass Maze: cell by cell, waiting for each shutter always, straight at the cup / cutting corners never.
+//   rewind: the clock huts and the clock plank: a time creature (Flipsand, Pendulo) turns the door / plank back and gets in / across,
+//          nobody else (a sprinter neither); the Clock Bridge: see bridgeBrain.
+//   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind, WAYS_ROWS=...)
 import { wobbleEnv } from './wobblenode.mjs';
 import { hutBrain, walkBrain, hushBrain } from './sneaksensebrains.mjs'; // (Sneak and Sense: shared with the spec, which plays them in the page)
 
@@ -1105,9 +1109,194 @@ export async function runSense({ fps = [60, 20], tries = 4 } = {}) {
   return { problems, out };
 }
 
+/* ---- Lift and Rewind (step D, night 2026-11-29/30, pair 4, src/liftrewind.js) ---- */
+export async function liftSetup() {
+  const E = await sneakSetup(), LR = await import('../src/liftrewind.js'), b = id => E.C.bodyOf(id, E.S.SPECIES[id]);
+  E.LR = LR;
+  Object.assign(E.B, { lifter: b('thinkit'), alien: b('zorbit'), timer: b('flipsand'), time2: b('pendulo') }); // (Mind: Fly + Lift + Sense; Alien: Fly + Lift; Time: Rewind)
+  return E;
+}
+const pressLR = (E, tr) => tr.liftrewind.use(E.player, E.player.be?.abilities ?? []);
+// a float stone's way: look at it, press (Lift!), then look at each point in turn (the stone follows where you point on its wall, lagging);
+// press again (Drop!) over the last one. `kind`: 'skilled' (the points), 'straight' (straight at the last), 'cut' (always two points
+// ahead), 'noWait' (the points, never waiting for a shutter), 'kid' (the points, a bit late and a bit off)
+export function stoneBrain({ id, stand, pts, kind = 'skilled', waits = [] }) {
+  return (E, tr, t, st) => {
+    const p = E.player, R = tr.liftrewind, S = R.stones.find(q => q.s.id === id);
+    st.n = (st.n ?? 0) + 1;
+    if (!st.there) { const k = walkTo(p, stand[0], stand[1], 0.25); if (k) return k; st.there = true; }
+    if (S.state === 'rest' && !S.bowl && !R.held) { // lift it (again: it bonked home)
+      p.lookAt(S.pos); if (st.n % 4 === 0) { if (pressLR(E, tr)) st.i = 0; }
+      return {};
+    }
+    if (R.held !== S) return {};
+    const lag = kind === 'kid' ? 0.3 : 0;
+    if (S.state === 'held' && t - (st.lastI ?? -9) < lag) { p.lookAt(st.aim); return {}; }
+    let i = st.i ?? 0;
+    const at = q => Math.hypot(S.pos.x - q[0], S.pos.y - q[1], S.pos.z - q[2]);
+    const close = kind === 'kid' ? 0.3 : 0.08;
+    while (i < pts.length - 1 && at(pts[i]) < close) i++;
+    if (i === pts.length - 1 && at(pts[i]) < close) { st.aim = null; pressLR(E, tr); return {}; } // (over the bowl: Drop!)
+    const w = waits.find(q => q.at === i);
+    if (w && st.went !== i && kind !== 'noWait' && kind !== 'cut' && kind !== 'straight') { if (w.go(R.mazeT() + (kind === 'kid' ? 0.3 : 0), kind === 'kid')) st.went = i; else i = Math.max(0, i - 1); } // (wait at the cell before until the shutter will stay open while it goes through)
+    st.i = i;
+    let q = kind === 'straight' ? pts[pts.length - 1] : kind === 'cut' ? pts[Math.min(pts.length - 1, i + 1)] : pts[i];
+    if (kind === 'kid') q = [q[0] + Math.sin(t * 5.3) * 0.22, q[1] + Math.cos(t * 4.1) * 0.22, q[2]];
+    const o = S.off ?? { x: 0, y: 0, z: 0 }; // (it keeps the offset it had from your look when it floated up)
+    st.aim = { x: q[0] - o.x, y: q[1] - o.y, z: q[2] - o.z }; st.lastI = t;
+    p.lookAt(st.aim);
+    return {};
+  };
+}
+export async function runLift({ fps = [60, 20], tries = 4 } = {}) {
+  const E = await liftSetup(), problems = [], out = {}, B = E.B, LR = E.LR, L = E.w.liftrewind;
+  const lifters = { lifter: B.lifter, alien: B.alien };
+  const without = { timer: B.timer, flier: B.flier, climber: B.climber, sprinter: B.sprinter, digger: B.digger, pusher: B.pusher, burner: B.burner, squeezer: B.squeezer, passer: B.passer, zapper: B.zapper, grower: B.grower, camo: B.camo, onFoot: null };
+  const check = (key, won, want, what) => { out[key] = won; if (want === 'always' && !won) problems.push(`${key}: did not ${what}`); if (want === 'never' && won) problems.push(`${key}: ${what}`); };
+  const r = LR.FLOAT.r, bowlOpen = id => (E2, tr) => !!tr.liftrewind.bowls.find(b => b.b.id === id)?.open;
+  // the pens and the ice shelf: up out of the pen (or off the shelf), across, down onto the bowl, Drop!
+  for (const S of L.stones.filter(q => !q.maze)) {
+    const b = L.bowls.find(q => q.id === S.id), h = S.home, pen = LR.PENS.find(q => q.id === S.id);
+    const high = pen ? h.y + 3.7 : h.y + 0.6;
+    const pts = [[h.x, high, h.z], [b.x, high, b.z], [b.x, b.y + 0.25, b.z]];
+    const stand = [(h.x + b.x) / 2, h.z + 6];
+    const rows = { ...Object.fromEntries(Object.entries(lifters).map(([k, v]) => [k, [v, 'skilled', 'always']])), straight: [B.lifter, 'straight', pen ? 'never' : 'any'], ...Object.fromEntries(Object.entries(without).map(([k, v]) => [k, [v, 'skilled', 'never']])) };
+    for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
+      const res = play(E, { body, start: [stand[0], b.y - 1 - r, stand[1] + 1], yaw: 0, phase: 0, fps: f, secs: 14, brain: stoneBrain({ id: S.id, stand, pts, kind }), won: bowlOpen(S.id) });
+      check(`${S.id}.${name}@${f}`, res.won, want, 'opened the case');
+    }
+  }
+  // the Glass Maze: cell to cell to the gold cup, waiting at each shutter until it will stay open while the stone goes through
+  { const M = L.maze, S = L.stones.find(q => q.maze), pts = M.path.map(([i, j]) => { const c = LR.cellMid(i, j, M.g); return [c.x, c.y, c.z]; });
+    pts.push([pts[pts.length - 1][0], pts[pts.length - 1][1] - 0.4, pts[pts.length - 1][2]]); // (low in the cup, then Drop!)
+    const waits = M.shutters.map((sh, k) => ({ at: M.path.findIndex(c => c[0] === sh.b[0] && c[1] === sh.b[1]), go: (T, wide) => { for (let s = wide ? -0.1 : 0.1; s <= (wide ? 1.0 : 0.85); s += 0.05) if (LR.shutterOpen(k, T + s) < 1) return false; return true; } })); // (a kid, late and a bit off, wants a wider gap)
+    const rows = {
+      skilled: [B.lifter, 'skilled', 'always'], alien: [B.alien, 'skilled', 'always'], kid: [B.lifter, 'kid', 'any'],
+      straight: [B.lifter, 'straight', 'never'], cut: [B.lifter, 'cut', 'never'], noWait: [B.lifter, 'noWait', 'any'],
+      ...Object.fromEntries(Object.entries(without).map(([k, v]) => [k, [v, 'skilled', 'never']])),
+    };
+    for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
+      let wins = 0, times = [], bonks = 0;
+      for (let i = 0; i < tries; i++) {
+        const res = play(E, { body, start: [M.stand[0] + (i % 3) - 1, M.g + 1, M.stand[1]], yaw: 0, phase: 0, fps: f, secs: 60,
+          brain: (E2, tr, t, st) => { if (!st.t0) { st.t0 = 1; tr.liftrewind.t = i * 0.93; } return stoneBrain({ id: S.id, stand: [M.stand[0] + (i % 3) - 1, M.stand[1]], pts, kind, waits })(E2, tr, t, st); },
+          won: (E2, tr) => { bonks = Math.max(bonks, tr.liftrewind.counts.bonk ?? 0); return bowlOpen(M.id)(E2, tr); } });
+        if (res.won) { wins++; times.push(res.t); }
+      }
+      out[`maze.${name}@${f}`] = { wins, of: tries, times: times.join(' '), bonks };
+      if (want === 'always' && wins < tries) problems.push(`the Glass Maze: ${name} at ${f} fps got there only ${wins}/${tries}`);
+      if (want === 'never' && wins) problems.push(`the Glass Maze: ${name} at ${f} fps got there ${wins}/${tries}`);
+    }
+  }
+  return { problems, out };
+}
+
+// Rewind: a clock thing's middle (to look at); the bridge's planks
+const clockMid = C => ({ x: (C.c.box.x0 + C.c.box.x1) / 2, y: C.c.box.y0 + (C.c.kind === 'plank' ? 0.9 : 1), z: (C.c.box.z0 + C.c.box.z1) / 2 });
+// a clock hut or the clock plank: walk at it; when it has happened, look at it and press (Rewind!); go once it is back
+function clockBrain({ id, path, sprint = false }) {
+  return (E, tr, t, st) => {
+    const p = E.player, R = tr.liftrewind, C = R.clocks.find(q => q.c.id === id);
+    st.n = (st.n ?? 0) + 1;
+    if (C.state === 'down' && R.canRewind(C)) { p.lookAt(clockMid(C)); if (st.n % 3 === 0) pressLR(E, tr); return {}; }
+    if (C.state === 'replay') return {};
+    const k = goTo(path, sprint ? { ShiftLeft: true } : {})(E, tr, t, st);
+    return k;
+  };
+}
+export async function runRewind({ fps = [60, 20], tries = 6 } = {}) {
+  const E = await liftSetup(), problems = [], out = {}, B = E.B, LR = E.LR, L = E.w.liftrewind, TOP = LR.BRIDGE && E.Z.TOP;
+  const timers = { timer: B.timer, time2: B.time2 };
+  const without = { lifter: B.lifter, flier: B.flier, climber: B.climber, sprinter: B.sprinter, digger: B.digger, pusher: B.pusher, burner: B.burner, squeezer: B.squeezer, passer: B.passer, zapper: B.zapper, grower: B.grower, camo: B.camo, onFoot: null };
+  const check = (key, won, want, what) => { out[key] = won; if (want === 'always' && !won) problems.push(`${key}: did not ${what}`); if (want === 'never' && won) problems.push(`${key}: ${what}`); };
+  // the clock huts: walk up to the door (it slams), turn it back, walk in to the chest
+  for (const G of L.groups.filter(g => g.kind === 'hut')) {
+    const [fx, fz] = G.face, d = G.door, r = G.room, chest = G.chest;
+    const path = [[d.x + fx * 3, d.z + fz * 3], [d.x, d.z], [(r.x0 + r.x1 + 1) / 2, (r.z0 + r.z1 + 1) / 2]];
+    const won = E2 => { const q = E2.player.pos; return Math.hypot(q.x - (chest[0] + 0.5), q.z - (chest[2] + 0.5)) < 1.8 && q.y < G.g + 2.5; };
+    const rows = { ...Object.fromEntries(Object.entries(timers).map(([k, v]) => [k, [v, false, 'always']])), timerRun: [B.timer, true, 'always'], ...Object.fromEntries(Object.entries(without).map(([k, v]) => [k, [v, k === 'sprinter', 'never']])) };
+    for (const [name, [body, sprint, want]] of Object.entries(rows)) for (const f of fps) {
+      const res = play(E, { body, start: [d.x + fx * 14, G.g + 1, d.z + fz * 14], yaw: Math.atan2(fx, fz), phase: 0, fps: f, secs: 12, brain: clockBrain({ id: G.id, path, sprint }), won });
+      check(`${G.id}.${name}@${f}`, res.won, want, 'got in');
+    }
+  }
+  // the clock plank off the Cloud Stairs: step up to it (it falls), turn it back, walk across to its islet
+  { const S = LR.SPAN, I = S.islet, path = [[S.plat.x1 + 0.5, 32.5], [I.x0 + 1.5, 32.5]];
+    const won = E2 => { const q = E2.player.pos; return E2.player.onGround && q.y >= TOP + 0.9 && q.x >= I.x0 && q.x < I.x1 + 1; };
+    const jumper = (E2) => { const p = E2.player; steer(p, I.x0 + 2, 32.5); return { KeyW: true, ShiftLeft: true, Space: p.pos.x > S.plat.x1 + 0.6 }; };
+    const rows = { ...Object.fromEntries(Object.entries(timers).map(([k, v]) => [k, [v, null, 'always']])), ...Object.fromEntries(Object.entries(without).map(([k, v]) => [k, [v, k === 'sprinter' ? jumper : k === 'flier' || k === 'lifter' ? (E2) => { steer(E2.player, I.x0 + 2, 32.5); return { KeyW: true, Space: true }; } : null, 'never']])) };
+    for (const [name, [body, brain, want]] of Object.entries(rows)) for (const f of fps) {
+      const res = play(E, { body, start: [176.5, TOP + 1, 32.5], yaw: -Math.PI / 2, phase: 0, fps: f, secs: 12, brain: brain ?? clockBrain({ id: S.id, path }), won, lost: (E2, tr) => (tr.liftrewind.counts.puffed ?? 0) > 0 });
+      check(`${S.id}.${name}@${f}`, res.won, want, 'got across');
+    }
+  }
+  // the Clock Bridge (see bridgeBrain)
+  const R = LR.BRIDGE, I = R.islet;
+  const onIslet = E2 => { const q = E2.player.pos; return E2.player.onGround && q.y >= TOP + 0.9 && q.x >= I.x0 && q.x < I.x1 + 1 && q.z >= I.z0 && q.z < I.z1 + 1; };
+  const rows = {
+    skilled: [B.timer, 'skilled', 'always'], time2: [B.time2, 'skilled', 'always'], kid: [B.timer, 'kid', 'any'],
+    walk: [B.timer, 'walk', 'never'], near: [B.timer, 'near', 'never'], burst: [B.timer, 'burst', 'never'], careless: [B.timer, 'careless', 'any'],
+    ...Object.fromEntries(Object.entries(without).map(([k, v]) => [k, [v, k === 'sprinter' ? 'sprint' : 'skilled', 'never']])),
+  };
+  for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
+    let wins = 0, times = [], falls = 0;
+    for (let i = 0; i < tries; i++) {
+      const res = play(E, { body, start: [R.back[0], TOP + 1, R.back[1] + 0.3], yaw: 0, phase: 0, fps: f, secs: 30, brain: bridgeBrain(kind, i), won: onIslet, lost: (E2, tr) => { falls = Math.max(falls, tr.liftrewind.counts.puffed ?? 0); return (tr.liftrewind.counts.puffed ?? 0) >= 3; } });
+      if (res.won) { wins++; times.push(res.t); }
+    }
+    out[`bridge.${name}@${f}`] = { wins, of: tries, times: times.join(' '), falls };
+    if (want === 'always' && wins < tries) problems.push(`the Clock Bridge: ${name} at ${f} fps got across only ${wins}/${tries}`);
+    if (want === 'never' && wins) problems.push(`the Clock Bridge: ${name} at ${f} fps got across ${wins}/${tries}`);
+  }
+  return { problems, out };
+}
+// The Clock Bridge's players. skilled: from the landing turn back every plank the moment it falls (the oldest first), and step onto the
+// next plank only when it is up and its hand will not reach the top before you are off it (else wait where you are; step back if yours is
+// about to go). kid: the same, but it sees a fall 0.35 s late, presses at most every 0.3 s and wants a bigger margin. walk: never rewinds.
+// near: turns back only the plank in front of it and walks on whenever that one is up. burst: rewinds every fall for the first 3.5 s, then
+// just walks. careless: rewinds every fall all the time but walks on without looking at the hands. sprint: runs straight across.
+export function bridgeBrain(kind, i) {
+  return (E, tr, t, st) => {
+    const p = E.player, R = tr.liftrewind, LR = E.LR, BR = LR.BRIDGE, G = R.groups.find(g => g.g.id === BR.id), planks = G.things, cz = (BR.z0 + BR.z1 + 1) / 2;
+    st.n = (st.n ?? 0) + 1;
+    const x = p.pos.x, onLanding = x < BR.x0, m = onLanding ? -1 : Math.min(BR.planks - 1, Math.floor((x - BR.x0) / BR.len));
+    if (!G.triggered) { st.t0 = null; return walkTo(p, (BR.landing.x0 + BR.landing.x1 + 1) / 2 - 0.4 + (i % 3) * 0.3, cz, 0.2) ?? {}; } // (up onto the landing: it falls)
+    st.t0 ??= R.t;
+    const since = R.t - st.t0, react = (kind === 'kid' ? 0.35 : 0.1) + 0.04 * i, cool = kind === 'kid' ? 0.3 : 0.15; // (each try a bit slower to react)
+    if (kind === 'sprint') { steer(p, BR.islet.x0 + 2, cz); return { KeyW: true, ShiftLeft: true, Space: x > BR.x0 - 0.5 && x < BR.x0 }; }
+    // presses
+    const doRewind = kind !== 'walk' && !(kind === 'burst' && since > 3.5);
+    if (doRewind && R.t - (st.pressed ?? -9) >= cool) {
+      let cand = planks.filter(C => C.state === 'down' && R.canRewind(C) && R.t - C.last >= react && (C.c.k > m));
+      if (kind === 'near') cand = cand.filter(C => C.c.k === m + 1);
+      cand.sort((a, b) => a.last - b.last);
+      if (cand.length) { p.lookAt(clockMid(cand[0])); if (pressLR(E, tr)) st.pressed = R.t; return {}; }
+    }
+    if (kind === 'walk' || kind === 'careless' || (kind === 'burst' && since > 3.5)) { if (kind !== 'burst' || since > 3.5) { steer(p, BR.islet.x0 + 2, cz); return { KeyW: true }; } return {}; }
+    // skilled / kid: wait at the far edge of where you are. Go on to the next plank's far edge only when yours holds until you are off it
+    // and the next one is up and holds until you are at its far edge (and a bit). If yours is about to go, step back if that holds.
+    const REPLAY = LR.REWIND.replay, speed = 7, margin = kind === 'kid' ? 0.4 : 0.15, edge = k => (k < 0 ? BR.landing.x1 + 0.5 : BR.x0 + (k + 1) * BR.len - 0.45);
+    const left = C => (C.state === 'up' ? C.due - R.t : C.state === 'replay' ? -1 : -1); // (how long it holds; -1 = not there now)
+    const next = m + 1, N = planks[next], mine = m >= 0 ? planks[m] : null;
+    const offMine = mine ? (BR.x0 + (m + 1) * BR.len + 0.4 - x) / speed : 0;
+    const toNext = next >= BR.planks ? 0 : (next === BR.planks - 1 ? BR.x0 + BR.planks * BR.len + 0.5 - x : edge(next) - x) / speed;
+    const mineOk = !mine || left(mine) > offMine + margin;
+    const nextOk = next >= BR.planks || left(N) > toNext + margin + (next === BR.planks - 1 ? 0 : 0.3);
+    if (mineOk && nextOk) { steer(p, next >= BR.planks ? BR.islet.x0 + 2 : edge(next), cz); return { KeyW: true }; }
+    const readyIn = next >= BR.planks ? 0 : N.state === 'up' ? 0 : N.state === 'replay' ? N.end - R.t : N.state === 'down' && R.canRewind(N) ? react + cool + REPLAY : 99; // (when the next one will be there)
+    if (mine && left(mine) < Math.min((x - (BR.x0 + m * BR.len) + 0.45) / speed + margin + 0.1, 9) && readyIn + offMine + margin > left(mine)) { // (mine goes before the next is back: step back if that holds)
+      const back = m - 1, bk = back >= 0 ? planks[back] : null;
+      if (!bk || left(bk) > 1) { steer(p, back < 0 ? BR.landing.x1 + 0.3 : BR.x0 + back * BR.len + 2, cz); return { KeyW: true }; }
+    }
+    const at = edge(m);
+    if (Math.abs(x - at) > 0.25) { steer(p, at, cz); return { KeyW: true }; }
+    p.yaw = -Math.PI / 2; return {};
+  };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense').split(',');
-  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, grow: runGrow, heal: runHeal, sneak: runSneak, sense: runSense }, problems = [];
+  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind').split(',');
+  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, grow: runGrow, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind }, problems = [];
   for (const w of which) { const a = await runs[w](); for (const [k, v] of Object.entries(a.out)) console.log(k.padEnd(24), JSON.stringify(v)); problems.push(...a.problems); }
   if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
   console.log('ok');

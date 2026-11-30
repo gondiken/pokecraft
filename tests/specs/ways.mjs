@@ -77,7 +77,20 @@
 //           Echo Path: one echo and straight on falls, echo + remember + keep moving gets across (ways-echo-*.png, ways-echopath-back.png)
 //   sneakipad: the hut with the joystick (a little = walk, all the way = run) and a tap on Swap and the action button; the hush bridge
 //           with taps (Swap, Echo!) and the joystick
-//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|grow|heal|growipad|sneak|sense|sneakipad|pose|fight|ipad|closed
+//   step D, night 2026-11-29/30, pair 4: Lift and Rewind (liftrewind.js)
+//   bots:   + runLift (the glass pens and the ice shelf only for lifters; the Glass Maze: cell by cell, waiting for the shutters always, straight
+//           at the cup / cutting corners never) and runRewind (the clock huts and the clock plank only for time creatures, a sprinter never;
+//           the Clock Bridge: turning each plank back as it falls and reading the hands always, walking / the plank in front only / turning
+//           back for a while then running / turning back but never waiting never)
+//   lift:   real keys: a glass pen as Scalewing (no word, why, the card, Swap to Thinkit, "Lift!", it floats glowing, "Drop!"; steered up,
+//           across, down, Drop!: the case opens); the Glass Maze (pointed toward the cup: bonk, home; cell by cell with the shutters: the cup)
+//           (ways-pen-*.png, ways-maze-*.png)
+//   rewind: real keys: a clock hut as Scalewing (the door slams, why, the card; far away it opens again), Swap to Flipsand: it slams,
+//           "Rewind!", it opens, in to the chest; the clock plank off the Cloud Stairs (falls, Rewind!, across); the Clock Bridge (walking on:
+//           puffed back; turning each plank back with E and waiting on the hands: across) (ways-clockhut-*.png, ways-span-*.png, ways-bridge-*.png)
+//   liftipad: the second pen (a tap on the stone says why; Swap; a tap on the stone lifts it, the action button drops it) and the second
+//           clock hut (a tap on the slammed door turns it back) on an emulated iPad (ways-ipad-pen-*.png)
+//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|grow|heal|growipad|sneak|sense|sneakipad|lift|rewind|liftipad|pose|fight|ipad|closed
 import path from 'node:path';
 import { devices } from 'playwright';
 import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
@@ -123,7 +136,7 @@ export default async function ({ browser, base, t }) {
     t.ok(seen.join() === 'false,false,true' && h2.tries(place.id) === 2 && !h3.shown(place.id), `the hint only after trying: walking in 3 times (${seen}), or staying ${P.HINT.every} s counts one more (${h2.tries(place.id)} after 10 s), never while you can (${h3.tries(place.id)})`);
     const E = await (await import('../wobblenode.mjs')).wobbleEnv(), ids = E.w.needPlaces.map(q => `${q.id}:${q.needs}`).join();
     const ceil = E.w.flyCeiling, tops = E.w.spots.map(q => `${q.id} ${q.top}`).join(', ');
-    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,geode1:grow,geode2:grow,grotto:grow,bud1:heal,bud2:heal,hollowtree:heal,geodedrop:grow,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
+    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,geode1:grow,geode2:grow,grotto:grow,bud1:heal,bud2:heal,hollowtree:heal,geodedrop:grow,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
       `places: ${ids}; one cloud ceiling for wings at ${ceil} (owner 2026-11-14): the crags' tops and the tower's roof (${W.SHAFT.roof + 1}) above it, the clouds under it and over a jump (${tops})`);
     const TH = await import('../../src/things.js'), K = await import('../../src/earthworks.js'), A = await import('../../src/abilities.js');
     const kinds = Object.entries(TH.THINGS).map(([k, v]) => `${k}:${v.needs}/${v.how}`).join(' ');
@@ -142,11 +155,25 @@ export default async function ({ browser, base, t }) {
         return st[0].x === L.x1 + 1 && st[0].z <= L.z1 && st[0].z + 1 >= L.z0 && st[st.length - 1].x + 2 === I.x0 && st.every((s, i) => i === 0 || Math.abs(s.x - st[i - 1].x) + Math.abs(s.z - st[i - 1].z) === 2) && st.every(s => nb(s) <= 2) && new Set(st.map(s => s.z)).size > 1; }).every(Boolean));
       t.ok(rule === 'squint,seen,seen,seen,unseen,unseen' && lit === '0.0,1.0,1.0,0.2,0.0,0.0' && plans.every(Boolean), `Sneak: in a watcher's light a sneaker walking is only squinted at, close or running it is seen, anyone else is seen, out of the light nobody (${rule}); Sense: a stone lights when the ring reaches it and fades out by ${SS.ECHO.show} s (${lit}); every hush way goes from its landing to its islet one stone at a time, never side by side, and turns (${plans})`);
     }
+    { // Lift and Rewind (liftrewind.js): the maze's shutters, a clockwork hand, a float stone never solid
+      const LR = await import('../../src/liftrewind.js'), M = LR.MAZE;
+      const P0 = M.shutters[0].phase, open = [0, 1.25, 1.6, 3.2].map(u => LR.shutterOpen(0, u - P0 + 3.4).toFixed(2)).join(), leads = [0, 1, 2, 3, 4].map(LR.plankLead).join();
+      const E2 = await (await import('../wobblenode.mjs')).wobbleEnv(), Rn = new (await import('../../src/wayland.js')).Trials(E2.w).liftrewind;
+      const C = Rn.clocks.find(q => q.c.id === 'clockbridge0'); C.state = 'down'; C.last = Rn.t;
+      const d0 = Rn.dial(C).look; Rn.t += 1; const d1 = Rn.dial(C); Rn.t += 2.1; const d2 = Rn.dial(C).look;
+      const solid = Rn.stones.every(S => !E2.w.get(Math.floor(S.pos.x), Math.floor(S.pos.y), Math.floor(S.pos.z)));
+      t.ok(open === '1.00,0.83,0.00,0.33' && leads === '0,1.5,2.5,1,0.5' && d0 === 'ghost' && Math.abs(d1.u - 1 / 3) < 1e-9 && d2 === 'late' && solid && M.path.length === 14,
+        `Lift: the maze's shutters open / shutting / shut / opening (${open}), a float stone is no block (${solid}); Rewind: the bridge's planks fall at ${leads} s, a fallen plank's dial is pale (${d0}), a third round after 1 s (${d1.u.toFixed(2)}), too late after 3 s (${d2})`);
+    }
     t.ok(G.BRIGHT.slice().sort().join() === 'atlantis,cosmic,electric,fire,light,rainbow' && G.KEEN.join() === 'ghost,ninja', `Glowcap Caves: the glowing types are the Glow ability's (${G.BRIGHT}); Ghost / Ninja still sense (${G.KEEN})`);
   }
 
   if (want('bots')) {
-    const { runTower, runSluice, runSpots, runCurrents, runDig, runPush, runBurn, runFreeze, runSqueeze, runPass, runZap, runSprint, runGrow, runHeal, runSneak, runSense } = await import('../waysbots.mjs');
+    const { runTower, runSluice, runSpots, runCurrents, runDig, runPush, runBurn, runFreeze, runSqueeze, runPass, runZap, runSprint, runGrow, runHeal, runSneak, runSense, runLift, runRewind } = await import('../waysbots.mjs');
+    { const lf = await runLift(), rw = await runRewind(), g8 = (o, k) => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
+      const in8 = (o, re) => [...new Set(Object.entries(o).filter(([k, v]) => re.test(k) && v === true).map(([k]) => k.split('.')[1].split('@')[0]))].join(', ');
+      t.ok(!lf.problems.length, `Lift, 60 · 20 fps: the stone into its bowl at the pens and the ice shelf: ${in8(lf.out, /^(pen|iceshelf)/)} only; the Glass Maze: cell by cell, waiting for the shutters ${g8(lf.out, 'maze.skilled')} (${lf.out['maze.skilled@60'].times} s), Zorbit ${g8(lf.out, 'maze.alien')}, a kid a bit late and off ${g8(lf.out, 'maze.kid')}, never waiting ${g8(lf.out, 'maze.noWait')}, straight at the cup ${g8(lf.out, 'maze.straight')}, cutting corners ${g8(lf.out, 'maze.cut')}, without Lift ${g8(lf.out, 'maze.timer')} / ${g8(lf.out, 'maze.flier')} / ${g8(lf.out, 'maze.onFoot')} ${lf.problems.join('; ')}`);
+      t.ok(!rw.problems.length, `Rewind, 60 · 20 fps: into the clock huts: ${in8(rw.out, /^clockhut/)} only; across the clock plank: ${in8(rw.out, /^clockspan/)} only; the Clock Bridge: turning each back and reading the hands ${g8(rw.out, 'bridge.skilled')} (${rw.out['bridge.skilled@60'].times.split(' ')[0]} s), Pendulo ${g8(rw.out, 'bridge.time2')}, a kid 0.35-0.55 s late ${g8(rw.out, 'bridge.kid')}, walking on ${g8(rw.out, 'bridge.walk')}, only the plank in front ${g8(rw.out, 'bridge.near')}, for 3.5 s then running ${g8(rw.out, 'bridge.burst')}, never waiting ${g8(rw.out, 'bridge.careless')}, a sprinter ${g8(rw.out, 'bridge.sprinter')}, without Rewind ${g8(rw.out, 'bridge.lifter')} / ${g8(rw.out, 'bridge.flier')} / ${g8(rw.out, 'bridge.onFoot')} ${rw.problems.join('; ')}`); }
     { const sn = await runSneak(), se = await runSense(), g7 = (o, k) => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
       const in7 = (o, re) => [...new Set(Object.entries(o).filter(([k, v]) => re.test(k) && v === true).map(([k]) => k.split('.')[1].split('@')[0]))].join(', ');
       t.ok(!sn.problems.length, `Sneak, 60 · 20 fps: to the watch huts' chests: ${in7(sn.out, /^hut/)} only (running ${sn.out['hut1.camoRun@60']}); the Lantern Walk: following and stepping back ${g7(sn.out, 'walk.skilled')} (${sn.out['walk.skilled@60'].times} s), Hushcoon ${g7(sn.out, 'walk.ninja')}, Antsy ${g7(sn.out, 'walk.tiny')}, a kid 0.45 s late ${g7(sn.out, 'walk.kid')}, always close ${g7(sn.out, 'walk.close')}, always back ${g7(sn.out, 'walk.far')}, in between ${g7(sn.out, 'walk.between')}, 0.95 s late ${g7(sn.out, 'walk.slow')}, without Sneak ${g7(sn.out, 'walk.mind')} / ${g7(sn.out, 'walk.flier')} / ${g7(sn.out, 'walk.climber')} / ${g7(sn.out, 'walk.onFoot')} ${sn.problems.join('; ')}`);
@@ -1153,6 +1180,200 @@ export default async function ({ browser, base, t }) {
       t.ok(xy && r1 > r0, `iPad: a tap on a tumbling geode roots it (rooting ${r0} -> ${r1})`);
     }
     t.ok(!page.errors.length, `${tag}grow / heal: no page errors (${page.errors.join('; ')})`);
+    await page.context().close();
+  }
+
+  if (want('lift') || want('rewind') || want('liftipad')) for (const dev of [(want('lift') || want('rewind')) && null, want('liftipad') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
+    // Lift and Rewind (liftrewind.js): float stones, the Glass Maze, clockwork, the Clock Bridge
+    const ipad = !!dev, tag = ipad ? 'iPad: ' : '', dir = ipad ? 'ipad-' : '';
+    const page = await openGame(browser, base, { query: '?preview', ...(dev ? { contextOptions: devices[dev] } : {}) });
+    await newGame(page, 0);
+    await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = [S.makeCreature('scalewing', 30), S.makeCreature('thinkit', 30), S.makeCreature('flipsand', 30)]; });
+    await intoWobble(page, { creature: true });
+    const act = () => page.evaluate(() => window.pokecraft.touch?.cur?.().act.label ?? '');
+    const press = async () => { if (ipad) await page.tap('#btn-act'); else await page.keyboard.press('KeyE'); await frames(page, 3); };
+    const swap = async () => { if (ipad) await page.tap('#btn-place'); else await page.keyboard.press('KeyF'); await frames(page, 3); };
+    const look = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.player.lookAt({ x, y, z }), [x, y, z]);
+    const li = () => page.evaluate(() => window.pokecraft.world.trials.liftrewind.info());
+    const block = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), [x, y, z]);
+    const as = async sp => { for (let k = 0; k < 3 && (await be(page)).species !== sp; k++) await page.keyboard.press(['Digit1', 'Digit2', 'Digit3'][['scalewing', 'thinkit', 'flipsand'].indexOf(sp)]).then(() => frames(page, 3)); };
+    // a tap on the screen where a point of the world is (the iPad: a tap on a stone or a clockwork thing)
+    const tapAt = async (x, y, z) => { const at = await page.evaluate(([x, y, z]) => { const g = window.pokecraft, c = g.camera; c.updateMatrixWorld(); const v = c.position.clone().set(x, y, z).project(c); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, [x, y, z]); await page.touchscreen.tap(at[0], at[1]); await frames(page, 3); return at; };
+    const LR = await page.evaluate(() => { const L = window.pokecraft.world.liftrewind; return { stones: L.stones, bowls: L.bowls.map(b => ({ id: b.id, x: b.x, y: b.y, z: b.z, front: b.case.front })), maze: { x0: L.maze.x0, z: L.maze.z, g: L.maze.g, path: L.maze.path, stand: L.maze.stand }, groups: L.groups.map(g => ({ id: g.id, kind: g.kind, door: g.door, face: g.face, g: g.g, room: g.room, chest: g.chest })) }; });
+    // steer the held stone through points with the look (as a mouse would), in the game's own loop; `wait(i, t)` = hold at point i - 1
+    const steer = (pts, opts = {}) => page.evaluate(async ([pts, opts]) => {
+      const g = window.pokecraft, p = g.player, R = g.world.trials.liftrewind, LRm = await import('/src/liftrewind.js');
+      return await new Promise(res => {
+        let i = 0, went = -1; const t0 = performance.now();
+        if (R.held) { let best = 1e9; pts.forEach((q, k) => { const d = Math.hypot(R.held.pos.x - q[0], R.held.pos.y - q[1], R.held.pos.z - q[2]); if (d < best) { best = d; i = k; } }); } // (go on from the nearest point)
+        const go = () => {
+          const S = R.held;
+          if (!S && opts.lift) { // (lift it again: a bonk sends it home; look at it and press E)
+            const H = R.stones.find(q => q.s.id === opts.lift);
+            if (H.bowl) { res({ done: true, bonks: R.counts.bonk ?? 0 }); return; }
+            if (H.state === 'rest') { p.lookAt(H.pos); if (g.touch?.cur?.().act.label === 'Lift!') { document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', bubbles: true })); document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', bubbles: true })); i = 0; went = -1; } }
+            if (performance.now() - t0 > 400000) res({ timeout: true, i }); else requestAnimationFrame(go);
+            return;
+          }
+          if (!S) { res({ dropped: true, i, bonks: R.counts.bonk ?? 0 }); return; }
+          const at = q => Math.hypot(S.pos.x - q[0], S.pos.y - q[1], S.pos.z - q[2]);
+          while (i < pts.length - 1 && at(pts[i]) < 0.08) i++;
+          if (i === pts.length - 1 && at(pts[i]) < 0.08 && opts.noDrop) { res({ there: true }); return; }
+          if (i === pts.length - 1 && at(pts[i]) < 0.08) { document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', bubbles: true })); document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', bubbles: true })); }
+          let k = i;
+          const w = (opts.waits || []).find(q => q.at === i);
+          if (w && went !== i) { let ok = true; for (let s = 0.1; s <= 0.85; s += 0.05) if (LRm.shutterOpen(w.k, R.mazeT() + s) < 1) ok = false; if (ok) went = i; else k = Math.max(0, i - 1); }
+          const o = S.off ?? { x: 0, y: 0, z: 0 }; p.lookAt({ x: pts[k][0] - o.x, y: pts[k][1] - o.y, z: pts[k][2] - o.z }); // (it keeps its offset from your look)
+          if (opts.shotAt != null && i === opts.shotAt && !window.__shotTaken) { window.__shotTaken = true; res({ pause: true, i }); return; }
+          if (performance.now() - t0 > 400000) res({ timeout: true, i }); else requestAnimationFrame(go);
+        };
+        go();
+      });
+    }, [pts, opts]);
+    if (want('lift') || ipad) {
+      // a glass pen as Scalewing: no word at the stone, a press says why; after 3 tries the card (Needs Lift, Thinkit lit); Swap: "Lift!",
+      // the stone floats up glowing, "Drop!"; steered up over the glass, across and down over the bowl, Drop!: the case opens, the chest
+      const S = LR.stones.find(q => q.id === (ipad ? 'pen2' : 'pen1')), Bw = LR.bowls.find(q => q.id === S.id), h = S.home;
+      const stand = [(h.x + Bw.x) / 2, h.y - 0.35, h.z + 6, 0, -0.2];
+      await tries(page, stand, 3);
+      await put(page, ...stand); await frames(page, 2); await look(h.x, h.y, h.z); await frames(page, 2);
+      const a0 = await act(); if (ipad) await tapAt(h.x, h.y, h.z); else await press();
+      const why = await toasts(page), n0 = await need(page);
+      t.ok(a0 === '' && /float stone/i.test(why) && n0.card && n0.text === 'Needs Lift' && n0.lit === 'Thinkit', `${tag}a glass pen as Scalewing: no word ("${a0}"), a ${ipad ? 'tap on the stone' : 'press'} says why ("${why}"), after 3 tries "${n0.text}" with ${n0.lit} lit`);
+      await shot(page, `ways-${dir}pen-without.png`);
+      await swap(); await look(h.x, h.y, h.z); await frames(page, 2);
+      const a1 = await act(), who = (await be(page)).species;
+      if (ipad) await tapAt(h.x, h.y, h.z); else await press();
+      await frames(page, 20);
+      const held = await li(), a2 = await act();
+      t.ok(who === 'thinkit' && a1 === 'Lift!' && held.held === S.id && a2 === 'Drop!', `${tag}Swap goes straight to ${who}; the button says "${a1}"; ${ipad ? 'a tap on the stone' : 'a press'}: it floats up (held ${held.held}), the button says "${a2}"`);
+      const high = h.y + 3.7, pts = [[h.x, high, h.z], [Bw.x, high, Bw.z], [Bw.x, Bw.y + 0.25, Bw.z]];
+      if (!ipad) { await steer(pts.slice(0, 1), { noDrop: true }); await frames(page, 6); await shot(page, 'ways-pen-lift.png'); }
+      // the iPad: steer it with the look, then a tap on the action button = Drop!
+      const r = ipad ? await steer(pts.slice(0, 2).concat([[Bw.x, Bw.y + 0.25, Bw.z], [Bw.x, Bw.y + 0.25, Bw.z]]), {}) : await steer(pts);
+      await frames(page, 30);
+      const after = await li(), open = (await block(...Bw.front[0])) === 0;
+      if (ipad && !after.bowls[S.id]) { await page.tap('#btn-act'); await frames(page, 30); }
+      const after2 = await li(), open2 = (await block(...Bw.front[0])) === 0;
+      await shot(page, `ways-${dir}pen-bowl.png`);
+      t.ok(after2.bowls[S.id] && open2 && !after2.held, `${tag}steered up over the glass, across, down over the bowl, Drop!: it sits in the bowl and the glass case opens (${JSON.stringify(r)}, ${open || open2})`);
+    }
+    if (want('lift') && !ipad) {
+      // the Glass Maze: straight at the gold cup = bonk, back to its start cup; cell by cell, waiting for the shutters: in the cup, the case opens
+      const M = LR.maze, Sm = LR.stones.find(q => q.maze), mid = ([i, j]) => [M.x0 + 2 + 3 * i, M.g + 3 + 3 * j, M.z + 0.5];
+      const pts = M.path.map(mid); pts.push([pts.at(-1)[0], pts.at(-1)[1] - 0.4, pts.at(-1)[2]]);
+      await as('thinkit');
+      await put(page, M.stand[0], M.g + 1, M.stand[1], 0, 0.1); await frames(page, 4);
+      await look(Sm.home.x, Sm.home.y, Sm.home.z); await frames(page, 2); await press(); await frames(page, 15);
+      const goal = pts.at(-2);
+      await look(Sm.home.x + 3, Sm.home.y + 4.5, Sm.home.z); void goal; // (a quick look up and right, toward the cup: straight through the maze's wall)
+      const bonk = await poll(page, '(g.world.trials.liftrewind.counts.bonk ?? 0) > 0 && g.world.trials.liftrewind.info().stones.glassmaze');
+      const bw = await toasts(page);
+      t.ok(bonk && Math.abs(bonk.x - Sm.home.x) < 0.01 && Math.abs(bonk.y - Sm.home.y) < 0.01, `the Glass Maze: lifted and pointed up toward the gold cup, it touches a wall: bonk, back in its start cup (${JSON.stringify(bonk)}; "${bw}")`);
+      await look(Sm.home.x, Sm.home.y, Sm.home.z); await frames(page, 2); await press(); await frames(page, 15);
+      const before = await page.evaluate(() => { const R = window.pokecraft.world.trials.liftrewind, S = R.stones.find(q => q.s.maze); return { held: R.held?.s.id ?? null, pos: S.pos, off: S.off, bonks: R.counts.bonk ?? 0, drops: R.counts.drop ?? 0, lifts: R.counts.lift ?? 0, t: R.t }; });
+      const waits = [{ at: M.path.findIndex(c => c[0] === 2 && c[1] === 1), k: 0 }, { at: M.path.findIndex(c => c[0] === 4 && c[1] === 3), k: 1 }];
+      const half = await steer(pts, { waits, shotAt: 7, lift: 'glassmaze' });
+      await shot(page, 'ways-maze-steer.png');
+      await page.evaluate(() => { window.__shotTaken = true; });
+      const end = await steer(pts, { waits, lift: 'glassmaze' });
+      await frames(page, 30);
+      const mz = await li(), open = (await block(...LR.bowls.find(q => q.id === 'glassmaze').front[0])) === 0;
+      await page.evaluate(() => { const p = window.pokecraft.player; p.pitch = 0.25; }); await frames(page, 3);
+      await shot(page, 'ways-maze-cup.png');
+      t.ok(half.pause && mz.bowls.glassmaze && open, `the Glass Maze: cell by cell (the stone lags the look), waiting at each shutter until it will stay open: into the gold cup, Drop!, the case opens (before ${JSON.stringify(before)}, ${JSON.stringify(end)}, bonks ${(await page.evaluate(() => window.pokecraft.world.trials.liftrewind.counts.bonk ?? 0))})`);
+    }
+    if (want('rewind') || ipad) {
+      // a clock hut as Scalewing: the door slams as it comes near; no word, a press says why; after 3 tries the card (Needs Rewind,
+      // Flipsand lit); far away it opens again; Swap to Flipsand, back to the door: it slams; "Rewind!": the hand spins back, it opens; in
+      const H = LR.groups.find(g => g.id === (ipad ? 'clockhut2' : 'clockhut1')), [fx, fz] = H.face, d = H.door;
+      const stand = [d.x + fx * 4.5, H.g + 1, d.z + fz * 4.5, Math.atan2(fx, fz), -0.1], doorAt = [d.x, H.g + 2, d.z];
+      await as('scalewing');
+      await tries(page, stand, 3);
+      await put(page, ...stand); await frames(page, 4);
+      const slam = await block(Math.floor(d.x), H.g + 1, Math.floor(d.z));
+      await look(...doorAt); await frames(page, 2);
+      const a0 = await act(); if (ipad) await tapAt(...doorAt); else await press();
+      const why = await toasts(page), n0 = await need(page);
+      t.ok(slam === 64 && a0 === '' && /clockwork/i.test(why) && n0.card && n0.text === 'Needs Rewind' && n0.lit === 'Flipsand', `${tag}a clock hut as Scalewing: the door slams as it comes near (block ${slam}); no word ("${a0}"), a press says why ("${why}"), after 3 tries "${n0.text}" with ${n0.lit} lit`);
+      if (!ipad) await shot(page, 'ways-clockhut-slam.png');
+      await swap();
+      const who = (await be(page)).species;
+      await put(page, d.x + fx * 20, H.g + 1, d.z + fz * 20); await frames(page, 4);
+      const healed = await block(Math.floor(d.x), H.g + 1, Math.floor(d.z));
+      await put(page, ...stand); await frames(page, 4); await look(...doorAt); await frames(page, 2);
+      const a1 = await act();
+      if (ipad) await tapAt(...doorAt); else await press();
+      await frames(page, 2);
+      if (!ipad) await shot(page, 'ways-clockhut-rewind.png');
+      const opened = await poll(page, `g.world.get(${Math.floor(d.x)}, ${H.g + 1}, ${Math.floor(d.z)}) === 0 && 1`);
+      t.ok(who === 'flipsand' && healed === 0 && a1 === 'Rewind!' && opened, `${tag}far away the door opens again (block ${healed}); Swap goes to ${who}; back at the door it slams; the button says "${a1}"; ${ipad ? 'a tap on the door' : 'a press'}: the door's last 3 s turn back, it is open`);
+      // in through it (W / the joystick... the walk) to the chest, open it
+      const cubes0 = await page.evaluate(() => window.pokecraft.cubes);
+      await page.evaluate(([x, z]) => { const p = window.pokecraft.player; p.yaw = Math.atan2(-(x - p.pos.x), -(z - p.pos.z)); p.pitch = -0.1; }, [d.x - fx, d.z - fz]);
+      await page.keyboard.down('w'); const inside = await poll(page, `((${fx} * (g.player.pos.x - ${d.x}) + ${fz} * (g.player.pos.z - ${d.z})) < -1.2) && 1`); await page.keyboard.up('w'); await frames(page, 2);
+      const C = H.chest; await look(C[0] + 0.5, C[1] + 0.5, C[2] + 0.5); await frames(page, 2); await press(); await frames(page, 3);
+      const cubes1 = await page.evaluate(() => window.pokecraft.cubes), chest = await block(...C);
+      if (!ipad) await shot(page, 'ways-clockhut-in.png');
+      t.ok(inside && chest === 48 && cubes1 === cubes0 + 3, `${tag}Flipsand walks in before the hand comes round again and opens the chest (+${cubes1 - cubes0} cubes)`);
+    }
+    if (want('rewind') && !ipad) {
+      // the clock plank off the Cloud Stairs: it falls as Flipsand steps up to it; its dial pale blue; Rewind!: back; across to its islet
+      const SP = await page.evaluate(async () => (await import('/src/liftrewind.js')).SPAN), TOPY = 31;
+      const mid = [(SP.x0 + SP.x1 + 1) / 2 - 4, TOPY + 0.9, (SP.z0 + SP.z1 + 1) / 2];
+      await put(page, 176.5, TOPY + 1, 32.5, -Math.PI / 2, -0.25); await frames(page, 4); await look(...mid); // (looking at the plank while stepping up to it)
+      await page.keyboard.down('w'); await poll(page, `g.world.trials.liftrewind.info().clocks.clockspan === 'down' && 1`); await page.keyboard.up('w');
+      const fell = (await li()).clocks.clockspan; await look(...mid);
+      const a = await act(); await press();
+      await shot(page, 'ways-span-rewind.png');
+      await poll(page, `g.world.trials.liftrewind.info().clocks.clockspan === 'up' && 1`);
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = -Math.PI / 2; p.pitch = -0.2; });
+      await page.keyboard.down('Shift'); await page.keyboard.down('w'); const across = await poll(page, `(g.player.onGround && g.player.pos.x > ${SP.islet.x0 + 0.5} && g.player.pos.y > ${TOPY + 0.5} && 1) || ((g.world.trials.liftrewind.counts.puffed ?? 0) > 0 && -1)`); await page.keyboard.up('w'); await page.keyboard.up('Shift'); await frames(page, 3);
+      await shot(page, 'ways-span-across.png');
+      t.ok(fell === 'down' && a === 'Rewind!' && across === 1, `the clock plank off the Cloud Stairs: it falls as Flipsand steps up to it (${fell}); "${a}": it flies back up; running on (Shift + W) Flipsand is across before its hand comes round (${across})`);
+      // the Clock Bridge: walking straight on (W) falls and is puffed back; turning each plank back as it falls and stepping on only when
+      // its hand is far from the top (a player through the game's own keys) gets across
+      const BR = await page.evaluate(async () => { const M = await import('/src/liftrewind.js'); return M.BRIDGE; });
+      await put(page, BR.back[0], TOPY + 1, BR.back[1], 0, -0.1); await frames(page, 3);
+      await page.evaluate(([x]) => { const p = window.pokecraft.player; p.yaw = 0; }, [0]);
+      await page.keyboard.down('w'); await poll(page, `g.player.pos.z < ${BR.z1 + 0.5} && 1`); await page.keyboard.up('w');
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = -Math.PI / 2; p.pitch = -0.15; }); await frames(page, 6);
+      await shot(page, 'ways-bridge-falling.png');
+      await page.keyboard.down('w'); const fall = await poll(page, `((g.world.trials.liftrewind.counts.puffed ?? 0) > 0 && 'puffed') || (g.player.pos.x > ${BR.islet.x0 + 0.5} && g.player.pos.y > 31.5 && 'across')`); await page.keyboard.up('w'); await frames(page, 3);
+      const crossed = await page.evaluate(async () => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.liftrewind, M = await import('/src/liftrewind.js'), BR = M.BRIDGE, G = R.groups.find(q => q.g.id === BR.id), planks = G.things, cz = (BR.z0 + BR.z1 + 1) / 2;
+        const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+        const steerTo = x => { p.yaw = Math.atan2(-(x - p.pos.x), -(cz - p.pos.z)); };
+        return await new Promise(res => {
+          const t0 = performance.now(); let pressed = -9, pic = false, aimed = null;
+          const go = () => {
+            const x = p.pos.x, m = x < BR.x0 ? -1 : Math.min(BR.planks - 1, Math.floor((x - BR.x0) / BR.len));
+            if (!G.triggered) { p.yaw = 0; p.keys.KeyW = p.pos.z > BR.z1; }
+            else {
+              const cand = planks.filter(C => C.state === 'down' && R.canRewind(C) && R.t - C.last > 0.15 && C.c.k > m).sort((a, b) => a.last - b.last);
+              p.keys.KeyW = false;
+              if (cand.length && R.t - pressed > 0.2) {
+                const C = cand[0], b = C.c.box; p.lookAt({ x: (b.x0 + b.x1) / 2, y: b.y0 + 0.9, z: (b.z0 + b.z1) / 2 });
+                if (aimed === C && g.touch?.cur?.().act.label === 'Rewind!') { key('KeyE', true); key('KeyE', false); pressed = R.t; aimed = null; if (!pic && C.c.k >= 2) { pic = true; window.__pic = true; } } else aimed = C;
+              } else {
+                const left = C => (C.state === 'up' ? C.due - R.t : -1), edge = k => (k < 0 ? BR.landing.x1 + 0.5 : BR.x0 + (k + 1) * BR.len - 0.45), next = m + 1, N = planks[next], mine = m >= 0 ? planks[m] : null;
+                const offMine = mine ? (BR.x0 + (m + 1) * BR.len + 0.4 - x) / 7 : 0, toNext = next >= BR.planks ? 0 : (next === BR.planks - 1 ? BR.x0 + BR.planks * BR.len + 0.5 - x : edge(next) - x) / 7;
+                const go2 = (!mine || left(mine) > offMine + 0.25) && (next >= BR.planks || left(N) > toNext + 0.25 + (next === BR.planks - 1 ? 0 : 0.3));
+                const target = go2 ? (next >= BR.planks ? BR.islet.x0 + 2 : edge(next)) : edge(m);
+                p.pitch = -0.15; steerTo(target); p.keys.KeyW = Math.abs(x - target) > 0.25 || go2;
+              }
+            }
+            const done = p.onGround && x > BR.islet.x0 + 0.5 && p.pos.y > 31.5;
+            if (done || (R.counts.puffed ?? 0) > 3 || performance.now() - t0 > 400000) { p.keys = {}; res({ across: done, puffed: R.counts.puffed ?? 0, rewinds: R.counts.rewind ?? 0 }); } else requestAnimationFrame(go);
+          };
+          go();
+        });
+      });
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = Math.PI / 2; p.pitch = -0.2; }); await frames(page, 4);
+      await shot(page, 'ways-bridge-across.png');
+      t.ok(fall === 'puffed' && crossed.across, `the Clock Bridge: walking straight on, the planks fall under Flipsand: puffed back to the top step (${fall}); turning each plank back as it falls (E), waiting on a plank until the next is back and its hand far from the top: across (${JSON.stringify(crossed)})`);
+    }
+    t.ok(!page.errors.length, `${tag}lift / rewind: no page errors (${page.errors.join('; ')})`);
     await page.context().close();
   }
 
