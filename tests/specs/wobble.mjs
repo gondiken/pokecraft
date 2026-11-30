@@ -662,14 +662,14 @@ export default async function ({ browser, base, t }) {
       const g = window.pokecraft;
       window.__grab = async () => { // only the world's blocks, in a fixed light (creatures, people, the sky and the clock move between the two pictures)
         const C = await import('/src/caves.js'), THREE = await import('three');
-        window.__view(); const r = g.renderer, gl = r.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight; g.world.cull(g.camera.position, g.scene.fog.far);
+        window.__view(); const r = g.renderer, gl = r.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight; const fogKeep = [g.scene.fog.near, g.scene.fog.far]; g.scene.fog.near = 40; g.scene.fog.far = 90; /* the weather moves the fog: fixed here */ g.world.cull(g.camera.position, g.scene.fog.far);
         const own = new Set(Object.values(g.world.materials)), hidden = [];
         for (const o of g.scene.children) if (o.visible && !(o.isMesh && own.has(o.material)) && !o.isLight) { o.visible = false; hidden.push(o); }
         const keep = [C.caveLight.uLit.value, C.caveLight.uLantern.value, g.scene.background, g.scene.fog.color.getHex()];
         C.caveLight.uLit.value = 1; C.caveLight.uLantern.value = 0; g.scene.background = new THREE.Color(0x8899aa); g.scene.fog.color.setHex(0x8899aa);
         r.render(g.scene, g.camera);
         for (const o of hidden) o.visible = true;
-        [C.caveLight.uLit.value, C.caveLight.uLantern.value, g.scene.background] = keep; g.scene.fog.color.setHex(keep[3]); const b = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); let h = 0; for (let i = 0; i < b.length; i += 7) h = (h * 31 + b[i]) >>> 0; return { h, defines: Object.values(g.world.materials).filter(m => m.defines?.WOBBLE).length }; };
+        [C.caveLight.uLit.value, C.caveLight.uLantern.value, g.scene.background] = keep; g.scene.fog.color.setHex(keep[3]); [g.scene.fog.near, g.scene.fog.far] = fogKeep; const b = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); let h = 0; for (let i = 0; i < b.length; i += 7) h = (h * 31 + b[i]) >>> 0; return { h, defines: Object.values(g.world.materials).filter(m => m.defines?.WOBBLE).length }; };
       window.__view = () => { const g = window.pokecraft, s = g.spawnPoint; g.player.pos.copy(s); g.player.yaw = 0.7; g.player.pitch = -0.9; g.camera.position.set(s.x, s.y + 1.6, s.z); g.camera.rotation.set(-0.9, 0.7, 0); /* looking down: the Portal Door's spiral tile turns with the clock */ g.camera.updateMatrixWorld(); };
     });
     await page.evaluate(() => { const g = window.pokecraft; g.champion = true; g.studio.won = true; g.studio.ally = true; }); // (as the trip will: a Champion's Portal Door is drawn)
