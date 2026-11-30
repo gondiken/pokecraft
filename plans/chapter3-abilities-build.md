@@ -456,7 +456,7 @@ I dropped and at most two questions per pair are in each subsection below):
   pressing after every goat head turn got through the Goat Lane 1 in 6 (a goat that fakes now always fakes before its last heart);
   Snoozle's "looks back!" line showed anywhere in Wobbleland (now only on the Lantern Walk).
 - **Two flaky checks seen tonight** (both pass when run again; noted in CLAUDE.md): `wobble` look's "the main world draws the same frame
-  after a trip" failed about 1 run in 4 at times (the fog is now pinned in the check; the rest is not understood), and `wobble` lake's
+  after a trip" failed about 1 run in 4 at times, also with nothing else running (the fog is now pinned in the check; the cause is not found), and `wobble` lake's
   "freed lake creatures" once (random spawns).
 - **Smaller things to know:** Wobbleland is getting crowded (the mole's burrow sits right by the Tumble Run's stairs); Rewind only turns
   back clockwork (a brass dial), not Sprint's tumble bridges and slam doors (else a Time creature would solve Sprint's places).
