@@ -424,7 +424,42 @@ drop Freeze and fold Lift into Mind's Sense.
 
 ## 9. Overnight 2026-11-29/30
 
-*Morning summary: (written last)*
+*Morning summary* (built while the owner slept, 2026-11-29/30; every choice is mine and can be changed; the details, the alternatives
+I dropped and at most two questions per pair are in each subsection below):
+- **All of step D is built:** the nine abilities left (Zap, Sprint, Grow, Heal, Sneak, Sense, Lift, Rewind, Charm), all ?preview, all in
+  Wobbleland (mostly Bumpy Hills), each one rule that works the same everywhere, used with the usual controls (aim + the big button:
+  Zap!, Grow!, Heal!, Echo!, Lift!, Rewind!, Charm!; walking: Sprint (running), Sneak (walking slowly)). Each has natural spots with a
+  chest and one deeper skill place; every place is a NEED_PLACES entry (the "Needs X" card after 3 tries, Swap jumps to one that can).
+  Sense and Charm were made real skill games (memory + pacing; reading glances), so neither was dropped. One file per pair:
+  `src/zapsprint.js`, `src/growheal.js`, `src/sneaksense.js`, `src/liftrewind.js`, `src/charm.js`.
+- **Step E, part of it:** Easy / Normal / Hard and the kind help for seven skill places (`src/wayshelp.js`: Sluice Gate, Bramble Tunnel,
+  Frozen Falls, Boulder Run, Sliding Smudge, Spark Gate, Tumble Run). Not yet: the Geode Drop, Sunflower Steps, Lantern Walk, Echo Path,
+  Glass Maze, Clock Bridge, Goat Lane (same pattern), and nothing in the guide / "Where to go" (abilities stay "discovery first").
+- **The deeper places** (bots with the real Player in Node, 60 · 20 fps; `node tests/waysbots.mjs`, every old row unchanged):
+
+  | Place (where, what it looks like) | Ability | skilled | naive with the ability | without it |
+  | --- | --- | --- | --- | --- |
+  | Spark Gate (Bumpy Hills west, a glass-roofed stone lane, lamps going dark toward a metal gate) | Zap + Sprint | 6/6 · 6/6 (2.5 s) | swap 1 s late, walking, the zapper alone: 0 | 0 |
+  | Tumble Run (north-west, a long cloud bridge over the clouds that tumbles behind you, five hurdles) | Sprint | 6/6 · 6/6 (4.9 s) | never jumping, bunny-hopping: 0 | 0 |
+  | Geode Drop (a tall ice cliff with pegs, stone eggs bouncing down) | Grow | 8/8 · 8/8 (14 s) | pressing at one spot, sweeping: 0 | 0 |
+  | Sunflower Steps (three giant grey sunflowers and an ice pillar) | Heal | 6/6 · 6/6 (12 s) | healing at once, waiting for the top: 0 | 0 |
+  | Lantern Walk (far east, a hedge tunnel; Snoozle the guard walks it, gates shut behind him) | Sneak | 3/3 · 3/3 | always close, always back, too slow: 0 | 0 |
+  | Echo Path (north edge, hidden stones over the clouds, glowing 1.5 s after an echo) | Sense | 4/4 · 4/4 (18-21 s) | walking only while they glow, one echo then straight: 0 | 0 |
+  | Glass Maze (a maze behind glass with two sliding shutters; you float a stone through it) | Lift | 4/4 · 4/4 (15 s) | straight, cutting corners, rushing the shutters: 0 | 0 |
+  | Clock Bridge (east of the Sluice Gate, five planks with brass dials over the clouds) | Rewind | 6/6 · 6/6 (6 s) | walking on, rewinding only the next plank: 0 | 0, a sprinter too |
+  | Goat Lane (a plank lane, glass roof, three grumpy goats) | Charm | 6/6 · 6/6 (41-75 s) | mashing, at random, pressing on every turn: 0 | 0 |
+
+- **Spec `ways`:** new parts zap, sprint, zapipad, grow, heal, growipad, sneak, sense, sneakipad, lift, rewind, liftipad, charm, charmipad
+  (real keys and an emulated iPad with real taps; screenshots in `plans/chapter3/zap-sprint/`, `grow-heal/`, `sneak-sense/`,
+  `lift-rewind/`, `charm/`). The whole spec now takes about 40 minutes, so `run.mjs` gives it 60. Draw calls in Wobbleland: 397, unchanged.
+- **Fixed on the way** (by me, checking the agents' work): a bot that rushed the Glass Maze's shutters won 1 in 4 (now never); a player
+  pressing after every goat head turn got through the Goat Lane 1 in 6 (a goat that fakes now always fakes before its last heart);
+  Snoozle's "looks back!" line showed anywhere in Wobbleland (now only on the Lantern Walk).
+- **Two flaky checks seen tonight** (both pass when run again; noted in CLAUDE.md): `wobble` look's "the main world draws the same frame
+  after a trip" failed about 1 run in 4 at times (the fog is now pinned in the check; the rest is not understood), and `wobble` lake's
+  "freed lake creatures" once (random spawns).
+- **Smaller things to know:** Wobbleland is getting crowded (the mole's burrow sits right by the Tumble Run's stairs); Rewind only turns
+  back clockwork (a brass dial), not Sprint's tumble bridges and slam doors (else a Time creature would solve Sprint's places).
 
 *Pair 1: Zap + Sprint* (`src/zapsprint.js`; built by wayland.js `waysLand`, stepped by `Trials` (`ZapSprintRun`), drawn by wobblelive.js
 `ZapSprint`; Sprint's speed is player.js `dashStep`; the fan's wind is `world.liftAt`):
