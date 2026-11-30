@@ -40,6 +40,7 @@
 //          sinking onto the next over the clouds), healing it as soon as it can be or waiting for the top never; nobody without Heal.
 //   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal, WAYS_ROWS=...)
 import { wobbleEnv } from './wobblenode.mjs';
+import { hutBrain, walkBrain, hushBrain } from './sneaksensebrains.mjs'; // (Sneak and Sense: shared with the spec, which plays them in the page)
 
 const RIDE = { // riding.js RIDE
   land: { kind: 'land', speed: 7.0, sprint: 9.5, jump: 11.2 },
@@ -1030,9 +1031,83 @@ export async function runHeal({ fps = [60, 20], tries = 6 } = {}) {
   return { problems, out };
 }
 
+/* ---- Sneak and Sense (step D, night 2026-11-29/30, pair 3, src/sneaksense.js; the brains: tests/sneaksensebrains.mjs) ---- */
+export { walkBrain as __walkBrain, hushBrain as __hushBrain };
+export async function sneakSetup() {
+  const E = await growSetup(), SS = await import('../src/sneaksense.js'), b = id => E.C.bodyOf(id, E.S.SPECIES[id]);
+  E.SS = SS;
+  Object.assign(E.B, { camo: b('bushling'), ninja: b('hushcoon'), tiny: b('antsy'), mind: b('thinkit'), sound: b('echobat') }); // (Camo: Sneak; Ninja: Climb + Sneak; Tiny: Squeeze + Sneak; Mind / Sound: Fly + Sense)
+  return E;
+}
+const nearChest = (c, r = 2.2) => E => { const q = E.player.pos; return Math.hypot(q.x - (c[0] + 0.5), q.z - (c[2] + 0.5)) < r && Math.abs(q.y - c[1]) < 1.5; };
+const inRoom = E => { const q = E.player.pos, r = E.w.sneaksense.walk.room; return q.x > r.x0 && q.x < r.x1 + 1 && q.z > r.z0 && q.z < r.z1 + 1; };
+export async function runSneak({ fps = [60, 20], tries = 3 } = {}) {
+  const E = await sneakSetup(), problems = [], out = {}, B = E.B, SS = E.SS, Sw = E.w.sneaksense;
+  const sneakers = { camo: B.camo, ninja: B.ninja, tiny: B.tiny };
+  const without = { mind: B.mind, flier: B.flier, climber: B.climber, sprinter: B.sprinter, digger: B.digger, pusher: B.pusher, burner: B.burner, slime: B.slime, passer: B.passer, zapper: B.zapper, grower: B.grower, onFoot: null }; // (Antsy, the squeezer, is Tiny: it sneaks)
+  const check = (key, won, want, what) => { out[key] = won; if (want === 'always' && !won) problems.push(`${key}: did not ${what}`); if (want === 'never' && won) problems.push(`${key}: ${what}`); };
+  // the watch huts: in along the west wall to the chest
+  for (const h of Sw.huts) {
+    const rows = { ...Object.fromEntries(Object.entries(sneakers).map(([k, v]) => [k, [v, {}, 'always']])), camoRun: [B.camo, { run: true }, 'never'], camoStraight: [B.camo, { straight: true }, 'any'], ...Object.fromEntries(Object.entries(without).map(([k, v]) => [k, [v, {}, 'never']])) };
+    for (const [name, [body, how, want]] of Object.entries(rows)) for (const f of fps) {
+      const res = play(E, { body, start: h.start.slice(0, 3), yaw: 0, phase: 0, fps: f, secs: 10, brain: hutBrain(h, how), won: nearChest(h.chest) });
+      check(`${h.id}.${name}@${f}`, res.won, want, 'reached the chest');
+    }
+  }
+  // the Lantern Walk: follow Snoozle through his gates; step back when he looks round
+  const W = SS.WALK, close = 1.3, back = 3.1;
+  const looking = s => s.kind !== 'walk' && s.kind !== 'nap' && s.kind !== 'gone';
+  const rows = {
+    skilled: [B.camo, { keep: s => (looking(s) ? back : close) }, 'always'], ninja: [B.ninja, { keep: s => (looking(s) ? back : close) }, 'always'], tiny: [B.tiny, { keep: s => (looking(s) ? back : close) }, 'always'],
+    kid: [B.camo, { keep: s => (looking(s) ? back : close), late: 0.45 }, 'any'],
+    close: [B.camo, { keep: () => close }, 'never'], far: [B.camo, { keep: () => back }, 'never'], between: [B.camo, { keep: () => 2.2 }, 'never'],
+    slow: [B.camo, { keep: s => (looking(s) ? back : close), late: 0.95 }, 'never'],
+    ...Object.fromEntries(Object.entries(without).map(([k, v]) => [k, [v, { keep: s => (looking(s) ? back : close) }, 'never']])),
+    farFlier: [B.flier, { keep: () => 8 }, 'never'],
+  };
+  for (const [name, [body, how, want]] of Object.entries(rows)) for (const f of fps) {
+    let wins = 0, times = [], seen = 0;
+    for (let i = 0; i < tries; i++) {
+      const brain = walkBrain(how);
+      const res = play(E, { body, start: [W.start[0] - 0.3 * i, Sw.walk.g + 1, W.start[1] + 2 + 0.4 * i], yaw: Math.PI, phase: 0, fps: f, secs: 50, brain: (E2, tr, t, st) => { if (!st.n) { st.n = 1; tr.sneaksense.walkT0 = -11.3 * i; } return brain(E2, tr, t, st); }, won: (E2, tr) => { seen = Math.max(seen, tr.sneaksense.counts.spotted ?? 0); return inRoom(E2) && nearChest([W.chest[0], Sw.walk.g + 1, W.chest[1]])(E2); } });
+      if (res.won) { wins++; times.push(res.t); }
+    }
+    out[`walk.${name}@${f}`] = { wins, of: tries, times: times.join(' ') };
+    if (want === 'always' && wins < tries) problems.push(`the Lantern Walk: ${name} at ${f} fps got in only ${wins}/${tries}`);
+    if (want === 'never' && wins) problems.push(`the Lantern Walk: ${name} at ${f} fps got in ${wins}/${tries}`);
+  }
+  return { problems, out };
+}
+
+export async function runSense({ fps = [60, 20], tries = 4 } = {}) {
+  const E = await sneakSetup(), problems = [], out = {}, B = E.B, Sw = E.w.sneaksense, TOP = E.SS.TOP;
+  const without = { camo: B.camo, flier: B.flier, climber: B.climber, sprinter: B.sprinter, digger: B.digger, pusher: B.pusher, burner: B.burner, squeezer: B.squeezer, passer: B.passer, zapper: B.zapper, grower: B.grower, onFoot: null };
+  for (const Bdef of Sw.bridges) {
+    const I = Bdef.islet, chest = [I.x0 + 2, TOP + 1, (I.z0 + I.z1 + 1) >> 1];
+    const rows = {
+      skilled: [B.mind, 'skilled', 'always'], sound: [B.sound, 'skilled', 'always'], kid: [B.mind, 'kid', 'any'],
+      seeOnly: [B.mind, 'seeOnly', Bdef.deep ? 'never' : 'any'], naive: [B.mind, 'naive', 'never'],
+      ...Object.fromEntries(Object.entries(without).map(([k, v]) => [k, [v, 'guess', 'never']])), straight: [B.camo, 'straight', 'never'],
+    };
+    for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
+      let wins = 0, times = [], falls = 0;
+      for (let i = 0; i < tries; i++) {
+        let seed0 = null;
+        const res = play(E, { body, start: [Bdef.lift[0] + 0.5, Bdef.g + 1, Bdef.lift[1] + 3.5], yaw: 0, phase: 0, fps: f, secs: Bdef.deep ? 60 : 30, brain: (E2, tr, t, st) => { if (seed0 == null) { const B0 = tr.sneaksense.bridges.find(q => q.b.id === Bdef.id); tr.sneaksense.lay(B0, i * 5); seed0 = i * 5; } return hushBrain(Bdef, kind, i)(E2, tr, t, st); },
+          won: (E2, tr) => { falls = Math.max(falls, (tr.sneaksense.counts.puffed ?? 0)); return E2.player.onGround && nearChest(chest)(E2); } });
+        if (res.won) { wins++; times.push(res.t); }
+      }
+      out[`${Bdef.id}.${name}@${f}`] = { wins, of: tries, times: times.join(' '), falls };
+      if (want === 'always' && wins < tries) problems.push(`${Bdef.id}: ${name} at ${f} fps got across only ${wins}/${tries}`);
+      if (want === 'never' && wins) problems.push(`${Bdef.id}: ${name} at ${f} fps got across ${wins}/${tries}`);
+    }
+  }
+  return { problems, out };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal').split(',');
-  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, grow: runGrow, heal: runHeal }, problems = [];
+  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense').split(',');
+  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, grow: runGrow, heal: runHeal, sneak: runSneak, sense: runSense }, problems = [];
   for (const w of which) { const a = await runs[w](); for (const [k, v] of Object.entries(a.out)) console.log(k.padEnd(24), JSON.stringify(v)); problems.push(...a.problems); }
   if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
   console.log('ok');

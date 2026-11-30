@@ -562,3 +562,75 @@ drop Freeze and fold Lift into Mind's Sense.
   1. The Sunflower Steps (Bumpy Hills west, three giant grey sunflowers and a tall ice pillar): "heal the next one when you are level with
      it" is the trick. Is it clear enough just by watching the first try go wrong, or should the next flower's head glow when it is just right?
   2. The Geode Drop (a tall ice cliff with pegs, stone eggs bouncing down): five in a row, getting faster. Right for your son, or four on Easy?
+
+*Pair 3: Sneak + Sense* (`src/sneaksense.js`; built by wayland.js `waysLand`, stepped by `Trials` (`SneakSenseRun`), drawn by wobblelive.js
+`SneakSense`; the cloud lift is a duck-typed `carry`, `LiftSeat`; the bots' model players are `tests/sneaksensebrains.mjs`, shared by
+`tests/waysbots.mjs` and the spec, which plays them in the page):
+- **Sneak (Camo, Ninja, Tiny): one rule for every watcher.** A watcher is a grey scribble guard with one big eye and a lantern; its light
+  lies on the floor as yellow squares, a cone (exactly the cells it sees: `sneak.js` `Watcher.cone`, walls block it). Anyone in the light is seen: a red
+  "!" over it, a whistle, and a puff back to where the place starts (no harm: the world heals). A sneaky creature that **walks** (does not
+  run: Shift, or the stick pushed all the way) is not seen in the light unless it comes within 2.5 blocks of the watcher; the watcher only
+  squints (a yellow "?"). The first time it says "Shh... It can't see you while you walk. Don't run!". Walking into the light is how it
+  acts: no button.
+- **Sneak, natural spots** (each with a chest): two **watch huts** (Bumpy Hills, x 184, z 46 east of the rapids, and x 160, z 0 by the map's
+  north edge): a stone hut 7 x 9 with a roof, a doorway in the middle of its south wall, a watcher sitting at its back looking at the door,
+  the chest in the corner beside him (out of his light, so a sneaker creeps up along the wall).
+- **Sneak, the deeper place: the Lantern Walk** (Bumpy Hills' far east, x 214..220, z 38..70): a grassy yard, a hedge tunnel one block wide
+  under a glass roof with four hedge gates, and Snoozle's stone room (the chest, a back door that opens only from inside). **Snoozle the
+  night watchman** (a bigger watcher with a blue nightcap) pops up in the yard, walks his lantern down the tunnel at 2 blocks a second and
+  naps in his room for 6 s, then pops off and comes back to the yard (a round is 30 s). His gates open for him and shut right behind him
+  (1.8 blocks past; never on you). Three times on the way he stops, turns round slowly (0.5 s still, 0.7 s turning) and holds his lantern
+  back down the tunnel for 1.2 s. Skill: follow close enough to get through each gate with him (within about 2 blocks), and when he
+  stops, step back (walking) beyond 2.5 before his light comes round; then catch up before the next gate. Always close, always back, or
+  anything in between never works; a non-sneaker is seen anywhere in the light (it reaches 7 blocks down the tunnel and the gates behind are
+  shut).
+- **Sense (Mind, Sound): one rule.** The big button says "Echo!" whenever the creature you are can sense and its echo is back (3 s after the
+  last one; not while you look at a chest, where it says Open). A ring of sound runs out from you (0.35 s, 9 blocks) and every hidden thing
+  it reaches glows light blue for 1.5 s, fading over the last 0.5 s. The hidden things are **hush stones**: 2 x 2 stepping stones nobody can
+  see (solid hidden blocks, `HOUSE_PROP`, live cells), always over the cloud layer (wings stop at the clouds, so nobody flies over them). A
+  hush stone holds you 1.2 s in all and then drops away (it shakes from 0.5 s; "The stone dropped away! Hush stones only hold you for a
+  moment."): stand still on one and you fall. A fall puffs you back up to the start and the stones drift to new places (a new way from the
+  next seed), so nobody can learn a way by falling. A dropped stone floats back after 5 s. A **cloud lift** (a white cloud on the ground with
+  a blue arrow) carries anyone standing on it up to the stone landing where the stones start (everyone: it is not an ability; Mind and Sound
+  creatures all fly, and fliers cannot climb stairs over the clouds).
+- **Sense, natural spots** (each with a chest): two **hush bridges** (Bumpy Hills' north edge: lift at x 67, z 5 and in the far north-west
+  corner at x 1, z 6): the lift, a 3 x 3 stone landing high over the clouds, 6 columns of hidden stones winding east (at least 3 turns), a
+  cloud islet with the chest.
+- **Sense, the deeper place: the Echo Path** (Bumpy Hills' north edge, lift at x 108, z 5; islet at x 148..151): 18 columns of hidden
+  stones winding over a lane 10 wide (at least 10 turns, about 30-36 stones). One echo shows only the next few stones; the next echo
+  comes 3 s later, and a stone drops if you are on it 1.2 s. Skill: echo, remember the stones you saw, and keep moving on them in the dark,
+  pacing yourself so you are on the last one you know just as the echo comes back. Walking only while they glow and waiting in the dark
+  drops you; walking straight on falls at the first turn.
+- **Bots** (the real Player in Node, 60 · 20 fps; `node tests/waysbots.mjs`, `WAYS_PLACES=sneak,sense`; every old row unchanged):
+
+  | Place | skilled | naive with the ability | without it |
+  | --- | --- | --- | --- |
+  | Watch huts (Sneak) | Bushling, Hushcoon, Antsy (along the wall), also straight from the door | running in: never | never (12 kinds incl. Mind, Fly, Climb, Sprint, Squeeze (Wobblock), on foot) |
+  | Lantern Walk | following 1.3 behind, stepping back to 3.1 when he stops: 3/3 · 3/3 (23-43 s, by when you arrive), Hushcoon, Antsy; a kid 0.45 s late 3/3 · 3/3 | always 1.3 behind 0, always 3.1 behind 0 (a gate shuts), always 2.2 behind 0, stepping back 0.95 s late 0 | Thinkit, Scalewing, Sproutle, on foot... 0; a flier 8 behind 0 |
+  | Hush bridges (Sense) | Thinkit, Echobat 4/4 · 4/4 (9-11 s) | walking only while they glow: sometimes (short), one echo and straight on 0 | guessing at every stone (12 kinds) 0/4, straight on 0 |
+  | Echo Path | echo, remember, pace: 4/4 · 4/4 (18-21 s, no falls), Echobat 4/4 · 4/4; remembering but never pacing 1/4 · 4/4 (after falls) | walking only while they glow 0/4 · 0/4, one echo and straight on 0 | guessing (12 kinds) 0, straight on 0 |
+
+- **Spec `ways`:** new parts `sneak`, `sense`, `sneakipad` (real keys; the Lantern Walk and the stones' walk with the model players
+  through the game's own keys and button hook; an emulated iPad with the joystick and taps), the `data` part checks the rules in Node and
+  the six new places, `bots` runs `runSneak` / `runSense`. Screenshots in `plans/chapter3/sneak-sense/`.
+- **Choices** (each with what I dropped):
+  - *Running is speed, not a key*: faster than 8.2 blocks a second (eased over 0.12 s), so Shift and the stick pushed all the way count the
+    same. Dropped: a crouch key (a new control).
+  - *A sneaker is seen only close (2.5)*, never "invisible": that keeps a skill in the Lantern Walk. Dropped: sneakers are never seen (the
+    Lantern Walk would only be a timing of the gates, and the Shadow Dojo is already that).
+  - *The Lantern Walk is "follow the guard"*, new in the game: the ability lets you be in his light, the skill is distance. Dropped: sleeping
+    guards woken by noisy floors (the Shadow Dojo's squeak boards again) and a garden of sweeping lights (the Dojo's timing again).
+  - *Snoozle's tunnel is one block wide*: in a wider lane you could stand beside him when he turns (out of his light even without Sneak).
+  - *Hush stones over the clouds with a lift*: every Sense creature flies, so a hidden path anywhere under the clouds is just flown over;
+    over the clouds wings sink, and fliers cannot climb stairs there, so the lift brings everyone up.
+  - *Stones drop if you stay on one 1.2 s* (time on a stone adds up): without it, waiting in the dark for the next echo wins without
+    remembering anything (the owner wants memory). Dropped: a time limit for the whole path (less clear), a shorter glow (1.5 s is the rule).
+  - *A fall re-lays the stones*: else a creature without Sense could learn the way by falling off at every guess.
+  - *Falling off the landing or the islet is just a way down*: only a fall from a stone puffs you back up.
+  - *"Echo!" works anywhere*, also where nothing is hidden (one rule); it gives way to a chest under the crosshair (Open).
+- Questions for the owner:
+  1. The Echo Path (Bumpy Hills' north edge, a cloud lift up to a stone landing over the clouds, the islet far east): echo, remember, keep
+     moving, because a hidden stone only holds you a moment. Is 1.2 s on a stone and 3 s between echoes right for your son, or should Easy
+     give the stones longer (step E)?
+  2. The Lantern Walk (Bumpy Hills' far east, a long hedge tunnel with a glass roof): is following Snoozle and stepping back when he turns
+     round clear from one look, or should his lantern flicker before he turns?

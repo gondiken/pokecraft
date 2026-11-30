@@ -64,7 +64,20 @@
 //           through the game: healing the next one at once = it stays above, a fall; when level = up to the pillar) (ways-bud-*.png,
 //           ways-sun-*.png)
 //   growipad: the geode and the bud hut with taps on the action button and Swap; a tap on a tumbling geode in the Geode Drop roots it
-//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|grow|heal|growipad|pose|fight|ipad|closed
+//   step D, night 2026-11-29/30, pair 3: Sneak and Sense (sneaksense.js; the model players tests/sneaksensebrains.mjs)
+//   bots:   + runSneak (the watch huts only for sneakers, never running; the Lantern Walk: following Snoozle and stepping back when he
+//           looks round always, always close / always back / in between / 0.95 s late never, nobody without Sneak) and runSense (the hush
+//           bridges only with Sense; the Echo Path: echo, remember, keep moving always, one echo and straight on / walking only while it
+//           glows / guessing never)
+//   sneak:  real keys: a watch hut as Sproutle (spotted, puffed back, the card), Swap to Bushling: it walks in through the light (the
+//           watcher only squints "?") along the wall to the chest; running in = spotted; the Lantern Walk (key events through the game):
+//           Sproutle is spotted when Snoozle looks back, Bushling steps back and follows him into his room (ways-hut-*.png, ways-walk-*.png)
+//   sense:  real keys: the cloud lift up a hush bridge as Sproutle (no word, walking on falls, puffed back up, the card), Swap to Thinkit:
+//           "Echo!", the ring, the stones glow; walking them from memory (the model player through the game's button) to the chest; the
+//           Echo Path: one echo and straight on falls, echo + remember + keep moving gets across (ways-echo-*.png, ways-echopath-back.png)
+//   sneakipad: the hut with the joystick (a little = walk, all the way = run) and a tap on Swap and the action button; the hush bridge
+//           with taps (Swap, Echo!) and the joystick
+//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|grow|heal|growipad|sneak|sense|sneakipad|pose|fight|ipad|closed
 import path from 'node:path';
 import { devices } from 'playwright';
 import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
@@ -110,18 +123,34 @@ export default async function ({ browser, base, t }) {
     t.ok(seen.join() === 'false,false,true' && h2.tries(place.id) === 2 && !h3.shown(place.id), `the hint only after trying: walking in 3 times (${seen}), or staying ${P.HINT.every} s counts one more (${h2.tries(place.id)} after 10 s), never while you can (${h3.tries(place.id)})`);
     const E = await (await import('../wobblenode.mjs')).wobbleEnv(), ids = E.w.needPlaces.map(q => `${q.id}:${q.needs}`).join();
     const ceil = E.w.flyCeiling, tops = E.w.spots.map(q => `${q.id} ${q.top}`).join(', ');
-    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,geode1:grow,geode2:grow,grotto:grow,bud1:heal,bud2:heal,hollowtree:heal,geodedrop:grow,sunsteps:heal,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
+    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,geode1:grow,geode2:grow,grotto:grow,bud1:heal,bud2:heal,hollowtree:heal,geodedrop:grow,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
       `places: ${ids}; one cloud ceiling for wings at ${ceil} (owner 2026-11-14): the crags' tops and the tower's roof (${W.SHAFT.roof + 1}) above it, the clouds under it and over a jump (${tops})`);
     const TH = await import('../../src/things.js'), K = await import('../../src/earthworks.js'), A = await import('../../src/abilities.js');
     const kinds = Object.entries(TH.THINGS).map(([k, v]) => `${k}:${v.needs}/${v.how}`).join(' ');
     const c1 = K.keyCandidates([[3, 3, 4]]).length, c2 = K.keyCandidates([[3, 3, 1]]).length, worst = Math.max(...Array.from({ length: 49 }, (_, i) => K.keyCandidates([[0, 0, K.warmth(0, 0, i % 7, Math.floor(i / 7))]]).length));
     t.ok(Object.entries(TH.THINGS).every(([k, v]) => A.ABILITIES[v.needs] && (v.why || ['water', 'ice', 'ground'].includes(k)) && (v.how === 'walk' || v.word)) && c1 === 0 && c2 === 8 && worst === 33,
       `things an ability acts on (things.js): ${kinds}; every one says why (but plain water, ice and ground: owner 2026-11-29); the Warm-or-Cold Dig: a cold hole in the middle leaves ${c1} squares, a red one ${c2}, a cold corner hole ${worst} (of 49)`);
+    { // Sneak and Sense (sneaksense.js): the watcher's rule, the echo's light, the hush stones' ways
+      const SS = await import('../../src/sneaksense.js'), { Watcher } = await import('../../src/sneak.js');
+      const R = Object.assign(Object.create(SS.SneakSenseRun.prototype), { w: { isSolid: () => false }, speed: 0 });
+      const wt = Object.assign(new Watcher({ id: 'w', path: [[0.5, 0.5]], range: 8, angle: SS.SNEAK.angle, y: 0 }), { heading: 0 });
+      const at = (x, z, speed, sneaky) => { R.speed = speed; return R.seen(wt, { pos: { x, y: 0, z } }, sneaky) ?? 'unseen'; };
+      const rule = [at(0.5, 5, 7, true), at(0.5, 2.2, 7, true), at(0.5, 5, 9.5, true), at(0.5, 5, 7, false), at(4.5, 2, 7, false), at(0.5, -3, 9.5, false)].join();
+      const runE = Object.assign(Object.create(SS.SneakSenseRun.prototype), { t: 0, echo: { x: 0, y: 0, z: 0, t: 0 } });
+      const lit = [[0.05, 3], [0.2, 3], [1.0, 8], [1.4, 3], [1.6, 3], [0.2, 10]].map(([t, d]) => { runE.t = t; return runE.lit(d, 0, 0).toFixed(1); }).join();
+      const plans = SS.ECHOES.map(e => [0, 1, 2, 3, 4].map(seed => { const st = SS.hushPlan(e, seed), I = SS.isletOf(e), L = SS.landingOf(e); const k = new Set(st.map(s => s.x + ',' + s.z)); const nb = s => [[2, 0], [-2, 0], [0, 2], [0, -2]].filter(([dx, dz]) => k.has((s.x + dx) + ',' + (s.z + dz))).length;
+        return st[0].x === L.x1 + 1 && st[0].z <= L.z1 && st[0].z + 1 >= L.z0 && st[st.length - 1].x + 2 === I.x0 && st.every((s, i) => i === 0 || Math.abs(s.x - st[i - 1].x) + Math.abs(s.z - st[i - 1].z) === 2) && st.every(s => nb(s) <= 2) && new Set(st.map(s => s.z)).size > 1; }).every(Boolean));
+      t.ok(rule === 'squint,seen,seen,seen,unseen,unseen' && lit === '0.0,1.0,1.0,0.2,0.0,0.0' && plans.every(Boolean), `Sneak: in a watcher's light a sneaker walking is only squinted at, close or running it is seen, anyone else is seen, out of the light nobody (${rule}); Sense: a stone lights when the ring reaches it and fades out by ${SS.ECHO.show} s (${lit}); every hush way goes from its landing to its islet one stone at a time, never side by side, and turns (${plans})`);
+    }
     t.ok(G.BRIGHT.slice().sort().join() === 'atlantis,cosmic,electric,fire,light,rainbow' && G.KEEN.join() === 'ghost,ninja', `Glowcap Caves: the glowing types are the Glow ability's (${G.BRIGHT}); Ghost / Ninja still sense (${G.KEEN})`);
   }
 
   if (want('bots')) {
-    const { runTower, runSluice, runSpots, runCurrents, runDig, runPush, runBurn, runFreeze, runSqueeze, runPass, runZap, runSprint, runGrow, runHeal } = await import('../waysbots.mjs');
+    const { runTower, runSluice, runSpots, runCurrents, runDig, runPush, runBurn, runFreeze, runSqueeze, runPass, runZap, runSprint, runGrow, runHeal, runSneak, runSense } = await import('../waysbots.mjs');
+    { const sn = await runSneak(), se = await runSense(), g7 = (o, k) => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
+      const in7 = (o, re) => [...new Set(Object.entries(o).filter(([k, v]) => re.test(k) && v === true).map(([k]) => k.split('.')[1].split('@')[0]))].join(', ');
+      t.ok(!sn.problems.length, `Sneak, 60 · 20 fps: to the watch huts' chests: ${in7(sn.out, /^hut/)} only (running ${sn.out['hut1.camoRun@60']}); the Lantern Walk: following and stepping back ${g7(sn.out, 'walk.skilled')} (${sn.out['walk.skilled@60'].times} s), Hushcoon ${g7(sn.out, 'walk.ninja')}, Antsy ${g7(sn.out, 'walk.tiny')}, a kid 0.45 s late ${g7(sn.out, 'walk.kid')}, always close ${g7(sn.out, 'walk.close')}, always back ${g7(sn.out, 'walk.far')}, in between ${g7(sn.out, 'walk.between')}, 0.95 s late ${g7(sn.out, 'walk.slow')}, without Sneak ${g7(sn.out, 'walk.mind')} / ${g7(sn.out, 'walk.flier')} / ${g7(sn.out, 'walk.climber')} / ${g7(sn.out, 'walk.onFoot')} ${sn.problems.join('; ')}`);
+      t.ok(!se.problems.length, `Sense, 60 · 20 fps: the hush bridges: echo and remember ${g7(se.out, 'echo1.skilled')} / ${g7(se.out, 'echo2.skilled')}, without Sense ${g7(se.out, 'echo1.camo')} / ${g7(se.out, 'echo2.flier')}; the Echo Path: echo, remember, keep moving ${g7(se.out, 'echopath.skilled')} (${se.out['echopath.skilled@60'].times} s), Echobat ${g7(se.out, 'echopath.sound')}, remembering but never pacing ${g7(se.out, 'echopath.kid')}, walking only while it glows ${g7(se.out, 'echopath.seeOnly')}, one echo and straight on ${g7(se.out, 'echopath.naive')}, guessing without Sense ${g7(se.out, 'echopath.camo')} / ${g7(se.out, 'echopath.flier')} / ${g7(se.out, 'echopath.climber')} / ${g7(se.out, 'echopath.onFoot')} ${se.problems.join('; ')}`); }
     { const gr = await runGrow(), he = await runHeal(), g6 = (o, k) => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
       const in6 = (o, re) => [...new Set(Object.entries(o).filter(([k, v]) => re.test(k) && v).map(([k]) => k.split('.')[1].split('@')[0]))].join(', ');
       t.ok(!gr.problems.length, `Grow, 60 · 20 fps: into the geodes and the grotto: ${in6(gr.out, /^(geode|grotto)/)} only; the Geode Drop: following the lowest geode ${g6(gr.out, 'drop.skilled')} (${gr.out['drop.skilled@60'].times.split(' ')[0]} s), Bloomora ${g6(gr.out, 'drop.bloomora')}, a winged Grow guardian ${g6(gr.out, 'drop.flySkilled')}, a kid 0.35 s late and a bit off ${g6(gr.out, 'drop.kid')}, pressing at one spot ${g6(gr.out, 'drop.mash')}, sweeping ${g6(gr.out, 'drop.sweep')}, the guardian under a hole ${g6(gr.out, 'drop.flyMash')}, without Grow ${g6(gr.out, 'drop.healer')} / ${g6(gr.out, 'drop.climber')} / ${g6(gr.out, 'drop.flier')} ${gr.problems.join('; ')}`);
@@ -1124,6 +1153,179 @@ export default async function ({ browser, base, t }) {
       t.ok(xy && r1 > r0, `iPad: a tap on a tumbling geode roots it (rooting ${r0} -> ${r1})`);
     }
     t.ok(!page.errors.length, `${tag}grow / heal: no page errors (${page.errors.join('; ')})`);
+    await page.context().close();
+  }
+
+  if (want('sneak') || want('sense') || want('sneakipad')) for (const dev of [(want('sneak') || want('sense')) && null, want('sneakipad') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
+    const ipad = !!dev, tag = ipad ? 'iPad: ' : '', dir = ipad ? 'ipad-' : '';
+    const page = await openGame(browser, base, { query: '?preview', ...(dev ? { contextOptions: devices[dev] } : {}) });
+    await newGame(page, 0);
+    await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = [S.makeCreature('sproutle', 30), S.makeCreature('bushling', 30), S.makeCreature('thinkit', 30)]; });
+    await intoWobble(page, { creature: true });
+    const act = () => page.evaluate(() => window.pokecraft.touch?.cur?.().act.label ?? '');
+    const press = async () => { if (ipad) await page.tap('#btn-act'); else await page.keyboard.press('KeyE'); await frames(page, 3); };
+    const swap = async () => { if (ipad) await page.tap('#btn-place'); else await page.keyboard.press('KeyF'); await frames(page, 3); };
+    const look = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.player.lookAt({ x, y, z }), [x, y, z]);
+    const si = () => page.evaluate(() => window.pokecraft.gymLive.of('part:wobble').info());
+    const block = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), [x, y, z]);
+    const as = async sp => { for (let k = 0; k < 3 && (await be(page)).species !== sp; k++) await page.keyboard.press(['Digit1', 'Digit2', 'Digit3'][['sproutle', 'bushling', 'thinkit'].indexOf(sp)]).then(() => frames(page, 3)); };
+    const spotted = () => page.evaluate(() => window.pokecraft.world.trials.sneaksense.counts.spotted ?? 0);
+    const SS = await page.evaluate(() => { const S = window.pokecraft.world.sneaksense; return { huts: S.huts.map(h => ({ id: h.id, x: h.x, z: h.z, g: h.g, chest: h.chest, start: h.start, watcher: h.watcher })), walk: { g: S.walk.g, room: S.walk.room }, bridges: S.bridges.map(b => ({ id: b.id, lift: b.lift, g: b.g, landing: b.landing, islet: b.islet })) }; });
+    let cdp = null, joy = null;
+    if (ipad) { cdp = await page.context().newCDPSession(page); joy = await page.evaluate(() => { const r = document.getElementById('joystick').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); }
+    const hold = async (on, run = false) => { // walk (W) or run (Shift + W) forward; on the iPad the joystick pushed up a little (all the way = run)
+      if (!ipad) { if (on) { if (run) await page.keyboard.down('Shift'); await page.keyboard.down('w'); } else { await page.keyboard.up('w'); await page.keyboard.up('Shift'); } return; }
+      if (on) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: joy[0], y: joy[1], id: 1 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: joy[0], y: joy[1] - (run ? 110 : 30), id: 1 }] }); }
+      else await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    // walk (real keys / the joystick) toward (x, z) until there, or until spotted
+    const walkTo = async (x, z, run = false) => {
+      const s0 = await spotted();
+      await page.evaluate(([x, z]) => { const p = window.pokecraft.player; p.yaw = Math.atan2(-(x - p.pos.x), -(z - p.pos.z)); p.pitch = -0.1; }, [x, z]);
+      await hold(true, run);
+      const r = await poll(page, `(Math.hypot(g.player.pos.x - ${x}, g.player.pos.z - ${z}) < 0.45 && 'there') || ((g.world.trials.sneaksense.counts.spotted ?? 0) > ${s0} && 'spotted') || (Math.hypot(g.player.pos.x - ${x}, g.player.pos.z - ${z}) > 30 && 'lost')`);
+      await hold(false); await frames(page, 2);
+      return r;
+    };
+    if (want('sneak') || ipad) {
+      // a watch hut as Sproutle: in through the door: spotted (a whistle, back outside); after 3 tries the card; Swap to Bushling: in along
+      // the west wall to the chest (a "?" over the watcher while it walks in the light), the chest opens
+      const H = SS.huts[0], st = H.start;
+      await tries(page, [st[0], st[1], st[2], 0, -0.1], 3);
+      await put(page, st[0], st[1], st[2], 0, -0.1); await frames(page, 3);
+      const r0 = await walkTo(H.x + 3.5, H.z + 7.4), why = await toasts(page), n0 = await need(page);
+      const back = await page.evaluate(() => ({ x: window.pokecraft.player.pos.x, z: window.pokecraft.player.pos.z }));
+      t.ok(r0 === 'spotted' && Math.hypot(back.x - st[0], back.z - st[2]) < 0.6 && /spotted/i.test(why) && n0.card && n0.text === 'Needs Sneak' && n0.lit === 'Bushling', `${tag}a watch hut as Sproutle: walking in the watcher's light it is spotted (${r0}) and puffed back to the start (${back.x.toFixed(1)}, ${back.z.toFixed(1)}): "${why}"; after 3 tries "${n0.text}" with ${n0.lit} lit`);
+      if (!ipad) { await put(page, H.x + 3.5, H.g + 1, H.z + 10.5, 0, -0.25); await frames(page, 4); await shot(page, 'ways-hut-light.png'); await put(page, ...st, 0, -0.1); await frames(page, 2); }
+      await swap();
+      const who = (await be(page)).species;
+      const a = await walkTo(H.x + 3.5, H.z + 9.6), b = await walkTo(H.x + 3.5, H.z + 7.4);
+      const squint = await si();
+      if (!ipad) await shot(page, 'ways-hut-squint.png');
+      const c = await walkTo(H.x + 1.6, H.z + 6.6), d = await walkTo(H.x + 1.6, H.z + 2.4);
+      const cubes0 = await page.evaluate(() => window.pokecraft.cubes);
+      await look(H.chest[0] + 0.5, H.chest[1] + 0.6, H.chest[2] + 0.5); await frames(page, 2);
+      const word = await act(); await press();
+      const cubes1 = await page.evaluate(() => window.pokecraft.cubes), opened = await block(...H.chest);
+      if (!ipad) { await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = -Math.PI / 2 - 0.5; p.pitch = -0.25; }); await frames(page, 3); await shot(page, 'ways-hut-chest.png'); }
+      t.ok(who === 'bushling' && [a, b, c, d].every(r => r === 'there') && squint.mark === 'squint' && word === 'Open' && cubes1 === cubes0 + 3, `${tag}Swap to ${who}: walking${ipad ? ' (the joystick pushed a little)' : ''} it creeps in through the light (the watcher only squints: "${squint.mark}") along the wall to the chest (${[a, b, c, d]}); "${word}": +${cubes1 - cubes0} Capture Cubes (block ${opened})`);
+      // running in the light: seen, even as Bushling
+      await put(page, ...st, 0, -0.1); await frames(page, 3);
+      await walkTo(H.x + 3.5, H.z + 9.6);
+      const r2 = await walkTo(H.x + 3.5, H.z + 6.0, true);
+      t.ok(r2 === 'spotted', `${tag}Bushling running in (${ipad ? 'the joystick pushed all the way' : 'Shift + W'}): spotted (${r2})`);
+    }
+    if (want('sneak') && !ipad) {
+      // the Lantern Walk: Sproutle follows Snoozle: spotted when he looks back; Bushling follows (key events through the game, the bots'
+      // model player): steps back when he turns, through the gates, into his room while he naps, the chest
+      const follow = (kind) => page.evaluate(async ([kind]) => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.sneaksense, SSm = await import('/src/sneaksense.js'), Bm = await import('/tests/sneaksensebrains.mjs'), W = SSm.WALK;
+        const looking = s => s.kind !== 'walk' && s.kind !== 'nap' && s.kind !== 'gone';
+        const brain = Bm.walkBrain({ keep: s => (looking(s) ? 3.1 : 1.3) }), st = {}, n0 = R.counts.spotted ?? 0, E = { player: p, SS: SSm }, tr = { sneaksense: R };
+        R.walkT0 = R.t; p.pos.set(W.start[0], R.walk.W.g + 1, W.start[1] + 2); p.vel.set(0, 0, 0);
+        const shots = {};
+        return await new Promise(res => {
+          const t0 = performance.now();
+          const go = () => { for (let n = 0; n < 6; n++) { if (n) { p.update(0.05); g.gymLive.update(0.05); g.being.step(0.05); } if (step()) return; } requestAnimationFrame(go); }; // (the game's own frame and five more of its own steps: the slow test browser)
+          const step = () => {
+            const s = R.snoozle(), k = brain(E, tr, R.t, st);
+            p.keys = { KeyW: !!k.KeyW, ShiftLeft: !!k.ShiftLeft }; p.pitch = -0.15;
+            if (s.kind === 'hold' && !shots.look && p.pos.z > W.gates[0]) { shots.look = { z: p.pos.z, sz: s.z, mark: R.walk.squint }; window.__lookShot = true; }
+            const room = R.walk.inRoom, done = room && s.kind === 'nap' && Math.hypot(p.pos.x - (W.chest[0] + 0.5), p.pos.z - (W.chest[1] - 0.4)) < 0.6;
+            if (done || (R.counts.spotted ?? 0) > n0 || performance.now() - t0 > 400000) { p.keys = {}; res({ end: done ? 'room' : (R.counts.spotted ?? 0) > n0 ? 'spotted' : 'time', look: shots.look ?? null, kind: s.kind }); return true; }
+            return false;
+          };
+          go();
+        });
+      }, [kind]);
+      await as('sproutle');
+      const w0 = await follow('sproutle');
+      await frames(page, 3);
+      await shot(page, 'ways-walk-spotted.png');
+      await as('bushling');
+      const w1 = await follow('bushling');
+      const cubes0 = await page.evaluate(() => window.pokecraft.cubes);
+      const ch = await page.evaluate(async () => { const S = await import('/src/sneaksense.js'); return [S.WALK.chest[0], window.pokecraft.world.sneaksense.walk.g + 1, S.WALK.chest[1]]; });
+      await look(ch[0] + 0.5, ch[1] + 0.6, ch[2] + 0.5); await frames(page, 2);
+      await press();
+      const cubes1 = await page.evaluate(() => window.pokecraft.cubes);
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = -Math.PI / 2 - 0.3; p.pitch = -0.25; }); await frames(page, 3);
+      await shot(page, 'ways-walk-nap.png');
+      t.ok(w0.end === 'spotted' && w1.end === 'room' && w1.look && cubes1 === cubes0 + 3, `the Lantern Walk: Sproutle following Snoozle is spotted when he looks back (${w0.end}); Bushling steps back when he turns (he looked back at z ${w1.look?.sz} with Bushling at ${w1.look?.z?.toFixed?.(1)}: "${w1.look?.mark ? '?' : '-'}"), gets through every gate with him and into his room while he naps (${w1.end}); the chest +${cubes1 - cubes0}`);
+      // a look-back from inside the tunnel (a screenshot): Bushling a few blocks behind, his light lying down the tunnel
+      await page.evaluate(async () => { const g = window.pokecraft, R = g.world.trials.sneaksense, S = await import('/src/sneaksense.js'), plan = S.walkPlan(), hold = plan.segs.find(q => q.kind === 'hold'); R.walkT0 = R.t - hold.t0 - 0.3; g.player.pos.set(S.WALK.lane + 0.5, R.walk.W.g + 1, hold.z0 - 3.2); g.player.vel.set(0, 0, 0); g.player.yaw = Math.PI; g.player.pitch = -0.1; R.calm = R.t; });
+      await frames(page, 3);
+      await shot(page, 'ways-walk-look.png');
+    }
+    if (want('sense') || ipad) {
+      // a hush bridge as Sproutle: the cloud lift up, no word on the button, walking on falls (puffed back up); after 3 tries the card;
+      // Swap to Thinkit: "Echo!", the ring and the stones light up; walking them (from memory: the bots' model player) to the islet's chest
+      await as('sproutle');
+      const Bd = SS.bridges.find(b => b.id === 'echo1'), [lx, lz] = Bd.lift;
+      await put(page, lx + 0.5, Bd.g + 1, lz + 3.5, 0, -0.1); await frames(page, 3);
+      const up = await walkTo(lx + 0.5, lz + 0.5);
+      const top = await poll(page, `!g.player.carry && g.player.pos.y > 31.5 && g.player.onGround && g.player.pos.y`);
+      const a0 = await act();
+      const s0 = await page.evaluate(() => window.pokecraft.world.trials.sneaksense.counts.puffed ?? 0);
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = -Math.PI / 2; p.pitch = -0.2; }); await hold(true);
+      const fell = await poll(page, `(g.world.trials.sneaksense.counts.puffed ?? 0) > ${s0} && 'puffed'`); await hold(false); await frames(page, 3);
+      const tr2 = await page.evaluate(([B]) => { const g = window.pokecraft; return [B.landing.x0 + 1.5, 32, B.landing.z0 + 1.5]; }, [Bd]);
+      await tries(page, tr2, 2);
+      await put(page, ...tr2, -Math.PI / 2, -0.2); await frames(page, 3);
+      const n0 = await need(page);
+      t.ok(up === 'there' && top >= 31.9 && a0 === '' && fell === 'puffed' && n0.card && n0.text === 'Needs Sense' && n0.lit === 'Thinkit', `${tag}a hush bridge as Sproutle: the cloud lift carries it up (y ${top}); no word on the button ("${a0}"); walking on it falls and is puffed back up (${fell}); after 3 tries "${n0.text}" with ${n0.lit} lit`);
+      if (!ipad) await shot(page, 'ways-echo-without.png');
+      await swap();
+      const who = (await be(page)).species, a1 = await act();
+      await press(); await frames(page, 2);
+      const i1 = await si();
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = -Math.PI / 2; p.pitch = -0.6; }); await frames(page, 1);
+      await shot(page, `ways-${dir}echo-lit.png`);
+      const a2 = await act();
+      t.ok(who === 'thinkit' && a1 === 'Echo!' && i1.sneaksense.lit > 0 && i1.stonesDrawn > 0 && a2 !== 'Echo!', `${tag}Swap to ${who}: the button says "${a1}"; a press: the ring runs out and ${i1.sneaksense.lit} hidden stones glow (${i1.stonesDrawn} drawn); the echo needs a moment to come back (the button: "${a2}")`);
+      const cross = (id) => page.evaluate(async ([id]) => { // the bots' model player in the page (skilled: echoes through the game's own button hook, remembers, paces)
+        const g = window.pokecraft, p = g.player, R = g.world.trials.sneaksense, SSm = await import('/src/sneaksense.js'), Bm = await import('/tests/sneaksensebrains.mjs');
+        const B0 = R.bridges.find(q => q.b.id === id), Bdef = B0.b, n0 = R.counts.puffed ?? 0;
+        const tr = { sneaksense: Object.assign(Object.create(R), { doEcho: () => g.gymLive.use(p) }) }, brain = Bm.hushBrain(Bdef, 'skilled', 0), st = {};
+        const I = Bdef.islet, chest = [I.x0 + 2.5, (I.z0 + I.z1 + 1) / 2];
+        let mid = null;
+        return await new Promise(res => {
+          const t0 = performance.now();
+          const go = () => { for (let n = 0; n < 6; n++) { if (n) { p.update(0.05); g.gymLive.update(0.05); g.being.step(0.05); } if (step()) return; } requestAnimationFrame(go); };
+          const step = () => {
+            const k = brain({ player: p, SS: SSm }, tr, R.t, st);
+            p.keys = { KeyW: !!k.KeyW }; p.pitch = -0.35;
+            if (!mid && p.pos.x > (Bdef.landing.x1 + I.x0) / 2 && R.shown().length > 2) { mid = { x: p.pos.x }; window.__midShot = true; }
+            const done = p.onGround && p.pos.y > 31.5 && Math.hypot(p.pos.x - chest[0], p.pos.z - chest[1]) < 1.6;
+            if (done || performance.now() - t0 > 500000) { p.keys = {}; res({ done, falls: (R.counts.puffed ?? 0) - n0, x: p.pos.x }); return true; }
+            return false;
+          };
+          go();
+        });
+      }, [id]);
+      const c1 = await cross('echo1');
+      const cubes0 = await page.evaluate(() => window.pokecraft.cubes);
+      const I = Bd.islet, ch = [I.x0 + 2, 32, (I.z0 + I.z1 + 1) >> 1];
+      await look(ch[0] + 0.5, ch[1] + 0.6, ch[2] + 0.5); await frames(page, 2);
+      const word = await act(); await press();
+      const cubes1 = await page.evaluate(() => window.pokecraft.cubes);
+      t.ok(c1.done && word === 'Open' && cubes1 === cubes0 + 3, `${tag}Thinkit walks the stones it saw to the islet (${c1.done}, ${c1.falls} falls on the way) and opens the chest ("${word}": +${cubes1 - cubes0}; at a chest the button says Open, not Echo!)`);
+      if (!ipad) {
+        // the Echo Path: walking straight on after one echo falls; the skilled way (echo, remember, keep moving) gets across
+        const E = SS.bridges.find(b => b.id === 'echopath');
+        await put(page, E.landing.x0 + 1.5, 32, E.landing.z0 + 1.5, -Math.PI / 2, -0.3); await frames(page, 3);
+        await page.evaluate(() => { const R = window.pokecraft.world.trials.sneaksense; R.echo = null; });
+        await press();
+        const p0 = await page.evaluate(() => window.pokecraft.world.trials.sneaksense.counts.puffed ?? 0);
+        await hold(true); const naive = await poll(page, `(g.world.trials.sneaksense.counts.puffed ?? 0) > ${p0} && 'puffed'`); await hold(false); await frames(page, 3);
+        await page.evaluate(() => { window.pokecraft.world.trials.sneaksense.echo = null; });
+        const c2 = await cross('echopath');
+        await page.evaluate(() => { const g = window.pokecraft, p = g.player; g.world.trials.sneaksense.echo = null; p.pos.x -= 1.5; p.yaw = Math.PI / 2; p.pitch = -0.55; }); await frames(page, 1); await press(); await frames(page, 3);
+        await shot(page, 'ways-echopath-back.png');
+        t.ok(naive === 'puffed' && c2.done, `the Echo Path: one echo and straight on falls (${naive}); echo, remember, keep moving: across (${c2.done}, ${c2.falls} falls)`);
+      }
+    }
+    t.ok(!page.errors.length, `${tag}sneak / sense: no page errors (${page.errors.join('; ')})`);
     await page.context().close();
   }
 

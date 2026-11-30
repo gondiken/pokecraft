@@ -14,12 +14,14 @@ import { SkidMarks } from './skidmarks.js'; // Slippy Lake
 import { DIFFICULTY } from './difficulty.js'; // the bugs on Easy / Hard
 import { SHAFT, dripsAt } from './wayland.js'; // chapter 3: the Drip Tower (plans/chapter3-ways.md)
 import { SLUICE, rowsShut } from './sluice.js'; // step D: the Sluice Gate (Swim)
-import { THINGS, aimedThing, thingAt } from './things.js'; // step D: things an ability acts on (Dig, Push...)
+import { THINGS, aimedThing, thingAt, aimAt } from './things.js'; // step D: things an ability acts on (Dig, Push...)
 import { DIG_PATCH } from './earthworks.js';
 import { windAt, RAPID, WIND, WIND_LOOK } from './fireice.js';
 import { bouldersAt, smudgeAt } from './slipthrough.js';
 import { ZAP, SLAM, TOP as SKY_TOP } from './zapsprint.js'; // step D (night 2026-11-29/30): Zap and Sprint
 import { GROW, SUN, DROP_RULES, geodeAt, wellFor } from './growheal.js'; // step D (night 2026-11-29/30): Grow and Heal
+import { B } from './blocks.js';
+import { ECHO, HUSH, WALK, TOP } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense
 import { ABILITIES } from './abilities.js';
 import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
@@ -1082,6 +1084,171 @@ class GrowHeal extends Piece {
   info() { return this.run ? { growheal: this.run.info(), roots: this.roots?.count ?? 0, eggsDrawn: this.eggs?.count ?? 0 } : {}; }
 }
 
+// Step D, night 2026-11-29/30, pair 3 (sneaksense.js): Sneak and Sense. The rules are wayland.js Trials' SneakSenseRun; this draws the
+// watchers (grey scribble guards with one big eye and a lantern; Snoozle a bit bigger, with a nightcap), their light lying on the ground
+// as a yellow cone (exactly where you are seen), a "!" when one sees you, a "?" when one squints at a sneaker that walks, "z" while
+// Snoozle naps; the cloud lifts (a cloud on the ground with a blue arrow; you ride it up); the echo's ring and the hush stones glowing
+// where its ring reached them, fading; the stone you stand on, faint and shaking before it drops; a dropped stone falling. All instanced
+// or one mesh each; models far away are hidden (FAR). It is the big button's "Echo!" (a Sense creature, its echo ready).
+function watcherGeometry() { // a grey scribble egg, one big eye (white, a black pupil), a lantern held out on a stick: vertex colours, merged
+  const pos = [], nor = [], col = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+  const add = (geo, at, c, scale = one, rot = null) => {
+    const g = geo.toNonIndexed(); g.applyMatrix4(m.compose(at, rot ? q.setFromEuler(rot) : q.identity(), scale));
+    const P = g.attributes.position.array, N = g.attributes.normal.array, cc = new THREE.Color(c);
+    for (let i = 0; i < P.length; i++) { pos.push(P[i]); nor.push(N[i]); }
+    for (let i = 0; i < P.length / 3; i++) col.push(cc.r, cc.g, cc.b);
+  };
+  add(new THREE.SphereGeometry(0.55, 14, 10), new THREE.Vector3(0, 0.75, 0), 0x6e6e78, new THREE.Vector3(1, 1.35, 1));     // the body (heading 0 = +z)
+  for (let k = 0; k < 6; k++) add(new THREE.TorusGeometry(0.5 + (k % 3) * 0.05, 0.025, 4, 20), new THREE.Vector3(0, 0.3 + k * 0.09, 0), 0x2a2a30, one, new THREE.Euler(Math.PI / 2 + (k % 2 ? 0.25 : -0.2), k * 0.7, 0)); // scribble (under the eye)
+  add(new THREE.SphereGeometry(0.26, 12, 8), new THREE.Vector3(0, 1.08, 0.42), 0xffffff, new THREE.Vector3(1, 1, 0.6));      // the eye
+  add(new THREE.SphereGeometry(0.12, 10, 6), new THREE.Vector3(0, 1.08, 0.56), 0x101014, new THREE.Vector3(1, 1, 0.5));      // its pupil
+  add(new THREE.BoxGeometry(0.05, 0.5, 0.05), new THREE.Vector3(0.45, 0.85, 0.35), 0x6a4a2a, one, new THREE.Euler(0.6, 0, 0)); // the stick
+  add(new THREE.BoxGeometry(0.24, 0.3, 0.24), new THREE.Vector3(0.45, 0.62, 0.62), 0xffd84a);                                   // the lantern
+  add(new THREE.ConeGeometry(0.2, 0.12, 4), new THREE.Vector3(0.45, 0.83, 0.62), 0x3a3a44, one, new THREE.Euler(0, Math.PI / 4, 0));
+  for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.16, 0.14, 0.3), new THREE.Vector3(s * 0.22, 0.07, 0.08), 0x3a3a44); // feet
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+function liftGeometry() { // a flat white cloud with a blue arrow standing up out of it
+  const pos = [], nor = [], col = [], m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  const add = (geo, at, c, scale) => {
+    const g = geo.toNonIndexed(); g.applyMatrix4(m.compose(at, q.identity(), scale));
+    const P = g.attributes.position.array, N = g.attributes.normal.array, cc = new THREE.Color(c);
+    for (let i = 0; i < P.length; i++) { pos.push(P[i]); nor.push(N[i]); }
+    for (let i = 0; i < P.length / 3; i++) col.push(cc.r, cc.g, cc.b);
+  };
+  for (const [x, z, r] of [[0, 0, 0.62], [0.42, 0.2, 0.42], [-0.4, 0.18, 0.44], [0.1, -0.38, 0.4], [-0.2, 0.42, 0.36]]) add(new THREE.SphereGeometry(r, 12, 8), new THREE.Vector3(x, 0.12, z), 0xffffff, new THREE.Vector3(1, 0.45, 1));
+  add(new THREE.CylinderGeometry(0.09, 0.09, 0.55, 8), new THREE.Vector3(0, 0.55, 0), 0x2f9be8, new THREE.Vector3(1, 1, 1));
+  add(new THREE.ConeGeometry(0.24, 0.32, 10), new THREE.Vector3(0, 0.98, 0), 0x2f9be8, new THREE.Vector3(1, 1, 1));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+function markSprite(text, colour) { // a big drawn "!" / "?" / "z" over a watcher
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'); x.font = 'bold 54px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 8; x.strokeStyle = '#2a2018'; x.strokeText(text, 32, 34); x.fillStyle = colour; x.fillText(text, 32, 34);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+  s.scale.set(0.9, 0.9, 1); s.renderOrder = 3; s.visible = false; return s;
+}
+const ECHO_BLUE = new THREE.Color(0x2fb8ff), ECHO_DIM = new THREE.Color(0x8fd8ff);
+class SneakSense extends Piece {
+  constructor(scene) {
+    super(scene);
+    this.run = this.s.world.trials?.sneaksense ?? null;
+    const S = this.s.world.sneaksense;
+    if (!this.run || !S || typeof document === 'undefined') { this.run = null; return; }
+    this.d = new THREE.Object3D(); this.clock = 0; this.falls = [];
+    // the watchers: the huts' and Snoozle (the last); their light cones on the floor
+    this.watch = [...this.run.huts.map(H => ({ H })), ...(this.run.walk ? [{ K: this.run.walk }] : [])];
+    this.guards = new THREE.InstancedMesh(watcherGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }), this.watch.length);
+    // the light: one yellow square on the floor per cell the watcher sees now (sneak.js Watcher.cone: walls block it, so it is drawn
+    // exactly where you are seen)
+    const sq = new THREE.PlaneGeometry(0.96, 0.96); sq.rotateX(-Math.PI / 2);
+    this.cones = new THREE.InstancedMesh(sq, new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.42, depthWrite: false }), 400);
+    this.cones.count = 0; this.coneCells = 0;
+    this.cap = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.75, 10), new THREE.MeshLambertMaterial({ color: 0x3a4ab0 })); // Snoozle's nightcap
+    this.marks = { seen: markSprite('!', '#ff4a3a'), squint: markSprite('?', '#ffe14a'), nap: markSprite('z', '#9fd8ff') };
+    // the lifts, the hush stones (one instance each, lit by the echo), the echo's ring
+    this.lifts = new THREE.InstancedMesh(liftGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x303844 }), this.run.bridges.length);
+    const most = this.run.bridges.reduce((a, B0) => a + B0.b.cols * 4, 0);
+    this.stones = new THREE.InstancedMesh(new THREE.BoxGeometry(1.94, 0.22, 1.94), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }), most); // (a fading stone shrinks: one material for all)
+    this.stones.count = 0;
+    for (let i = 0; i < most; i++) this.stones.setColorAt(i, ECHO_BLUE);
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+    this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false;
+    this.group.add(this.guards, this.cones, this.cap, this.lifts, this.stones, this.ring, ...Object.values(this.marks));
+    this.group.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
+  }
+  // the big button's word: "Echo!" when the creature you are can sense and its echo is back (not while you look at a chest: that opens it)
+  near(p) {
+    if (!this.run || !this.run.canEcho(p.be?.abilities ?? [])) return null;
+    const hit = aimAt(this.s.world, p.eyePos, p.forward, 6);
+    return hit?.id === B.CHEST ? null : 'Echo!';
+  }
+  use(p) { return !!this.run && this.run.doEcho(p, p.be?.abilities ?? []); }
+  update(dt, p) {
+    if (!this.run) return;
+    this.clock += dt;
+    const R = this.run, d = this.d, me = this.game.player?.pos, far = (x, z) => !me || Math.hypot(me.x - x, me.z - z) > FAR;
+    for (const e of R.log.splice(0)) this.event(e, p);
+    const put = (mesh, i, show, f) => { if (show) { f(); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); } else mesh.setMatrixAt(i, ZERO); return show; };
+    const reset = () => { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); };
+    // the watchers and their light
+    let any = false, mark = null, nc = 0;
+    this.cap.visible = false;
+    this.watch.forEach((W, i) => {
+      const w = W.H ? W.H.watcher : W.K.watcher, s = W.K ? R.snoozle() : null, gone = s?.kind === 'gone', big = W.K ? 1.25 : 1;
+      const show = !far(w.x, w.z) && !gone, nap = s?.kind === 'nap';
+      any = put(this.guards, i, show, () => { reset(); d.position.set(w.x, w.y + (nap ? -0.25 : 0), w.z); d.rotation.set(nap ? -0.35 : 0, w.heading, 0); d.scale.setScalar(big * (1 + 0.03 * Math.sin(this.clock * 3 + i))); }) || any;
+      if (show && !w.stopped && w.range > 0.1) {
+        const key = `${w.x.toFixed(2)},${w.z.toFixed(2)},${w.heading.toFixed(2)},${w.range}`;
+        if (W.key !== key) { W.key = key; W.cells = w.cone((x, y, z) => this.s.world.isSolid(x, y, z)); }
+        for (const [x, z] of W.cells) { if (nc >= 400) break; reset(); d.position.set(x + 0.5, w.y + 0.03, z + 0.5); d.updateMatrix(); this.cones.setMatrixAt(nc++, d.matrix); }
+      }
+      if (W.K && show) { this.cap.visible = true; this.cap.position.set(w.x - Math.sin(w.heading) * 0.12, w.y + 1.75 * big - (nap ? 0.3 : 0), w.z - Math.cos(w.heading) * 0.12); this.cap.rotation.set(-0.3 * Math.cos(w.heading), 0, 0.3 * Math.sin(w.heading)); }
+      if (!show) return;
+      const saw = this.clock - ((W.H ?? W.K).sawAt ?? -9) < 1.0, squint = (W.H ?? W.K).squint;
+      const m = saw ? 'seen' : squint ? 'squint' : nap ? 'nap' : null;
+      if (m) mark = { m, x: w.x, y: w.y + 2.5 * big + (m === 'nap' ? Math.sin(this.clock * 2) * 0.15 : 0), z: w.z };
+    });
+    this.guards.visible = any; this.cones.count = this.coneCells = nc; this.cones.visible = nc > 0; this.guards.instanceMatrix.needsUpdate = this.cones.instanceMatrix.needsUpdate = true;
+    for (const [k, sp] of Object.entries(this.marks)) { sp.visible = mark?.m === k; if (sp.visible) sp.position.set(mark.x, mark.y, mark.z); }
+    // the lifts (the one you ride carries you up)
+    any = false;
+    R.bridges.forEach((B0, i) => {
+      const [lx, lz] = B0.b.lift, riding = R.seat?.L === B0.b;
+      any = put(this.lifts, i, !far(lx, lz), () => { reset(); d.position.set(riding ? R.seat.where().x : lx + 0.5, riding ? R.seat.y - 0.15 : B0.b.g + 1.02, lz + 0.5); d.rotation.y = this.clock * 0.6; }) || any;
+    });
+    this.lifts.visible = any; this.lifts.instanceMatrix.needsUpdate = true;
+    // the hush stones: lit by the echo, the one under you faint (shaking before it drops), dropped ones falling
+    let n = 0;
+    const col = new THREE.Color();
+    for (const B0 of R.bridges) {
+      const sp = B0.b.span; if (far((sp.x0 + sp.x1) / 2, (sp.z0 + sp.z1) / 2) && far(sp.x0, sp.z0) && far(sp.x1, sp.z1)) continue;
+      const under = p ? R.stoneUnder(B0, p) : null;
+      for (const s of B0.stones) {
+        if (B0.dropT.has(s.k)) continue;
+        const on = B0.on.get(s.k) ?? 0, lit = R.lit(s.x + 1, TOP + 0.5, s.z + 1), mine = under === s, v = Math.max(lit, mine ? 0.3 : 0);
+        if (v <= 0.01) continue;
+        const shake = mine && on > HUSH.shake ? Math.sin(this.clock * 60) * 0.06 * (on - HUSH.shake) / (HUSH.drop - HUSH.shake) * 2 : 0;
+        const k = 0.35 + 0.65 * v; // (it shrinks as it fades)
+        reset(); d.position.set(s.x + 1 + shake, TOP + 0.9, s.z + 1 + shake * 0.7); d.scale.set(k, 1, k); d.updateMatrix(); this.stones.setMatrixAt(n, d.matrix);
+        this.stones.setColorAt(n, lit > 0.01 ? ECHO_BLUE : col.copy(ECHO_DIM).lerp(ECHO_BLUE, mine && on > HUSH.shake && Math.sin(this.clock * 30) > 0 ? 0.6 : 0));
+        n++;
+      }
+    }
+    this.falls = this.falls.filter(f => this.clock - f.t < 0.9);
+    for (const f of this.falls) { const a = this.clock - f.t; reset(); d.position.set(f.x, TOP + 0.88 - 9 * a * a, f.z); d.rotation.set(a * 2, 0, a * 1.3); d.updateMatrix(); this.stones.setMatrixAt(n, d.matrix); d.scale.setScalar(Math.max(0.1, 1 - a / 0.9)); d.updateMatrix(); this.stones.setMatrixAt(n, d.matrix); this.stones.setColorAt(n, ECHO_DIM); n++; }
+    this.stones.count = n; this.stones.visible = n > 0; this.stones.instanceMatrix.needsUpdate = true; if (this.stones.instanceColor) this.stones.instanceColor.needsUpdate = true;
+    // the echo's ring: out to its reach, then gone
+    const e = R.echo, se = e ? R.t - e.t : 9;
+    this.ring.visible = !!e && se < ECHO.ring + 0.35 && !far(e.x, e.z);
+    if (this.ring.visible) { const r = Math.max(0.3, ECHO.r * Math.min(1, se / ECHO.ring)); this.ring.position.set(e.x, e.y - 0.4, e.z); this.ring.scale.set(r, r, 1); this.ring.material.opacity = 0.85 * Math.min(1, (ECHO.ring + 0.35 - se) / 0.35); }
+  }
+  event(e) {
+    const snd = n => { try { sound.play(n); } catch { /* optional */ } };
+    const W = e.id && (this.watch.find(w => (w.H ? w.H.h.id : WALK.id) === e.id));
+    if (e.kind === 'spotted') {
+      snd('whistle'); if (W) (W.H ?? W.K).sawAt = this.clock;
+      const q = this.game.player?.pos; if (q) this.s.puff({ x: q.x, y: q.y, z: q.z, colour: 0xffe14a });
+      whyOnce(this.game, 'spotted', (this.game.player?.be?.abilities ?? []).includes('sneak') ? 'Spotted! Walk, don\'t run, and don\'t get too close.' : 'Spotted! Only a sneaky creature can creep past.');
+    } else if (e.kind === 'squint') whyOnce(this.game, 'squint', 'Shh... It can\'t see you while you walk. Don\'t run!');
+    else if (e.kind === 'look') whyOnce(this.game, 'look', 'Snoozle looks back! Don\'t be too close.');
+    else if (e.kind === 'poof' || e.kind === 'appear') { const s = this.run.snoozle(); this.s.puff({ x: s.x, y: this.run.walk.W.g + 1, z: e.kind === 'poof' ? e.z : WALK.appear[1], colour: 0x9a9aa8 }); }
+    else if (e.kind === 'echo') snd('echoping');
+    else if (e.kind === 'shake') snd('atwobble');
+    else if (e.kind === 'drop') { snd('crumble'); this.falls.push({ x: e.x, z: e.z, t: this.clock }); whyOnce(this.game, 'hushdrop', 'The stone dropped away! Hush stones only hold you for a moment.'); }
+    else if (e.kind === 'puffed') { snd('boing'); const q = this.game.player?.pos; if (q) this.s.puff({ x: q.x, y: q.y, z: q.z, colour: 0x9fe8ff }); whyOnce(this.game, 'hushmoved', 'The hidden stones drifted to new places. Echo again!'); }
+    else if (e.kind === 'lift') snd('whoosh');
+    else if (e.kind === 'through') snd('win');
+  }
+  info() {
+    if (!this.run) return {};
+    return { sneaksense: this.run.info(), stonesDrawn: this.stones.count, ring: this.ring.visible, lightCells: this.coneCells, mark: Object.keys(this.marks).find(k => this.marks[k].visible) ?? null };
+  }
+}
+
 // Step C (plans/chapter3-abilities-build.md): "the world says what it needs", generic: it reads `game.being.need()` (abilityplaces.js:
 // `world.needPlaces` data + the tries) and knows no ability. Owner 2026-11-14: discovery first, so nothing shows at first (no badges,
 // no button word: abilities work with the usual controls). Only after a few tries without what a place needs (being.js `hints`) a card
@@ -1157,7 +1324,7 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, NeedPlaces, CloudLayer];
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, SneakSense, NeedPlaces, CloudLayer];
 
 export class WobbleLive {
   constructor(game, part) {

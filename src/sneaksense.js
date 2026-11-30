@@ -1,0 +1,375 @@
+// Chapter 3 step D, pair 3 of the night 2026-11-29/30 (plans/chapter3-abilities-build.md section 9; ?preview only, Wobbleland): SNEAK and
+// SENSE. Pure, Node-runnable (wayland.js builds it into the land, its Trials steps SneakSenseRun; tests/waysbots.mjs plays it with the real
+// Player). Nothing is saved but the opened chests (the game's own, +3 Capture Cubes).
+//
+//   Sneak (Camo, Ninja, Tiny): ONE rule for every WATCHER in Wobbleland (a grey scribble guard with one big eye and a lantern; its light
+//     lies on the ground as a yellow cone, so a child sees where it looks). Anyone in its light is seen ("!", a whistle) and puffed back to
+//     where the place starts (the world heals: no harm done). A sneaky creature that walks (does not run: Shift / the stick pushed all the
+//     way) is not seen in the light unless it comes within SNEAK.near of the watcher; the watcher only squints ("?"). Walking into the light
+//     is how it acts: no button. Natural spots: two WATCH HUTS (a stone hut, a watcher sitting at its back looking at the door, a chest in
+//     the corner beside it).
+//   Sense (Mind, Sound): ONE rule. The big button says "Echo!" (when the creature you are can, and its echo is ready again: ECHO.cool s)
+//     anywhere: a ring of sound runs out from you and every hidden thing within ECHO.r glows as the ring reaches it, for ECHO.show s, then
+//     fades. The hidden things are HUSH STONES: stepping stones nobody can see (solid, never drawn), high over the cloud layer (wings stop at
+//     the clouds, so nobody flies over them). A hush stone holds you only HUSH.drop s in all, then it drops away (it shakes first): stand
+//     still on one and you fall. A fall puffs you back to the start and the stones drift to new places. A LIFT (a cloud on the ground)
+//     carries anyone up to where the stones start. Natural spots: two short hush bridges to a cloud islet with a chest.
+//   The deeper places:
+//     The Lantern Walk (Sneak): Snoozle the night watchman walks his lantern down a long hedge tunnel to his room (the chest) and naps
+//       there. Its gates open for him and shut right behind him; three times on the way he stops and looks back down the tunnel (he stops,
+//       turns slowly, then his lantern lights the whole stretch behind him). Anyone else is seen; a sneaker is seen only close to him. Skill:
+//       follow close enough to get through each gate with him, and step back (walking, never running) when he turns round.
+//     The Echo Path (Sense): a long winding way of hush stones over the clouds. Echo, remember the stones you saw, walk them in the dark;
+//       the echo needs ECHO.cool s to come back and a stone drops if you stand on it too long, so you must walk from memory.
+import { B } from './blocks.js';
+import { Watcher } from './sneak.js';
+
+export const PROP = B.HOUSE_PROP; // (solid, never drawn: a hush stone, a hut's sign)
+export const TOP = 31;            // the hush stones' block: you stand at 32, over the wings' cloud ceiling (FLY_CEILING 26) and its puffs
+// Sneak: a sneaker within `near` of a watcher is seen in its light; running = faster than `run` blocks a second (eased over `ease` s)
+export const SNEAK = { near: 2.5, run: 8.2, ease: 0.12, angle: 0.65, calm: 0.6 };
+// Sense: the ring reaches `r` in `ring` s; a stone stays lit `show` s after the echo (the last `fade` s fading); the next echo after `cool` s
+export const ECHO = { r: 9, ring: 0.35, show: 1.5, fade: 0.5, cool: 3.0 };
+// hush stones: one holds you `drop` s in all (it shakes from `shake`), a dropped one floats back `back` s later; a fall `fall` under the
+// stones = puffed back to the start
+export const HUSH = { drop: 1.2, shake: 0.5, back: 5, fall: 0.5 };
+export const LIFT = { speed: 6, slide: 0.45 }; // the cloud lift: blocks a second up, then it slides you onto the landing
+
+// The watch huts: stone 7 x 9 (x, z = the north-west corner), the door in the south wall's middle, the watcher at the back looking at it
+export const HUTS = [{ id: 'hut1', x: 184, z: 46 }, { id: 'hut2', x: 160, z: 0 }];
+export const HUT = { w: 7, d: 9, range: 8 };
+// The Lantern Walk: a yard (where you wait), a hedge tunnel one block wide (x = lane) with gates (z), Snoozle's room. He walks `v` blocks
+// a second; a gate opens when he is `open` before it and shuts when he is `shut` past it; he looks back at the `looks` (z); naps `nap` s
+export const WALK = {
+  id: 'lanternwalk', x0: 214, x1: 220, lane: 217, yard: [38, 44], gates: [45, 51, 57, 64], room: [64, 70], looks: [49.5, 55.5, 62],
+  v: 2, open: 1.0, shut: 1.8, ahead: 2.5, range: 7, look: { stop: 0.5, turn: 0.7, hold: 1.2, back: 0.4 }, nap: 6, gone: 3,
+  appear: [217.5, 39.5], bed: 67.5, start: [215.5, 40.5, Math.PI], door: [220, 67], chest: [215, 69],
+};
+// The hush bridges: `lift` = the cloud lift's pad on the ground (x, z); the landing 3 x 3 east of it; `cols` columns of stones (2 x 2 each)
+// going east; `lane` = the rows they may wander over (z); the cloud islet with the chest after the last column (it spans the lane)
+export const ECHOES = [
+  { id: 'echo1', lift: [67, 5], cols: 6, lane: [0, 9], turns: 3 },
+  { id: 'echopath', lift: [108, 5], cols: 18, lane: [0, 9], turns: 10, deep: true },
+  { id: 'echo2', lift: [1, 6], cols: 6, lane: [1, 10], turns: 3 },
+];
+// The flat ground under the places on the ground (wayland.js areaFlat), with a short edge (other places are near)
+export const FLATS6 = [
+  ...HUTS.map(h => ({ x0: h.x - 2, x1: h.x + HUT.w + 1, z0: h.z - 2, z1: h.z + HUT.d + 4, edge: 3 })),
+  { x0: WALK.x0 - 1, x1: WALK.x1 + 1, z0: WALK.yard[0] - 2, z1: WALK.room[1] + 1, edge: 3 },
+  ...ECHOES.map(e => ({ x0: e.lift[0] - 2, x1: e.lift[0] + 2, z0: e.lift[1] - 2, z1: e.lift[1] + 2, edge: 3 })),
+];
+
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const rand = seed => { let a = seed | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+
+/* ---- hush stones ---- */
+// A bridge's landing (3 x 3 at TOP east of the lift) and islet
+export const landingOf = e => ({ x0: e.lift[0] + 1, x1: e.lift[0] + 3, z0: e.lift[1] - 1, z1: e.lift[1] + 1 });
+export const isletOf = e => ({ x0: e.lift[0] + 4 + 2 * e.cols, x1: e.lift[0] + 7 + 2 * e.cols, z0: e.lane[0], z1: e.lane[1] });
+// The stones of bridge e, laid out from `seed` (the same on every device): [{ x, z, k }] (x, z = the north-west cell of a 2 x 2 stone),
+// a winding way east: each column of the way is a run of stones up or down the lane (it never turns straight back on itself, so no two
+// stones of different runs sit side by side but where the way goes on). At least `e.turns` columns turn (so walking straight on, or
+// guessing, never gets across).
+export function hushPlan(e, seed) {
+  for (let v = 0; ; v++) { const out = hushTry(e, seed * 64 + v); if (v >= 63 || out.turns >= (e.turns ?? 0)) return out.stones; }
+}
+function hushTry(e, seed) {
+  const r = rand((seed + 1) * 7919 + e.cols * 104729 + e.lift[0] * 31), rows = [];
+  let turns = 0;
+  for (let z = e.lift[1] - 1 - 2 * Math.floor((e.lift[1] - 1 - e.lane[0]) / 2); z + 1 <= e.lane[1]; z += 2) rows.push(z);
+  let row = rows.indexOf(e.lift[1] - 1), dir = 0;
+  const out = [];
+  for (let c = 0; c < e.cols; c++) {
+    const x = e.lift[0] + 4 + 2 * c;
+    out.push({ x, z: rows[row], k: out.length });
+    if (c === e.cols - 1) break; // (the islet spans the lane: the last column needs no run)
+    const opts = [];
+    for (const d of [-1, 1]) {
+      if (dir === -d) continue; // (never straight back over the column before's run)
+      for (const n of [1, 2]) if (rows[row + d * n] != null) opts.push([d, n]);
+    }
+    const stay = c === 0 || r() < 0.3 || !opts.length; // (the first column goes straight on from the landing)
+    if (!stay) {
+      const [d, n] = opts[Math.floor(r() * opts.length)];
+      for (let i = 1; i <= n; i++) out.push({ x, z: rows[row + d * i], k: out.length });
+      row += d * n; dir = d; turns++;
+    } else dir = 0;
+  }
+  return { stones: out, turns };
+}
+const inRect = (r, p) => p.x >= r.x0 - 0.3 && p.x < r.x1 + 1.3 && p.z >= r.z0 - 0.3 && p.z < r.z1 + 1.3;
+const tileHas = (s, x, z) => x >= s.x && x <= s.x + 1 && z >= s.z && z <= s.z + 1;
+
+// The cloud lift: a ride (player.js `carry`) from the pad up to the landing
+export class LiftSeat {
+  constructor(run, L, p) { this.run = run; this.L = L; this.rider = p; this.y0 = p.pos.y; this.y = p.pos.y; this.u = 0; this.spaceHeld = !!p.keys?.Space; }
+  where() { return { x: this.L.lift[0] + 0.5 + 2 * this.u, y: this.y, z: this.L.lift[1] + 0.5 }; }
+  wantsLeave(space) { const fresh = !!space && !this.spaceHeld; this.spaceHeld = !!space; return fresh && this.y < TOP; } // (Jump hops off on the way up)
+  leave(jump) {
+    const p = this.rider;
+    if (!p || p.carry !== this) return;
+    p.carry = null; this.rider = null; this.run.seat = null; this.run.offT = this.run.t;
+    if (jump) p.vel.y = 4;
+  }
+  advance(dt) {
+    if (this.y < TOP + 1) this.y = Math.min(TOP + 1.02, this.y + LIFT.speed * dt);
+    else if ((this.u += dt / LIFT.slide) >= 1) { this.u = 1; const p = this.rider; this.leave(false); p.pos.set(this.L.lift[0] + 2.5, TOP + 1, this.L.lift[1] + 0.5); p.vel.set(0, 0, 0); p.onGround = true; return true; }
+    return false;
+  }
+  safe() { return { x: this.L.lift[0] + 0.5, y: this.y0, z: this.L.lift[1] + 2.5 }; }
+}
+
+/* ---- the Lantern Walk: Snoozle as a closed form of his own clock ---- */
+// his rounds: [{ kind, t0, t1, z0, z1 }]: walk / stop / turn / hold / back / nap / gone; period = the last t1
+export function walkPlan(W = WALK) {
+  const out = [], L = W.look;
+  let t = 0, z = W.appear[1];
+  const walk = z1 => { out.push({ kind: 'walk', t0: t, t1: t + (z1 - z) / W.v, z0: z, z1 }); t += (z1 - z) / W.v; z = z1; };
+  const seg = (kind, d) => { out.push({ kind, t0: t, t1: t + d, z0: z, z1: z }); t += d; };
+  for (const lz of W.looks) { walk(lz); seg('stop', L.stop); seg('turn', L.turn); seg('hold', L.hold); seg('back', L.back); }
+  walk(W.bed); seg('nap', W.nap); seg('gone', W.gone);
+  return { segs: out, period: t };
+}
+const PLAN = walkPlan();
+// Snoozle at clock t: { x, z, heading (0 = facing +z, the way he walks), range (his light ahead or back), kind, u (0..1 through it) }
+export function snoozleAt(t, plan = PLAN) {
+  const u0 = ((t % plan.period) + plan.period) % plan.period;
+  const s = plan.segs.find(q => u0 < q.t1) ?? plan.segs[plan.segs.length - 1];
+  const u = s.t1 > s.t0 ? (u0 - s.t0) / (s.t1 - s.t0) : 1, z = s.z0 + (s.z1 - s.z0) * u;
+  const heading = s.kind === 'turn' ? Math.PI * u : s.kind === 'hold' ? Math.PI : s.kind === 'back' ? Math.PI * (1 - u) : 0;
+  const range = s.kind === 'nap' || s.kind === 'gone' ? 0 : Math.abs(wrap(heading)) > Math.PI / 2 ? WALK.range : WALK.ahead;
+  return { x: WALK.lane + 0.5, z, heading, range, kind: s.kind, u, round: Math.floor(t / plan.period) };
+}
+
+// The blocks (wayland.js waysLand). Registers world.sneaksense, world.colourSpots; returns the places (where trying counts).
+export function sneakSenseLand(world, put, heightAt) {
+  const spots = world.colourSpots ??= [], places = [];
+  const S = world.sneaksense = { huts: [], walk: null, bridges: [], run: null };
+  // the watch huts: stone walls 3 high, a roof, a stone floor, the door (1 x 2) in the south wall's middle; the watcher sits at the back,
+  // the chest in the corner beside him
+  for (const h of HUTS) {
+    const g = heightAt(h.x + 3.5, h.z + 4.5), W = HUT.w, D = HUT.d;
+    for (let x = h.x; x < h.x + W; x++) for (let z = h.z; z < h.z + D; z++) {
+      put(x, g, z, B.STONE_BRICKS);
+      for (let y = g + 1; y <= g + 4; y++) put(x, y, z, x === h.x || x === h.x + W - 1 || z === h.z || z === h.z + D - 1 || y === g + 4 ? B.STONE_BRICKS : 0);
+    }
+    const dx = h.x + 3;
+    for (let y = g + 1; y <= g + 2; y++) put(dx, y, h.z + D - 1, 0);
+    for (let x = h.x - 1; x <= h.x + W; x++) for (let z = h.z + D; z <= h.z + D + 4; z++) for (let y = heightAt(x + 0.5, z + 0.5) + 1; y <= g + 3; y++) put(x, y, z, 0); // (a clear yard before the door)
+    put(h.x + 1, g + 1, h.z + 1, B.CHEST);
+    S.huts.push({ ...h, g, watcher: { x: dx + 0.5, z: h.z + 1.5, y: g + 1, heading: 0, range: HUT.range }, chest: [h.x + 1, g + 1, h.z + 1], room: { x0: h.x + 1, x1: h.x + W - 2, z0: h.z + 1, z1: h.z + D - 2 }, start: [dx + 0.5, g + 1, h.z + D + 2.5, 0] });
+    spots.push([h.x + 3.5, h.z + 4.5, 7]);
+    places.push({ id: h.id, needs: 'sneak', box: { x0: h.x - 1, x1: h.x + W, y0: g - 1, y1: g + 5, z0: h.z - 1, z1: h.z + D + 3 } });
+  }
+  // the Lantern Walk: the yard (open), the hedge tunnel (hedges 3 high, a glass roof, one block wide), its gates (hedge: shut), the room
+  { const W = WALK, g = heightAt(W.lane + 0.5, (W.gates[0] + W.room[1]) / 2), L = W.lane;
+    for (let x = W.x0; x <= W.x1; x++) for (let z = W.yard[0]; z <= W.room[1]; z++) {
+      put(x, g, z, z < W.gates[0] ? B.GRASS : B.STONE_BRICKS);
+      for (let y = g + 1; y <= g + 5; y++) put(x, y, z, 0);
+    }
+    for (let z = W.gates[0]; z < W.room[0]; z++) for (let y = g + 1; y <= g + 3; y++) { put(L - 1, y, z, B.HEDGE); put(L + 1, y, z, B.HEDGE); if (y === g + 3) put(L, y, z, B.GLASS); }
+    for (let x = W.x0; x <= W.x1; x++) for (let z = W.room[0]; z <= W.room[1]; z++) for (let y = g + 1; y <= g + 4; y++) {
+      const wall = x === W.x0 || x === W.x1 || z === W.room[0] || z === W.room[1];
+      put(x, y, z, y === g + 4 || wall ? B.STONE_BRICKS : 0);
+    }
+    const gates = W.gates.map(z => { const cells = []; for (let y = g + 1; y <= g + 2; y++) { put(L, y, z, B.HEDGE); cells.push([L, y, z]); } return { z, cells }; });
+    const door = []; for (let y = g + 1; y <= g + 2; y++) { put(W.door[0], y, W.door[1], PROP); door.push([W.door[0], y, W.door[1]]); }
+    for (let x = W.door[0] + 1; x <= W.door[0] + 2; x++) for (let y = heightAt(x + 0.5, W.door[1] + 0.5) + 1; y <= g + 3; y++) put(x, y, W.door[1], 0);
+    put(W.chest[0], g + 1, W.chest[1], B.CHEST);
+    S.walk = { g, gates, door, room: { x0: W.x0 + 1, x1: W.x1 - 1, z0: W.room[0] + 1, z1: W.room[1] - 1 } };
+    spots.push([L + 0.5, (W.yard[0] + W.room[1]) / 2, 18]);
+    places.push({ id: W.id, needs: 'sneak', box: { x0: W.x0 - 1, x1: W.x1 + 1, y0: g - 1, y1: g + 5, z0: W.yard[0] - 1, z1: W.room[1] } });
+  }
+  // the hush bridges: the lift's cloud pad (a model; the column over it is clear), the stone landing, the cloud islet with the chest; the
+  // stones themselves are live cells (SneakSenseRun lays them)
+  for (const e of ECHOES) {
+    const [lx, lz] = e.lift, gl = heightAt(lx + 0.5, lz + 0.5), Lg = landingOf(e), I = isletOf(e);
+    for (let y = gl + 1; y <= TOP + 3; y++) put(lx, y, lz, 0);
+    for (let x = Lg.x0; x <= Lg.x1; x++) for (let z = Lg.z0; z <= Lg.z1; z++) put(x, TOP, z, B.STONE_BRICKS);
+    for (let x = I.x0; x <= I.x1; x++) for (let z = I.z0; z <= I.z1; z++) put(x, TOP, z, B.CLOUD);
+    put(I.x0 + 2, TOP + 1, (I.z0 + I.z1 + 1) >> 1, B.CHEST);
+    const span = { x0: Lg.x0, x1: I.x1, z0: e.lane[0], z1: e.lane[1] };
+    S.bridges.push({ ...e, g: gl, landing: Lg, islet: I, span });
+    spots.push([(span.x0 + span.x1) / 2, (span.z0 + span.z1) / 2, (span.x1 - span.x0) / 2 + 3], [lx + 0.5, lz + 0.5, 3]);
+    places.push({ id: e.id, needs: 'sense', box: { x0: Lg.x0 - 1, x1: I.x0 - 1, y0: TOP - 4, y1: TOP + 4, z0: e.lane[0] - 2, z1: e.lane[1] + 2 } });
+  }
+  return places;
+}
+
+// The rules, one step after the player moved. set(x, y, z, id): a live block (LiveCells in the game: never solid inside you).
+// -> events [{ kind: 'spotted' | 'squint' | 'echo' | 'shake' | 'drop' | 'puffed' | 'lift' | 'landing' | 'gate' | 'look' | 'nap' | 'poof' | 'appear' | 'through', ... }]
+export class SneakSenseRun {
+  constructor(world, set) {
+    this.w = world; this.set = set; this.t = 0; this.events = []; this.log = []; this.counts = {};
+    const S = world.sneaksense;
+    this.huts = (S?.huts ?? []).map(h => ({ h, watcher: Object.assign(new Watcher({ id: h.id, path: [[h.watcher.x, h.watcher.z]], range: h.watcher.range, angle: SNEAK.angle, y: h.watcher.y }), { heading: h.watcher.heading, home: h.watcher.heading }), saw: -9, squint: false }));
+    this.walk = S?.walk ? { W: S.walk, watcher: new Watcher({ id: WALK.id, path: [[WALK.appear[0], WALK.appear[1]]], range: WALK.range, angle: SNEAK.angle, y: S.walk.g + 1 }), open: WALK.gates.map(() => false), door: false, kind: null, saw: -9, squint: false, inRoom: false } : null;
+    this.bridges = (S?.bridges ?? []).map(b => ({ b, seed: 0, stones: [], on: new Map(), dropT: new Map(), armed: false }));
+    this.seat = null; this.offT = -9; this.echo = null; this.speed = 0; this.last = null; this.calm = -9;
+    this.walkT0 = 0;
+    if (S) S.run = this;
+    this.reset();
+  }
+  // everything back as built (a new run on the same world: a reload of the live part, each bot try)
+  reset() {
+    for (const B0 of this.bridges) this.lay(B0, 0);
+    if (this.seat?.rider) this.seat.rider.carry = null;
+    this.seat = null; this.echo = null; this.speed = 0; this.last = null; this.calm = -9; this.walkT0 = this.t;
+    if (this.walk) { this.walk.open = WALK.gates.map(() => null); this.walk.door = null; this.applyWalk(null); }
+  }
+  /* -- Sense -- */
+  // lay bridge B0's stones from `seed` (the old ones go)
+  lay(B0, seed) {
+    for (const s of B0.stones) for (const [x, z] of [[s.x, s.z], [s.x + 1, s.z], [s.x, s.z + 1], [s.x + 1, s.z + 1]]) this.set(x, TOP, z, B.AIR);
+    B0.seed = seed; B0.stones = hushPlan(B0.b, seed); B0.on = new Map(); B0.dropT = new Map(); B0.armed = false;
+    for (const s of B0.stones) this.placeStone(s, PROP);
+  }
+  placeStone(s, id) { for (const [x, z] of [[s.x, s.z], [s.x + 1, s.z], [s.x, s.z + 1], [s.x + 1, s.z + 1]]) this.set(x, TOP, z, id); }
+  // can the creature you are echo now (the big button's word)
+  canEcho(abilities) { return (abilities || []).includes('sense') && (!this.echo || this.t - this.echo.t >= ECHO.cool); }
+  // the big button: an echo from where you are. -> true when it did something
+  doEcho(p, abilities) {
+    if (!this.canEcho(abilities)) return false;
+    this.echo = { x: p.pos.x, y: p.pos.y + 0.5, z: p.pos.z, t: this.t };
+    this.events.push({ kind: 'echo', x: p.pos.x, y: p.pos.y, z: p.pos.z });
+    return true;
+  }
+  // how bright a hidden thing at (x, y, z) is now (0 = unseen .. 1): the ring reaches it, it glows `show` s, the last `fade` s fading
+  lit(x, y, z) {
+    const e = this.echo;
+    if (!e) return 0;
+    const d = Math.hypot(x - e.x, y - e.y, z - e.z), s = this.t - e.t;
+    if (d > ECHO.r || s < d / ECHO.r * ECHO.ring || s > ECHO.show) return 0;
+    return Math.min(1, (ECHO.show - s) / ECHO.fade);
+  }
+  // the stones you can see now, of every bridge: [{ b, s, lit }] (the bots read the same as a child sees)
+  shown() {
+    const out = [];
+    for (const B0 of this.bridges) for (const s of B0.stones) {
+      if (B0.dropT.has(s.k)) continue;
+      const v = this.lit(s.x + 1, TOP + 0.5, s.z + 1);
+      if (v > 0) out.push({ b: B0.b.id, s, lit: v });
+    }
+    return out;
+  }
+  stoneUnder(B0, p) {
+    if (!p.onGround) return null;
+    const x = Math.floor(p.pos.x), z = Math.floor(p.pos.z);
+    if (Math.abs(p.pos.y - (TOP + 1)) > 0.05) return null;
+    return B0.stones.find(s => !B0.dropT.has(s.k) && tileHas(s, x, z)) ?? null;
+  }
+  stepSense(p, dt, ev) {
+    const pos = p.pos;
+    // the lift: stand on its pad and it carries you up; at the top it slides you onto the landing
+    if (this.seat) { if (this.seat.advance(dt)) ev.push({ kind: 'landing', id: this.seat?.L?.id }); }
+    else if (!p.carry && p.onGround && this.t - this.offT > 0.6) {
+      for (const B0 of this.bridges) {
+        const [lx, lz] = B0.b.lift;
+        if (Math.hypot(pos.x - (lx + 0.5), pos.z - (lz + 0.5)) < 0.75 && Math.abs(pos.y - (B0.b.g + 1)) < 0.6) {
+          this.seat = new LiftSeat(this, B0.b, p); p.carry = this.seat; p.vel.set(0, 0, 0); p.climbing = false;
+          ev.push({ kind: 'lift', id: B0.b.id }); break;
+        }
+      }
+    }
+    for (const B0 of this.bridges) {
+      const sp = B0.b.span, near = pos.x > sp.x0 - 3 && pos.x < sp.x1 + 4 && pos.z > sp.z0 - 3 && pos.z < sp.z1 + 4;
+      // a dropped stone floats back (never into you)
+      for (const [k, t0] of B0.dropT) if (this.t - t0 > HUSH.back) { const s = B0.stones[k]; if (![[s.x, s.z], [s.x + 1, s.z], [s.x, s.z + 1], [s.x + 1, s.z + 1]].some(([x, z]) => p.overlapsBlock?.(x, TOP, z))) { B0.dropT.delete(k); B0.on.delete(k); this.placeStone(s, PROP); } }
+      if (!near) continue;
+      const s = this.stoneUnder(B0, p);
+      if (s) {
+        B0.armed = true;
+        const was = B0.on.get(s.k) ?? 0, now = was + dt;
+        B0.on.set(s.k, now);
+        if (was < HUSH.shake && now >= HUSH.shake) ev.push({ kind: 'shake', id: B0.b.id, k: s.k });
+        if (now >= HUSH.drop) { B0.dropT.set(s.k, this.t); this.placeStone(s, B.AIR); ev.push({ kind: 'drop', id: B0.b.id, k: s.k, x: s.x + 1, y: TOP, z: s.z + 1 }); }
+      } else if (p.onGround && pos.y >= TOP + 0.9 && (inRect(B0.b.landing, pos) || inRect(B0.b.islet, pos))) B0.armed = false; // (on the landing or the islet: a step off there is just a way down)
+      if (B0.armed && pos.y < TOP + HUSH.fall && !p.carry) { // fell off the stones: back up to the landing, the stones drift to new places
+        const Lg = B0.b.landing;
+        pos.set(Lg.x0 + 1.5, TOP + 1, Lg.z0 + 1.5); p.vel.set(0, 0, 0); p.yaw = -Math.PI / 2; p.climbing = false;
+        this.lay(B0, B0.seed + 1);
+        ev.push({ kind: 'puffed', id: B0.b.id, seed: B0.seed });
+      }
+    }
+  }
+  /* -- Sneak -- */
+  // is the player seen by this watcher now? sneaky = the creature you are can sneak
+  seen(watcher, p, sneaky) {
+    const solid = (x, y, z) => this.w.isSolid(x, y, z);
+    if (!watcher.sees(p.pos, solid)) return null;
+    const d = Math.hypot(p.pos.x - watcher.x, p.pos.z - watcher.z);
+    return !sneaky || this.speed > SNEAK.run || d < SNEAK.near ? 'seen' : 'squint';
+  }
+  spotted(p, to, id, ev) {
+    p.pos.set(to[0], to[1], to[2]); p.vel.set(0, 0, 0); p.yaw = to[3]; p.climbing = false; p.dash = 0;
+    this.speed = 0; this.last = null; this.calm = this.t;
+    ev.push({ kind: 'spotted', id });
+  }
+  // Snoozle's clock: his rounds start when the live part does
+  snoozle() { return snoozleAt(this.t - this.walkT0); }
+  applyWalk(p) {
+    const K = this.walk, W = WALK, s = this.snoozle(), away = s.kind === 'nap' || s.kind === 'gone';
+    K.watcher.x = s.x; K.watcher.z = s.z; K.watcher.heading = s.heading; K.watcher.range = s.range || 0.01; K.watcher.stopped = s.kind === 'nap' || s.kind === 'gone';
+    W.gates.forEach((z, i) => {
+      const want = !away && s.z > z - W.open && s.z < z + 0.5 + W.shut;
+      if (want === K.open[i]) return;
+      if (!want && p && K.W.gates[i].cells.some(([x, y, zz]) => p.overlapsBlock?.(x, y, zz))) return; // (never shut on you)
+      K.open[i] = want;
+      for (const [x, y, zz] of K.W.gates[i].cells) this.set(x, y, zz, want ? B.AIR : B.HEDGE);
+    });
+    const r = K.W.room, inside = !!p && p.pos.x > r.x0 - 0.3 && p.pos.x < r.x1 + 1.3 && p.pos.z > r.z0 - 0.3 && p.pos.z < r.z1 + 1.3 && p.pos.y < K.W.g + 3;
+    const inDoor = !!p && K.W.door.some(([x, y, z]) => p.overlapsBlock?.(x, y, z));
+    const door = inside || inDoor; // the room's back door opens only from inside (and never shuts on you)
+    if (door !== K.door) { K.door = door; for (const [x, y, z] of K.W.door) this.set(x, y, z, door ? B.AIR : PROP); }
+    K.inRoom = inside;
+    return s;
+  }
+  stepSneak(p, dt, ev) {
+    const pos = p.pos, sneaky = (p.be?.abilities ?? []).includes('sneak');
+    // how fast you move (eased: running is Shift or the stick pushed all the way; a puff or a ride is no run)
+    if (this.last && !p.carry) { const v = Math.hypot(pos.x - this.last.x, pos.z - this.last.z) / Math.max(dt, 1e-6); if (v < 40) this.speed += (v - this.speed) * Math.min(1, dt / SNEAK.ease); }
+    this.last = { x: pos.x, z: pos.z };
+    const calm = this.t - this.calm < SNEAK.calm;
+    for (const H of this.huts) {
+      const r = H.h, near = Math.abs(pos.x - (r.x + 3.5)) < 12 && Math.abs(pos.z - (r.z + 4.5)) < 12;
+      if (!near) { H.squint = false; continue; }
+      const how = calm ? null : this.seen(H.watcher, p, sneaky);
+      if (how === 'seen') { H.saw = this.t; this.spotted(p, r.start, r.id, ev); }
+      if ((how === 'squint') !== H.squint) { H.squint = how === 'squint'; if (H.squint) ev.push({ kind: 'squint', id: r.id }); }
+    }
+    if (this.walk) {
+      const K = this.walk, s = this.applyWalk(p);
+      if (s.kind !== K.kind) {
+        if (s.kind === 'stop') ev.push({ kind: 'look', id: WALK.id });
+        if (s.kind === 'nap') ev.push({ kind: 'nap', id: WALK.id });
+        if (s.kind === 'gone') ev.push({ kind: 'poof', id: WALK.id, x: s.x, z: s.z });
+        if (K.kind === 'gone') ev.push({ kind: 'appear', id: WALK.id });
+        K.kind = s.kind;
+      }
+      const inWalk = pos.x > WALK.x0 - 2 && pos.x < WALK.x1 + 2 && pos.z > WALK.yard[0] - 2 && pos.z < WALK.room[1] + 1;
+      const how = calm || !inWalk ? null : this.seen(K.watcher, p, sneaky);
+      if (how === 'seen') { K.saw = this.t; this.spotted(p, [WALK.start[0], K.W.g + 1, WALK.start[1], WALK.start[2]], WALK.id, ev); this.applyWalk(p); }
+      if ((how === 'squint') !== K.squint) { K.squint = how === 'squint'; if (K.squint) ev.push({ kind: 'squint', id: WALK.id }); }
+      if (K.inRoom && !K.wasIn) ev.push({ kind: 'through', id: WALK.id });
+      K.wasIn = K.inRoom;
+    }
+  }
+  step(p, dt) {
+    this.t += dt;
+    const ev = this.events; this.events = [];
+    this.stepSneak(p, dt, ev);
+    this.stepSense(p, dt, ev);
+    for (const e of ev) this.counts[e.kind] = (this.counts[e.kind] ?? 0) + 1;
+    this.log.push(...ev); if (this.log.length > 96) this.log.splice(0, this.log.length - 96);
+    return ev;
+  }
+  info() {
+    const s = this.walk ? this.snoozle() : null;
+    return {
+      huts: Object.fromEntries(this.huts.map(H => [H.h.id, H.squint ? 'squint' : this.t - H.saw < 1 ? 'seen' : 'watching'])),
+      snoozle: s ? { z: +s.z.toFixed(2), kind: s.kind, heading: +s.heading.toFixed(2), gates: this.walk.open.map(Boolean), door: !!this.walk.door, squint: this.walk.squint } : null,
+      speed: +this.speed.toFixed(2), echo: this.echo ? +(this.t - this.echo.t).toFixed(2) : null, ready: !this.echo || this.t - this.echo.t >= ECHO.cool,
+      bridges: Object.fromEntries(this.bridges.map(B0 => [B0.b.id, { seed: B0.seed, stones: B0.stones.length, dropped: B0.dropT.size }])), lit: this.shown().length, lift: this.seat ? this.seat.L.id : null,
+    };
+  }
+}
