@@ -90,7 +90,16 @@
 //           puffed back; turning each plank back with E and waiting on the hands: across) (ways-clockhut-*.png, ways-span-*.png, ways-bridge-*.png)
 //   liftipad: the second pen (a tap on the stone says why; Swap; a tap on the stone lifts it, the action button drops it) and the second
 //           clock hut (a tap on the slammed door turns it back) on an emulated iPad (ways-ipad-pen-*.png)
-//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|grow|heal|growipad|sneak|sense|sneakipad|lift|rewind|liftipad|pose|fight|ipad|closed
+//   step D, night 2026-11-29/30, the last ability: Charm (charm.js)
+//   bots:   + runCharm (the mole, the hedgehog and the goat in their doors only for charmers, mashing never, every chest sealed; the Goat
+//           Lane: pressing when the eyes glow always, a kid 0.35-0.45 s late always, 0.8 s late / while it turns / mashing / at random / pressing at
+//           every turn (never reading a half turn: a goat that fakes always fakes once before its last heart) never, nobody without Charm)
+//   charm:  real keys: the burrow as Scalewing (no word, "Hmph!" over the mole and why, the card), Swap to Snugbun ("Charm!"; a charm while
+//           it looks away: cross, a cloud, one more heart), a charm each time its eyes glow: it steps aside, in to the chest; far away it is
+//           back; the Goat Lane: mashing E never; a player pressing E when the eyes glow (through the game's loop) gets past all three to the
+//           chest (charm-*.png, charm-lane-*.png)
+//   charmipad: the leaf hut on an emulated iPad (a tap on the hedgehog says why, Swap, taps on the action button when its eyes glow)
+//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|grow|heal|growipad|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
 import path from 'node:path';
 import { devices } from 'playwright';
 import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
@@ -136,7 +145,7 @@ export default async function ({ browser, base, t }) {
     t.ok(seen.join() === 'false,false,true' && h2.tries(place.id) === 2 && !h3.shown(place.id), `the hint only after trying: walking in 3 times (${seen}), or staying ${P.HINT.every} s counts one more (${h2.tries(place.id)} after 10 s), never while you can (${h3.tries(place.id)})`);
     const E = await (await import('../wobblenode.mjs')).wobbleEnv(), ids = E.w.needPlaces.map(q => `${q.id}:${q.needs}`).join();
     const ceil = E.w.flyCeiling, tops = E.w.spots.map(q => `${q.id} ${q.top}`).join(', ');
-    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,geode1:grow,geode2:grow,grotto:grow,bud1:heal,bud2:heal,hollowtree:heal,geodedrop:grow,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
+    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,geode1:grow,geode2:grow,grotto:grow,bud1:heal,bud2:heal,hollowtree:heal,geodedrop:grow,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,burrow:charm,leafhut:charm,goatshed:charm,goatlane:charm,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
       `places: ${ids}; one cloud ceiling for wings at ${ceil} (owner 2026-11-14): the crags' tops and the tower's roof (${W.SHAFT.roof + 1}) above it, the clouds under it and over a jump (${tops})`);
     const TH = await import('../../src/things.js'), K = await import('../../src/earthworks.js'), A = await import('../../src/abilities.js');
     const kinds = Object.entries(TH.THINGS).map(([k, v]) => `${k}:${v.needs}/${v.how}`).join(' ');
@@ -165,11 +174,27 @@ export default async function ({ browser, base, t }) {
       t.ok(open === '1.00,0.83,0.00,0.33' && leads === '0,1.5,2.5,1,0.5' && d0 === 'ghost' && Math.abs(d1.u - 1 / 3) < 1e-9 && d2 === 'late' && solid && M.path.length === 14,
         `Lift: the maze's shutters open / shutting / shut / opening (${open}), a float stone is no block (${solid}); Rewind: the bridge's planks fall at ${leads} s, a fallen plank's dial is pale (${d0}), a third round after 1 s (${d1.u.toFixed(2)}), too late after 3 s (${d2})`);
     }
+    { // Charm (charm.js): a look's timing, a fake, one heart a look, cross = hearts gone + one more to fill, the world heals
+      const CH = await import('../../src/charm.js'), E3 = await (await import('../wobblenode.mjs')).wobbleEnv(), Rn = new (await import('../../src/wayland.js')).Trials(E3.w).charm;
+      const Q = Rn.grumps.find(q => q.g.id === 'goatlane-middle'), m = Q.m, ab = ['charm'];
+      const pl = { pos: { x: Q.g.x + 2.2, y: Q.g.y, z: Q.g.z } };
+      Rn.step(pl, 0.01); Q.ph = { kind: 'glance', t0: Rn.t, t1: Rn.t + 2 * m.turn + m.hold, side: 1 }; Q.charmed = false;
+      const looks = [0.1, 0.24, 0.5, m.turn + m.hold + 0.02, m.turn + m.hold + 0.1].map(u => Rn.lookAt(Q, Rn.t + u).toFixed(2)).join();
+      const fk = { kind: 'fake', t0: Rn.t, t1: Rn.t + 1 }, Qf = { ...Q, ph: fk }, fakes = [0.1, 0.3, 0.5].map(u => Rn.lookAt(Qf, Rn.t + u).toFixed(2)).join();
+      Rn.t += 0.5; const on = Rn.onYou(Q), first = Rn.act({ target: Q }), h1 = Q.hearts; Rn.t += 0.1; Rn.act({ target: Q }); const guard = Q.hearts; Rn.t += 0.2; Rn.act({ target: Q });
+      const crossed = [Q.hearts, Rn.need(Q), Q.ph.kind].join();
+      Rn.step({ pos: { x: 60, y: 11, z: 60 } }, 0.1); const healed = [Q.hearts, Rn.need(Q), Q.state].join();
+      t.ok(looks === '0.40,0.96,1.00,0.92,0.60' && fakes === '0.40,0.55,0.55' && on && first && h1 === 1 && guard === 1 && crossed === '0,4,sulk' && healed === '0,3,block' && !Rn.aimedRay({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, []) && CH.MOODS.big.need === 4,
+        `Charm: a look turns in ${m.turn} s and holds ${m.hold} s (${looks}), a fake stops at ${CH.FAKE.part} with shut eyes (${fakes}); a charm while its eyes are on you = a heart (${h1}), a double tap counts once (${guard}), a second press in the same look = cross: hearts gone, one more to fill, a sulk (${crossed}); far away it is grumpy again (${healed}); needs ${Object.entries(CH.MOODS).map(([k, v]) => k + ' ' + v.need).join(', ')}`);
+    }
     t.ok(G.BRIGHT.slice().sort().join() === 'atlantis,cosmic,electric,fire,light,rainbow' && G.KEEN.join() === 'ghost,ninja', `Glowcap Caves: the glowing types are the Glow ability's (${G.BRIGHT}); Ghost / Ninja still sense (${G.KEEN})`);
   }
 
   if (want('bots')) {
-    const { runTower, runSluice, runSpots, runCurrents, runDig, runPush, runBurn, runFreeze, runSqueeze, runPass, runZap, runSprint, runGrow, runHeal, runSneak, runSense, runLift, runRewind } = await import('../waysbots.mjs');
+    const { runTower, runSluice, runSpots, runCurrents, runDig, runPush, runBurn, runFreeze, runSqueeze, runPass, runZap, runSprint, runGrow, runHeal, runSneak, runSense, runLift, runRewind, runCharm } = await import('../waysbots.mjs');
+    { const ch = await runCharm(), g9 = (o, k) => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
+      const in9 = (o, re) => [...new Set(Object.entries(o).filter(([k, v]) => re.test(k) && v !== false && v !== true).map(([k]) => k.split('.')[1].split('@')[0]))].join(', ');
+      t.ok(!ch.problems.length, `Charm, 60 · 20 fps: past the mole, the hedgehog and the goat in their doors: ${in9(ch.out, /^(burrow|leafhut|goatshed)\./)} only (mashing never), every chest sealed behind them (${['burrow', 'leafhut', 'goatshed', 'goatlane'].map(k => ch.out[k + '.sealed']).join()}); the Goat Lane: pressing when the eyes glow ${g9(ch.out, 'lane.skilled')} (${ch.out['lane.skilled@60'].times} s), Bitesize ${g9(ch.out, 'lane.food')}, Twinklet ${g9(ch.out, 'lane.pixie')}, a kid 0.35-0.45 s late ${g9(ch.out, 'lane.kid')}, 0.8 s late ${g9(ch.out, 'lane.slow')}, pressing at every turn ${g9(ch.out, 'lane.turn')}, while it turns ${g9(ch.out, 'lane.eager')}, mashing ${g9(ch.out, 'lane.mash')}, at random ${g9(ch.out, 'lane.random')}, without Charm ${g9(ch.out, 'lane.grower')} / ${g9(ch.out, 'lane.flier')} / ${g9(ch.out, 'lane.climber')} / ${g9(ch.out, 'lane.onFoot')} ${ch.problems.join('; ')}`); }
     { const lf = await runLift(), rw = await runRewind(), g8 = (o, k) => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
       const in8 = (o, re) => [...new Set(Object.entries(o).filter(([k, v]) => re.test(k) && v === true).map(([k]) => k.split('.')[1].split('@')[0]))].join(', ');
       t.ok(!lf.problems.length, `Lift, 60 · 20 fps: the stone into its bowl at the pens and the ice shelf: ${in8(lf.out, /^(pen|iceshelf)/)} only; the Glass Maze: cell by cell, waiting for the shutters ${g8(lf.out, 'maze.skilled')} (${lf.out['maze.skilled@60'].times} s), Zorbit ${g8(lf.out, 'maze.alien')}, a kid a bit late and off ${g8(lf.out, 'maze.kid')}, never waiting ${g8(lf.out, 'maze.noWait')}, straight at the cup ${g8(lf.out, 'maze.straight')}, cutting corners ${g8(lf.out, 'maze.cut')}, without Lift ${g8(lf.out, 'maze.timer')} / ${g8(lf.out, 'maze.flier')} / ${g8(lf.out, 'maze.onFoot')} ${lf.problems.join('; ')}`);
@@ -1374,6 +1399,117 @@ export default async function ({ browser, base, t }) {
       t.ok(fall === 'puffed' && crossed.across, `the Clock Bridge: walking straight on, the planks fall under Flipsand: puffed back to the top step (${fall}); turning each plank back as it falls (E), waiting on a plank until the next is back and its hand far from the top: across (${JSON.stringify(crossed)})`);
     }
     t.ok(!page.errors.length, `${tag}lift / rewind: no page errors (${page.errors.join('; ')})`);
+    await page.context().close();
+  }
+
+  if (want('charm') || want('charmipad')) for (const dev of [want('charm') && null, want('charmipad') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
+    // Charm (charm.js): grumpy ones in doors (a mole, a hedgehog, a goat), the Goat Lane's three goats
+    const ipad = !!dev, tag = ipad ? 'iPad: ' : '', dir = ipad ? 'ipad-' : '';
+    const page = await openGame(browser, base, { query: '?preview', ...(dev ? { contextOptions: devices[dev] } : {}) });
+    await newGame(page, 0);
+    await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = [S.makeCreature('scalewing', 30), S.makeCreature('snugbun', 30), S.makeCreature('sproutle', 30)]; });
+    await intoWobble(page, { creature: true });
+    const act = () => page.evaluate(() => window.pokecraft.touch?.cur?.().act.label ?? '');
+    const press = async () => { if (ipad) await page.tap('#btn-act'); else await page.keyboard.press('KeyE'); await frames(page, 3); };
+    const swap = async () => { if (ipad) await page.tap('#btn-place'); else await page.keyboard.press('KeyF'); await frames(page, 3); };
+    const look = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.player.lookAt({ x, y, z }), [x, y, z]);
+    const ci = () => page.evaluate(() => window.pokecraft.world.trials.charm.info().grumps);
+    const li = () => page.evaluate(() => window.pokecraft.gymLive.of('part:wobble').info());
+    const block = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), [x, y, z]);
+    const tapAt = async (x, y, z) => { const at = await page.evaluate(([x, y, z]) => { const g = window.pokecraft, c = g.camera; c.updateMatrixWorld(); const v = c.position.clone().set(x, y, z).project(c); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, [x, y, z]); await page.touchscreen.tap(at[0], at[1]); await frames(page, 3); return at; };
+    const CHW = await page.evaluate(async () => { const C = window.pokecraft.world.charm, M = await import('/src/charm.js'); return { groups: C.groups.map(G => ({ id: G.id, kind: G.kind, g: G.g, chest: G.chest, door: G.door, grumps: G.grumps.map(q => ({ id: q.id, x: q.x, y: q.y, z: q.z, yaw: q.yaw, head: M.headY(q) })) })), LANE: M.LANE }; });
+    // wait (in the page) until a grumpy one is in `want` ('on': its eyes on you; 'away': looking away, no turn coming within 0.6 s)
+    const waitFor2 = (id, want2) => page.evaluate(([id, want2]) => new Promise(res => { const R = window.pokecraft.world.trials.charm, Q = R.grumps.find(q => q.g.id === id), t0 = performance.now(); const go = () => { const ok = want2 === 'on' ? R.onYou(Q) : Q.ph.kind === 'away' && Q.ph.t1 - R.t > 0.6; if (ok || performance.now() - t0 > 240000) res(ok); else requestAnimationFrame(go); }; go(); }), [id, want2]);
+    // the door huts: the burrow (desktop) or the leaf hut (iPad)
+    const H = CHW.groups.find(G => G.id === (ipad ? 'leafhut' : 'burrow')), Gr = H.grumps[0], head = [Gr.x, Gr.head, Gr.z];
+    const stand = [H.door.x, H.g + 1, H.door.z + 3, 0, -0.1];
+    await tries(page, stand, 3);
+    await put(page, ...stand); await frames(page, 3); await look(...head); await frames(page, 2);
+    const a0 = await act(); if (ipad) await tapAt(...head); else await press();
+    const why = await toastLike(page, /charming/), n0 = await need(page), h0 = (await li()).hmph;
+    t.ok(a0 === '' && /charming creature/i.test(why) && h0 && n0.card && n0.text === 'Needs Charm' && n0.lit === 'Snugbun', `${tag}the ${Gr.id} as Scalewing: no word ("${a0}"), a ${ipad ? 'tap on it' : 'press'} says "Hmph!" over it and why ("${why}"), after 3 tries "${n0.text}" with ${n0.lit} lit`);
+    await shot(page, `charm-${dir}hmph.png`);
+    await swap(); await look(...head); await frames(page, 2);
+    const who = (await be(page)).species, a1 = await act();
+    // a charm while it looks away: cross (its cloud, one more heart to fill)
+    await waitFor2(Gr.id, 'away'); await look(...head);
+    if (ipad) await tapAt(...head); else await press();
+    const cross = (await ci())[Gr.id], why2 = await toastLike(page, /looks at you/), cl = (await li()).clouds;
+    t.ok(who === 'snugbun' && a1 === 'Charm!' && cross.hearts === 0 && cross.need === 3 && cl > 0 && /looks at you/i.test(why2), `${tag}Swap goes straight to ${who}; the button says "${a1}"; a charm while it looks away: cross (a cloud ${cl}, it needs ${cross.need} hearts now: "${why2}")`);
+    if (!ipad) await shot(page, 'charm-cross.png');
+    // a charm each time its eyes are on you (glowing): hearts, then it steps aside
+    for (let k = 0; k < 3; k++) {
+      await waitFor2(Gr.id, 'on'); await look(...head);
+      if (ipad) await page.tap('#btn-act'); else await page.keyboard.press('KeyE');
+      await frames(page, 2);
+      if (k === 0 && !ipad) await shot(page, 'charm-heart.png');
+      await poll(page, `(() => { const Q = g.world.trials.charm.grumps.find(q => q.g.id === '${Gr.id}'); return Q.ph.kind !== 'glance' || Q.state !== 'block'; })()`);
+    }
+    const won = (await ci())[Gr.id];
+    await frames(page, 20);
+    await shot(page, `charm-${dir}aside.png`);
+    t.ok(won.state === 'aside', `${tag}a charm each time its eyes glow (${ipad ? 'a tap on the action button' : 'E'}): hearts fill, it steps aside (${JSON.stringify(won)})`);
+    // in to the chest (W / the joystick... here the walk), open it
+    const cubes0 = await page.evaluate(() => window.pokecraft.cubes);
+    await page.evaluate(([x, z]) => { const p = window.pokecraft.player; p.yaw = Math.atan2(-(x - p.pos.x), -(z - p.pos.z)); p.pitch = -0.1; }, [H.door.x, H.door.z - 2]);
+    await page.keyboard.down('w'); const inside = await poll(page, `(g.player.pos.z < ${H.door.z - 1.6}) && 1`); await page.keyboard.up('w'); await frames(page, 2);
+    const C = H.chest; await look(C[0] + 0.5, C[1] + 0.5, C[2] + 0.5); await frames(page, 2); await press(); await frames(page, 3);
+    const cubes1 = await page.evaluate(() => window.pokecraft.cubes), chest = await block(...C);
+    t.ok(inside && chest === 48 && cubes1 === cubes0 + 3, `${tag}Snugbun walks in past it and opens the chest (+${cubes1 - cubes0} cubes)`);
+    // far away it is grumpy again, back in its door
+    await put(page, 60.5, 11, 60.5); await frames(page, 4);
+    const healed = (await ci())[Gr.id], cell = await block(Math.floor(Gr.x), H.g + 1, Math.floor(Gr.z));
+    t.ok(healed.state === 'block' && healed.hearts === 0 && cell === 250, `${tag}far away it is grumpy again and back in its door (${healed.state}, block ${cell})`);
+    if (!ipad) {
+      // the Goat Lane: mashing E at the little goat never wins it (hearts fly away, it gets grumpier)
+      const L = CHW.groups.find(G => G.id === 'goatlane'), [g1, g2, g3] = L.grumps, LN = CHW.LANE;
+      await put(page, LN.x1 + 4.5, L.g + 1, LN.z + 0.5, Math.PI / 2, -0.05); await frames(page, 4);
+      await shot(page, 'charm-lane.png');
+      await page.evaluate(([x]) => { const p = window.pokecraft.player; p.pos.x = x; }, [g1.x + 2.3]); await frames(page, 3); await look(g1.x, g1.head, g1.z);
+      for (let i = 0; i < 24; i++) { await page.keyboard.press('KeyE'); await frames(page, 2); }
+      const mash = (await ci())[g1.id], grumps = await page.evaluate(() => window.pokecraft.world.trials.charm.counts.grump ?? 0);
+      t.ok(mash.state === 'block' && grumps > 0, `the Goat Lane: mashing E at the little goat: it stays (${JSON.stringify(mash)}), cross ${grumps} times`);
+      await shot(page, 'charm-lane-mash.png');
+      await put(page, 60.5, 11, 60.5); await frames(page, 4);
+      // a player through the game's own loop: walk (W) up to each goat, look at it, press E (a real key event) once its eyes have been
+      // on you a moment (never at a half turn), walk on when it steps aside; the chest at the end
+      await put(page, LN.x1 + 4.5, L.g + 1, LN.z + 0.5, Math.PI / 2, -0.05); await frames(page, 3);
+      await page.evaluate(async ([ids, x0]) => { // (the player, kept in the page: it stops for a picture of a half turn and of the big goat's glowing eyes)
+        const g = window.pokecraft, p = g.player, R = g.world.trials.charm, M = await import('/src/charm.js');
+        const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+        const pic = { fake: false, glow: false }; let presses = 0, onAt = null;
+        window.__charmRun = () => new Promise(res => {
+          const t0 = performance.now();
+          const go = () => {
+            const Q = ids.map(id => R.grumps.find(q => q.g.id === id)).find(q => q.state === 'block');
+            if (!Q) { p.yaw = Math.PI / 2; p.pitch = -0.1; p.keys.KeyW = p.pos.x > x0 + 1.6; if (!p.keys.KeyW) { p.keys = {}; res({ through: true, presses, grumps: R.counts.grump ?? 0, t: +R.t.toFixed(1) }); return; } }
+            else {
+              p.keys.KeyW = p.pos.x > Q.g.x + 2.45; p.yaw = Math.PI / 2;
+              if (!p.keys.KeyW) {
+                p.lookAt({ x: Q.g.x, y: M.headY(Q.g), z: Q.g.z });
+                if (Q.ph.kind === 'fake' && R.lookAt(Q) >= 0.5 && !pic.fake) { pic.fake = true; p.keys = {}; res({ pause: 'fake' }); return; }
+                const on = R.onYou(Q); if (on) onAt ??= R.t; else onAt = null;
+                if (on && Q.g.mood === 'big' && !pic.glow) { pic.glow = true; p.keys = {}; res({ pause: 'glow' }); return; }
+                if (on && !Q.charmed && R.t - onAt >= 0.15 && g.touch?.cur?.().act.label === 'Charm!') { key('KeyE', true); key('KeyE', false); presses++; }
+              }
+            }
+            if (performance.now() - t0 > 1500000) { p.keys = {}; res({ timeout: true, presses }); } else requestAnimationFrame(go);
+          };
+          go();
+        });
+      }, [[g1.id, g2.id, g3.id], LN.x0]);
+      let r = await page.evaluate(() => window.__charmRun()), pics = [];
+      for (let k = 0; k < 4 && r.pause; k++) { pics.push(r.pause); await shot(page, `charm-lane-${r.pause}.png`); r = await page.evaluate(() => window.__charmRun()); }
+      await frames(page, 6);
+      const inLane = await ci();
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = -Math.PI / 2; p.pitch = -0.15; }); await frames(page, 4);
+      await shot(page, 'charm-lane-through.png');
+      const c0 = await page.evaluate(() => window.pokecraft.cubes), LC = L.chest;
+      await look(LC[0] + 0.5, LC[1] + 0.5, LC[2] + 0.5); await frames(page, 2); await page.keyboard.press('KeyE'); await frames(page, 3);
+      const c1 = await page.evaluate(() => window.pokecraft.cubes);
+      t.ok(r.through && [g1, g2, g3].every(q => inLane[q.id].state === 'aside') && c1 === c0 + 3 && pics.includes('glow'), `the Goat Lane with real E presses through the game's loop: each goat charmed when its eyes glow (never at a half turn: pictures ${pics.join(', ')}): all three step into their stalls, the chest at the end (+${c1 - c0}) (${JSON.stringify(r)})`);
+    }
+    t.ok(!page.errors.length, `${tag}charm: no page errors (${page.errors.join('; ')})`);
     await page.context().close();
   }
 

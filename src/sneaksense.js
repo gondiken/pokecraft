@@ -339,14 +339,14 @@ export class SneakSenseRun {
     }
     if (this.walk) {
       const K = this.walk, s = this.applyWalk(p);
+      const inWalk = pos.x > WALK.x0 - 2 && pos.x < WALK.x1 + 2 && pos.z > WALK.yard[0] - 2 && pos.z < WALK.room[1] + 1;
       if (s.kind !== K.kind) {
-        if (s.kind === 'stop') ev.push({ kind: 'look', id: WALK.id });
+        if (s.kind === 'stop') ev.push({ kind: 'look', id: WALK.id, here: inWalk }); // (here: you are on the Lantern Walk; its line is said only then)
         if (s.kind === 'nap') ev.push({ kind: 'nap', id: WALK.id });
         if (s.kind === 'gone') ev.push({ kind: 'poof', id: WALK.id, x: s.x, z: s.z });
         if (K.kind === 'gone') ev.push({ kind: 'appear', id: WALK.id });
         K.kind = s.kind;
       }
-      const inWalk = pos.x > WALK.x0 - 2 && pos.x < WALK.x1 + 2 && pos.z > WALK.yard[0] - 2 && pos.z < WALK.room[1] + 1;
       const how = calm || !inWalk ? null : this.seen(K.watcher, p, sneaky);
       if (how === 'seen') { K.saw = this.t; this.spotted(p, [WALK.start[0], K.W.g + 1, WALK.start[1], WALK.start[2]], WALK.id, ev); this.applyWalk(p); }
       if ((how === 'squint') !== K.squint) { K.squint = how === 'squint'; if (K.squint) ev.push({ kind: 'squint', id: WALK.id }); }

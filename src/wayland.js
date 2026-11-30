@@ -23,6 +23,7 @@ import { FLATS4, zapSprintLand, ZapSprintRun } from './zapsprint.js'; // step D 
 import { FLATS5, growHealLand, GrowHealRun } from './growheal.js'; // step D (night 2026-11-29/30): Grow and Heal
 import { FLATS6, sneakSenseLand, SneakSenseRun } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense
 import { FLATS7, liftRewindLand, LiftRewindRun } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
+import { FLATS8, charmLand, CharmRun } from './charm.js'; // step D (night 2026-11-29/30): Charm
 
 export const SHAFT = {
   x: 140, z: 112,             // the shaft's cell; the tower is the 5 x 5 round it
@@ -67,7 +68,7 @@ export const NEED_PLACES = [
 export const AREA = { x0: 72, x1: 150, z0: 80, z1: 133, edge: 6 }; // flattened to the plain ground (heightAt), the edge eases into the hills
 
 // How flat the area makes (x, z): 1 inside, easing to 0 over AREA.edge outside it (wobbleland.js heightAt).
-const BOXES = [AREA, ...FLATS, ...FLATS2, ...FLATS3, ...FLATS4, ...FLATS5, ...FLATS6, ...FLATS7]; // (the Dig and Push places' flat ground too, earthworks.js FLATS)
+const BOXES = [AREA, ...FLATS, ...FLATS2, ...FLATS3, ...FLATS4, ...FLATS5, ...FLATS6, ...FLATS7, ...FLATS8]; // (the Dig and Push places' flat ground too, earthworks.js FLATS)
 export function areaFlat(x, z) {
   let best = 0;
   for (const A of BOXES) {
@@ -109,6 +110,7 @@ export function waysLand(world, put, heightAt) {
   places.push(...growHealLand(world, put, heightAt)); // step D: seams and geodes (Grow), wilted doors and sunflowers (Heal), the Geode Drop, the Sunflower Steps
   places.push(...sneakSenseLand(world, put, heightAt)); // step D: watch huts and the Lantern Walk (Sneak), hush stones and the Echo Path (Sense)
   places.push(...liftRewindLand(world, put, heightAt)); // step D: float stones and the Glass Maze (Lift), clockwork and the Clock Bridge (Rewind)
+  places.push(...charmLand(world, put, heightAt)); // step D: grumpy creatures in doors and the Goat Lane (Charm)
   for (const q of SPOTS) {
     const g = heightAt(q.x + 0.5, q.z + 0.5) ?? 10, { cells, top } = spotCells(q, g);
     for (const [x, y, z, id] of cells) put(x, y, z, id);
@@ -135,6 +137,7 @@ export class Trials {
     this.growheal = world?.growheal ? new GrowHealRun(world, live) : null;
     this.sneaksense = world?.sneaksense ? new SneakSenseRun(world, live) : null;
     this.liftrewind = world?.liftrewind ? new LiftRewindRun(world, live) : null;
+    this.charm = world?.charm ? new CharmRun(world, live) : null;
   }
   step(p, dt) {
     this.t += dt; this.p = p;
@@ -158,6 +161,7 @@ export class Trials {
     if (this.growheal) ev.push(...this.growheal.step(p, dt));
     if (this.sneaksense) ev.push(...this.sneaksense.step(p, dt));
     if (this.liftrewind) ev.push(...this.liftrewind.step(p, dt));
+    if (this.charm) ev.push(...this.charm.step(p, dt));
     this.cells?.flush();
     return ev;
   }

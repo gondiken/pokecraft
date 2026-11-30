@@ -717,3 +717,62 @@ drop Freeze and fold Lift into Mind's Sense.
      the planks longer on Easy (step E)?
   2. Rewind only turns back clockwork things (with a brass dial). Should it also turn back the Sprint places' tumble bridges and slam doors
      (one rule for everything that "happens"), even though a time creature could then get into the Sprint places?
+
+*Charm* (`src/charm.js`; built by wayland.js `waysLand`, stepped by `Trials` (`CharmRun`), drawn by wobblelive.js `Charm`):
+- **Charm (Pixie, Cozy, Food, Funfair, Surprise): one rule for every GRUMPY creature** (things.js kind `grump`: look at it and press the big
+  button, "Charm!"; anyone else gets "Hmph!" over it and, once, "Hmph! Only a charming creature can cheer it up."). A grumpy one stands in
+  your way and mostly looks away from you, eyes shut, nose in the air. Now and then it turns its head and LOOKS AT YOU: its eyes open and
+  glow warm yellow. A charm while its eyes glow fills a heart over it (one heart a look; a quick double tap counts once). A charm while
+  it looks away (or turns, or a second time in the same look) makes it cross: its hearts fly away, a grey scribble cloud hangs over it,
+  it stamps and sulks 1.8 s before it looks again, and it gets **grumpier: one more empty heart to fill** (at most two more). All hearts
+  full: it smiles (pink eyes, hearts floating up) and hops aside. The world heals: 16 blocks away (12 from the lane's mouth) it is grumpy
+  again and back in the way. The first cross charm says once "Hmph! Charm it when it looks at you." Nothing else is explained.
+- **Charm, natural spots** (each with a chest behind the grumpy one, two hearts, a look every 1.4-2.6 s held 1.1 s, no tricks): the
+  **burrow** (Bumpy Hills' north, x 55, z 14, beside the Tumble Run's stairs: a mound of earth with a grassy hump, a big grumpy mole with
+  pink digging paws in its door), the **leaf hut** (east of the Big Knot, x 127, z 68: planks and a leaf roof, a spiky hedgehog in the door)
+  and the **goat shed** (the hills' strip west of the test area, x 65, z 118: stone bricks, a plank roof, a white goat with curly horns in
+  the door). It hops out beside its door when charmed.
+- **Charm, the deeper place: the Goat Lane** (north of the test area, x 77..102, z 74..77: a long narrow plank lane with a glass roof, its
+  mouth open to the east, the chest at its west end): three grumpy goats one behind the other, each with its own stall (north) and a
+  window (south) to look out of. The **little goat** (3 hearts) looks plainly (held 0.9 s). The **middle goat** (3 hearts) fakes: half its
+  turns stop halfway with its eyes still shut and go back. The **big goat** (4 hearts) fakes even more (55 %), its looks are short (0.7 s)
+  and a third of the time it looks again right after a look (a double take). A goat that fakes always fakes once just before its last
+  heart (so a player who presses at every turn of the head never gets past it). Each steps into its stall when won. Skill: timing (press the
+  moment the eyes open, never while the head is still turning) and reading (a half turn with shut eyes is not a look), with no slip for
+  four looks at the big one.
+- **Bots** (the real Player in Node, 60 · 20 fps; `node tests/waysbots.mjs`, `WAYS_PLACES=charm`; every old row unchanged, also its times):
+
+  | Place | skilled | naive with the ability | without it |
+  | --- | --- | --- | --- |
+  | Burrow, leaf hut, goat shed (Charm) | Snugbun, Bitesize, Twinklet (6-7 s) | mashing E: never | never (14 kinds incl. Heal's Grow, Fly, Climb, Lift, Time, Sprint, on foot); every chest sealed behind them (a flood fill, even one-high gaps) |
+  | Goat Lane | pressing 0.12-0.2 s after the eyes glow 6/6 · 6/6 (41-75 s), Bitesize, Twinklet too; a kid 0.35-0.45 s late 6/6 · 6/6 (35-58 s) | 0.8 s late 0/6 · 0/6, pressing while it turns 0, mashing 0, at random 0, pressing 0.3 s after every turn (never reading a half turn) 0/6 · 0/6 | Sproutle, Scalewing, Thinkit, Vroomlet, on foot: 0 |
+
+- **Spec `ways`:** new parts `charm` (real keys: the burrow as Scalewing, "Hmph!", the card, Swap to Snugbun, a cross charm, hearts when the
+  eyes glow, aside, the chest, healed far away; the Goat Lane: mashing E never; a player pressing E through the game's loop gets past all
+  three) and `charmipad` (the leaf hut with taps); `data` checks a look's timing, a fake, one heart a look, cross and healing and the new
+  place ids; `bots` runs `runCharm`. Screenshots in `plans/chapter3/charm/`.
+- **Choices** (each with what I dropped):
+  - *Charm is about being IN its look at the right moment*, the opposite of Sneak (stay out of a look). The eyes glowing is the one signal,
+    so a child learns "press when it looks at me" in one try. Dropped: a treat you throw (aiming + a second rule), a sweeping look you must
+    stand in (Sneak's cones again, and a kid can just stand still).
+  - *Cross = hearts gone AND one more heart* ("it gets grumpier", the brief's own words). Hearts gone alone was not enough: a player who
+    pressed at every turn of the head (never reading the half turns) still won the lane 5 times in 6 within 150 s; with "grumpier" 1 in 6;
+    with the fake that always comes just before a faking goat's last heart, never (the skilled run went from 33-57 s to 41-75 s).
+    Dropped: more hearts for everyone (the skilled run went to 60-70 s), a cross goat sending the ones you won back into the lane (you'd
+    be shut in between goats).
+  - *One heart a look, a double tap counts once (0.25 s)*: so mashing always crosses it (the second press of a look), but a child's
+    accidental double tap on the iPad does not.
+  - *Fakes stop halfway with shut eyes* and turn exactly as fast as a real look, so only the eyes tell (reading), never a sound or a word.
+  - *A lane one block wide with stalls*: nobody slips past a goat (the goat's cells are the hidden `HOUSE_PROP`, three high), it has
+    somewhere to go when won, and the glass roof keeps fliers out. Dropped: a covered bridge over a stream (no free stream near; the lane
+    is on flat ground between the Geode Drop and the test area).
+  - *Funfair and Surprise creatures charm too* (by type), but the bots use Snugbun (Cozy), Bitesize (Food), Twinklet (Pixie).
+  - *Owner's coordinator, same night:* the Lantern Walk's "Snoozle looks back!" line fired anywhere in Wobbleland; now only while you are on
+    the Lantern Walk (sneaksense.js `look` event `here`).
+  - *Draw calls*: the grumpy ones are instanced per kind and part (3 bodies, 3 heads, eyes, hearts, clouds, one "Hmph!" sprite), all hidden
+    when far; nothing of it is in view at the Camp.
+- Questions for the owner:
+  1. The Goat Lane (north of the test area, a long plank lane with a glass roof and three goats): the big goat's half turns and short looks
+     are the hard part, and a cross press makes it need one more heart. Too hard for your son, or right? (Easy could give longer looks in
+     step E.)
+  2. When a grumpy creature is charmed it just steps aside. Would you like it to follow you for a while, or give a little present too?

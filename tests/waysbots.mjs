@@ -42,7 +42,7 @@
 //          bowl, nobody else; the Glass Maze: cell by cell, waiting for each shutter always, straight at the cup / cutting corners never.
 //   rewind: the clock huts and the clock plank: a time creature (Flipsand, Pendulo) turns the door / plank back and gets in / across,
 //          nobody else (a sprinter neither); the Clock Bridge: see bridgeBrain.
-//   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind, WAYS_ROWS=...)
+//   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind,charm, WAYS_ROWS=...)
 import { wobbleEnv } from './wobblenode.mjs';
 import { hutBrain, walkBrain, hushBrain } from './sneaksensebrains.mjs'; // (Sneak and Sense: shared with the spec, which plays them in the page)
 
@@ -1294,9 +1294,98 @@ export function bridgeBrain(kind, i) {
   };
 }
 
+/* ---- Charm (step D, night 2026-11-29/30, the last ability, src/charm.js) ---- */
+export async function charmSetup() {
+  const E = await liftSetup(), CH = await import('../src/charm.js'), b = id => E.C.bodyOf(id, E.S.SPECIES[id]);
+  E.CH = CH;
+  Object.assign(E.B, { cozy: b('snugbun'), food: b('bitesize'), pixie: b('twinklet') }); // (Cozy / Food: Heal + Charm; Pixie: Fly + Heal + Charm)
+  return E;
+}
+// A player at the grumpy ones `ids` in turn: walk up in front of the next one still in the way (`stand` blocks in front of it), look at
+// its head and press the big button by `kind`; when all stepped aside walk on through `after` (the points to the chest).
+//   skilled: presses when its eyes have been on you `react` s (0.12-0.2 s), once a look. kid: the same 0.35-0.5 s late. slow: 0.8 s late.
+//   turn: presses 0.3 s after its head starts to turn toward you, whatever the turn (it never reads a half turn with shut eyes).
+//   eager: presses as soon as its head starts to turn (0.1 s). mash: presses every frame. random: presses at random moments (about one a
+//   second, a seeded clock per try). A creature without Charm plays like `skilled` (its presses do nothing but "Hmph!").
+export function grumpBrain({ ids, stand = 2.2, after, kind = 'skilled' }, i = 0) {
+  return (E, tr, t, st) => {
+    const p = E.player, R = tr.charm, CH = E.CH;
+    if (st.seeded == null) { st.seeded = true; R.setSeed(1000 + i * 17 + (kind.length * 5)); st.rng = ((a) => () => { a = (a * 16807) % 2147483647; return a / 2147483647; })(97 + i * 131); st.nextT = 0.6 + st.rng() * 1.4; }
+    const Q = ids.map(id => R.grumps.find(q => q.g.id === id)).find(q => q.state === 'block');
+    if (!Q) { st.i2 ??= 0; while (st.i2 < after.length - 1 && Math.hypot(after[st.i2][0] - p.pos.x, after[st.i2][1] - p.pos.z) < 0.35) st.i2++; return walkTo(p, after[st.i2][0], after[st.i2][1], 0.2) ?? {}; }
+    const g = Q.g, fx = -Math.sin(g.yaw), fz = -Math.cos(g.yaw), sx = g.x + fx * stand, sz = g.z + fz * stand;
+    const k = walkTo(p, sx, sz, 0.3);
+    if (k) return k;
+    p.lookAt({ x: g.x, y: CH.headY(g), z: g.z });
+    const press = () => tr.charm.use(p, p.be?.abilities ?? []) || tr.charm.why(p.eyePos, p.forward, p.be?.abilities ?? []);
+    const on = R.onYou(Q), ph = Q.ph;
+    if (on) st.onSince ??= R.t; else st.onSince = null;
+    const turning = (ph.kind === 'glance' || ph.kind === 'fake') && Q.seen;
+    if (kind === 'mash') { press(); return {}; }
+    if (kind === 'random') { if (R.t >= st.nextT) { press(); st.nextT = R.t + 0.15 + -Math.log(1 - st.rng()) * 1.0; } return {}; }
+    if (kind === 'turn' || kind === 'eager') {
+      const wait = kind === 'turn' ? 0.3 : 0.1;
+      if (turning && st.pressedAt !== ph.t0 && R.t - ph.t0 >= wait) { st.pressedAt = ph.t0; press(); }
+      return {};
+    }
+    const react = kind === 'kid' ? 0.35 + 0.05 * (i % 3) : kind === 'slow' ? 0.8 : 0.12 + 0.02 * (i % 4);
+    if (on && !Q.charmed && st.onSince != null && R.t - st.onSince >= react) press();
+    return {};
+  };
+}
+export async function runCharm({ fps = [60, 20], tries = 6 } = {}) {
+  const E = await charmSetup(), problems = [], out = {}, B = E.B, Cw = E.w.charm;
+  const charmers = { cozy: B.cozy, food: B.food, pixie: B.pixie };
+  const without = { grower: B.grower, zapper: B.zapper, sprinter: B.sprinter, flier: B.flier, climber: B.climber, digger: B.digger, pusher: B.pusher, burner: B.burner, freezer: B.freezer, squeezer: B.squeezer, passer: B.passer, camo: B.camo, lifter: B.lifter, timer: B.timer, onFoot: null };
+  const nearChest = c => E2 => { const q = E2.player.pos; return Math.hypot(q.x - (c[0] + 0.5), q.z - (c[2] + 0.5)) < 1.8 && Math.abs(q.y - c[1]) < 1.5; };
+  // the huts: charm the grumpy one in the door, walk in to the chest
+  for (const G of Cw.groups.filter(q => q.kind === 'hut')) {
+    const d = G.door, gr = G.grumps[0], won = nearChest(G.chest), after = [[d.x, d.z + 0.6], [d.x, d.z - 2.2]];
+    const rows = { ...Object.fromEntries(Object.entries(charmers).map(([k, v]) => [k, [v, 'skilled', 'always']])), mash: [B.cozy, 'mash', 'never'], ...Object.fromEntries(Object.entries(without).map(([k, v]) => [k, [v, 'skilled', 'never']])) };
+    for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
+      const res = play(E, { body, start: [d.x + 0.3, G.g + 1, d.z + 4.4], yaw: 0, phase: 0, fps: f, secs: 30, brain: grumpBrain({ ids: [gr.id], after, kind }), won });
+      out[`${G.id}.${name}@${f}`] = res.won ? res.t : false;
+      if (want === 'always' && !res.won) problems.push(`${G.id}: ${name} at ${f} fps did not get in`);
+      if (want === 'never' && res.won) problems.push(`${G.id}: ${name} at ${f} fps got in`);
+    }
+  }
+  // sealed: with every grumpy one in its place no air cell next to a chest can be reached from outside its place (even through a
+  // one-high gap: a squishy creature's), and with all stepped aside it can
+  for (const G of Cw.groups) {
+    const q = E.w.needPlaces.find(n => n.id === G.id).box, [cx, cy, cz] = G.chest;
+    const reach = open => { // flood over air cells (one high is enough) from the box's rim
+      const W = E.w, seen = new Set(), st = [], key = (x, y, z) => `${x},${y},${z}`, air = (x, y, z) => { const id = W.get(x, y, z); return !id || (open && id === E.CH.PROP) || id === E.B_WATER; };
+      for (let x = q.x0 - 2; x <= q.x1 + 2; x++) for (let z = q.z0 - 2; z <= q.z1 + 2; z++) for (let y = q.y0; y <= q.y1 + 2; y++) if ((x === q.x0 - 2 || x === q.x1 + 2 || z === q.z0 - 2 || z === q.z1 + 2 || y === q.y1 + 2) && air(x, y, z)) { seen.add(key(x, y, z)); st.push([x, y, z]); }
+      while (st.length) { const [x, y, z] = st.pop(); for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const X = x + a, Y = y + b, Z = z + c; if (X < q.x0 - 2 || X > q.x1 + 2 || Z < q.z0 - 2 || Z > q.z1 + 2 || Y < q.y0 || Y > q.y1 + 2 || seen.has(key(X, Y, Z)) || !air(X, Y, Z)) continue; seen.add(key(X, Y, Z)); st.push([X, Y, Z]); } }
+      return [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]].some(([a, b, c]) => seen.has(key(cx + a, cy + b, cz + c)));
+    };
+    const shut = !reach(false), open = reach(true);
+    out[`${G.id}.sealed`] = shut && open;
+    if (!shut || !open) problems.push(`${G.id}: the chest is ${shut ? 'not reachable with the way clear' : 'reachable past the grumpy ones'}`);
+  }
+  // the Goat Lane: three goats in a row, the chest at the far end
+  const L = Cw.lane, ids = L.grumps.map(q => q.id), won = nearChest(L.chest), after = [[E.CH.LANE.x0 + 1.5, E.CH.LANE.z + 0.5]];
+  const rows = {
+    skilled: [B.cozy, 'skilled', 'always'], food: [B.food, 'skilled', 'always'], pixie: [B.pixie, 'skilled', 'always'], kid: [B.cozy, 'kid', 'always'],
+    slow: [B.cozy, 'slow', 'never'], turn: [B.cozy, 'turn', 'never'], eager: [B.cozy, 'eager', 'never'], mash: [B.cozy, 'mash', 'never'], random: [B.cozy, 'random', 'never'],
+    grower: [B.grower, 'skilled', 'never'], flier: [B.flier, 'skilled', 'never'], climber: [B.climber, 'skilled', 'never'], lifter: [B.lifter, 'skilled', 'never'], sprinter: [B.sprinter, 'skilled', 'never'], onFoot: [null, 'skilled', 'never'],
+  };
+  for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
+    let wins = 0, times = [], far = 0, grumps = 0;
+    for (let i = 0; i < tries; i++) {
+      const res = play(E, { body, start: [E.CH.LANE.x1 + 4.5, L.g + 1, E.CH.LANE.z + 0.5], yaw: Math.PI / 2, phase: 0, fps: f, secs: 150, brain: grumpBrain({ ids, after, kind }, i), won: (E2, tr) => { far = Math.max(far, tr.charm.grumps.filter(q => q.g.group === L.id && q.state === 'aside').length); grumps = Math.max(grumps, tr.charm.counts.grump ?? 0); return won(E2); } });
+      if (res.won) { wins++; times.push(res.t); }
+    }
+    out[`lane.${name}@${f}`] = { wins, of: tries, times: times.join(' '), far };
+    if (want === 'always' && wins < tries) problems.push(`the Goat Lane: ${name} at ${f} fps got through only ${wins}/${tries}`);
+    if (want === 'never' && wins) problems.push(`the Goat Lane: ${name} at ${f} fps got through ${wins}/${tries}`);
+  }
+  return { problems, out };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind').split(',');
-  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, grow: runGrow, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind }, problems = [];
+  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind,charm').split(',');
+  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, grow: runGrow, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm }, problems = [];
   for (const w of which) { const a = await runs[w](); for (const [k, v] of Object.entries(a.out)) console.log(k.padEnd(24), JSON.stringify(v)); problems.push(...a.problems); }
   if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
   console.log('ok');

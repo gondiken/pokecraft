@@ -23,6 +23,7 @@ import { GROW, SUN, DROP_RULES, geodeAt, wellFor } from './growheal.js'; // step
 import { B } from './blocks.js';
 import { ECHO, HUSH, WALK, TOP } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense
 import { FLOAT, REWIND, shutterBox } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
+import { CHARM, KINDS } from './charm.js'; // step D (night 2026-11-29/30): Charm
 import { ABILITIES } from './abilities.js';
 import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
@@ -1235,7 +1236,7 @@ class SneakSense extends Piece {
       const q = this.game.player?.pos; if (q) this.s.puff({ x: q.x, y: q.y, z: q.z, colour: 0xffe14a });
       whyOnce(this.game, 'spotted', (this.game.player?.be?.abilities ?? []).includes('sneak') ? 'Spotted! Walk, don\'t run, and don\'t get too close.' : 'Spotted! Only a sneaky creature can creep past.');
     } else if (e.kind === 'squint') whyOnce(this.game, 'squint', 'Shh... It can\'t see you while you walk. Don\'t run!');
-    else if (e.kind === 'look') whyOnce(this.game, 'look', 'Snoozle looks back! Don\'t be too close.');
+    else if (e.kind === 'look' && e.here) whyOnce(this.game, 'look', 'Snoozle looks back! Don\'t be too close.'); // (only on the Lantern Walk: it fired anywhere in Wobbleland)
     else if (e.kind === 'poof' || e.kind === 'appear') { const s = this.run.snoozle(); this.s.puff({ x: s.x, y: this.run.walk.W.g + 1, z: e.kind === 'poof' ? e.z : WALK.appear[1], colour: 0x9a9aa8 }); }
     else if (e.kind === 'echo') snd('echoping');
     else if (e.kind === 'shake') snd('atwobble');
@@ -1402,6 +1403,196 @@ class LiftRewind extends Piece {
 }
 const TOP_DIAL = () => TOP + 1.25; // (the planks' dials stand just over the bridge, on its north edge)
 
+// Step D, night 2026-11-29/30, the last ability (charm.js): Charm. The rules are wayland.js Trials' CharmRun; this draws the grumpy ones (a
+// mole, a hedgehog, goats: merged vertex-coloured bodies and heads, one instanced mesh per kind and part), their eyes (shut slits while they
+// look away, nose in the air; open and glowing warm yellow exactly while a charm counts), the hearts over them (filled pink, empty dark; one
+// more empty one when it gets grumpier), a grey scribble cloud while it sulks, a "Hmph!" over it, and the hop aside when it is won.
+// Instanced; far ones hidden (FAR). It is the big button's "Charm!", and a tap on a grumpy one charms it (or says why once).
+const CH_GLOW = new THREE.Color(0xfff06a), CH_SHUT = new THREE.Color(0x2a2018), CH_HAPPY = new THREE.Color(0xff8ac8), CH_PINK = new THREE.Color(0xff3d7f), CH_EMPTY = new THREE.Color(0x5c4f5a);
+function mergedGeometry(build) { // build(add): add(geo, at, colour, scale?, euler?) -> one vertex-coloured geometry
+  const pos = [], nor = [], col = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  build((geo, at, c, scale = one, rot = null) => {
+    const g = geo.toNonIndexed(); g.applyMatrix4(m.compose(at, rot ? q.setFromEuler(rot) : q.identity(), scale));
+    const P = g.attributes.position.array, N = g.attributes.normal.array, cc = new THREE.Color(c);
+    for (let i = 0; i < P.length; i++) { pos.push(P[i]); nor.push(N[i]); }
+    for (let i = 0; i < P.length / 3; i++) col.push(cc.r, cc.g, cc.b);
+  }, V);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+// Each kind: the body (facing +z, its feet at y 0), the neck (where the head turns), the head (facing +z from the neck) and its eyes.
+const GRUMP_LOOKS = {
+  mole: {
+    neck: [0, 1.02, 0.16], eyes: [[-0.13, 0.17, 0.37], [0.13, 0.17, 0.37]],
+    body: () => mergedGeometry((add, V) => {
+      add(new THREE.SphereGeometry(0.55, 14, 10), V(0, 0.62, 0), 0x4e3a2e, V(1.05, 1.1, 1));              // round dark fur
+      add(new THREE.SphereGeometry(0.4, 12, 8), V(0, 0.55, 0.28), 0x7a5e4c, V(1, 1.05, 0.6));              // its tummy
+      for (const s of [-1, 1]) {
+        add(new THREE.BoxGeometry(0.34, 0.12, 0.3), V(s * 0.48, 0.5, 0.36), 0xf0a8a0, V(1, 1, 1), new THREE.Euler(0, 0, s * 0.35)); // big pink digging paws
+        for (let c = -1; c <= 1; c++) add(new THREE.ConeGeometry(0.035, 0.16, 5), V(s * 0.5 + c * 0.09, 0.5, 0.56), 0xf8f4e8, V(1, 1, 1), new THREE.Euler(Math.PI / 2, 0, 0));
+        add(new THREE.BoxGeometry(0.22, 0.1, 0.3), V(s * 0.24, 0.05, 0.12), 0xf0a8a0);                     // feet
+      }
+    }),
+    head: () => mergedGeometry((add, V) => {
+      add(new THREE.SphereGeometry(0.34, 12, 9), V(0, 0.12, 0.12), 0x4e3a2e);
+      add(new THREE.ConeGeometry(0.13, 0.32, 10), V(0, 0.05, 0.48), 0xf0a8a0, V(1, 1, 1), new THREE.Euler(Math.PI / 2, 0, 0)); // a pink snout
+      add(new THREE.SphereGeometry(0.09, 8, 6), V(0, 0.05, 0.64), 0xff6a90);                                // its nose
+      for (const s of [-1, 1]) {
+        add(new THREE.BoxGeometry(0.16, 0.045, 0.04), V(s * 0.13, 0.27, 0.38), 0x1a120c, V(1, 1, 1), new THREE.Euler(0, 0, s * 0.45)); // cross brows
+        add(new THREE.SphereGeometry(0.06, 6, 4), V(s * 0.24, 0.3, 0.05), 0x3a2a20);                         // ears
+      }
+    }),
+  },
+  hedgehog: {
+    neck: [0, 0.68, 0.42], eyes: [[-0.12, 0.14, 0.3], [0.12, 0.14, 0.3]],
+    body: () => mergedGeometry((add, V) => {
+      add(new THREE.SphereGeometry(0.55, 14, 10), V(0, 0.55, 0), 0x8a6040, V(1, 0.95, 1.15));             // its back
+      add(new THREE.SphereGeometry(0.4, 12, 8), V(0, 0.42, 0.3), 0xe8cfa0, V(1, 0.95, 0.7));               // cream tummy
+      for (let i = 0; i < 34; i++) { // spikes all over its back
+        const a = (i * 2.399) % (Math.PI * 2), r = 0.2 + 0.8 * ((i * 0.618) % 1), u = Math.acos(1 - r), dir = V(Math.sin(u) * Math.cos(a), Math.cos(u) * 0.95, -Math.abs(Math.sin(u) * Math.sin(a)) * 1.15 - 0.15).normalize();
+        add(new THREE.ConeGeometry(0.07, 0.42, 5), V(dir.x * 0.55, 0.55 + dir.y * 0.52, dir.z * 0.6), 0x4a3020, V(1, 1, 1), new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir)));
+      }
+      for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.16, 0.1, 0.22), V(s * 0.25, 0.05, 0.25), 0x5a3a26);
+    }),
+    head: () => mergedGeometry((add, V) => {
+      add(new THREE.SphereGeometry(0.28, 12, 9), V(0, 0.05, 0.08), 0xe8cfa0);
+      add(new THREE.ConeGeometry(0.15, 0.34, 10), V(0, 0.0, 0.36), 0xe8cfa0, V(1, 1, 1), new THREE.Euler(Math.PI / 2, 0, 0)); // a pointy snout
+      add(new THREE.SphereGeometry(0.07, 8, 6), V(0, 0.0, 0.54), 0x1a1210);
+      for (const s of [-1, 1]) {
+        add(new THREE.BoxGeometry(0.14, 0.04, 0.04), V(s * 0.12, 0.23, 0.3), 0x1a120c, V(1, 1, 1), new THREE.Euler(0, 0, s * 0.45));
+        add(new THREE.SphereGeometry(0.07, 6, 4), V(s * 0.2, 0.24, -0.02), 0x8a6040);
+      }
+      for (let i = 0; i < 6; i++) add(new THREE.ConeGeometry(0.06, 0.3, 5), V((i - 2.5) * 0.08, 0.26, -0.12), 0x4a3020, V(1, 1, 1), new THREE.Euler(-0.9, 0, (i - 2.5) * 0.15)); // a crest of spikes
+    }),
+  },
+  goat: {
+    neck: [0, 1.3, 0.5], eyes: [[-0.12, 0.2, 0.44], [0.12, 0.2, 0.44]],
+    body: () => mergedGeometry((add, V) => {
+      add(new THREE.BoxGeometry(0.72, 0.62, 1.1), V(0, 1.0, 0), 0xeeeae0);                                   // its woolly white body
+      add(new THREE.BoxGeometry(0.5, 0.5, 0.36), V(0, 1.22, 0.44), 0xeeeae0, V(1, 1, 1), new THREE.Euler(-0.5, 0, 0)); // the neck
+      for (const [x, z] of [[-0.24, -0.38], [0.24, -0.38], [-0.24, 0.38], [0.24, 0.38]]) { add(new THREE.BoxGeometry(0.16, 0.7, 0.16), V(x, 0.35, z), 0xd8d2c4); add(new THREE.BoxGeometry(0.18, 0.12, 0.2), V(x, 0.06, z + 0.02), 0x3a3430); }
+      add(new THREE.BoxGeometry(0.14, 0.2, 0.1), V(0, 1.25, -0.58), 0xeeeae0, V(1, 1, 1), new THREE.Euler(0.6, 0, 0)); // a stubby tail
+    }),
+    head: () => mergedGeometry((add, V) => {
+      add(new THREE.BoxGeometry(0.4, 0.42, 0.5), V(0, 0.12, 0.2), 0xf4f0e6);
+      add(new THREE.BoxGeometry(0.3, 0.26, 0.2), V(0, 0.0, 0.48), 0xc8bfb0);                                  // its muzzle
+      add(new THREE.ConeGeometry(0.09, 0.3, 6), V(0, -0.24, 0.42), 0xd8d0c0, V(1, 1, 1), new THREE.Euler(Math.PI, 0, 0)); // a little beard
+      for (const s of [-1, 1]) {
+        add(new THREE.TorusGeometry(0.17, 0.05, 6, 12, Math.PI * 1.2), V(s * 0.13, 0.36, 0.0), 0x8a8070, V(1, 1, 1), new THREE.Euler(0, Math.PI / 2, -0.4)); // curly horns
+        add(new THREE.BoxGeometry(0.26, 0.08, 0.13), V(s * 0.3, 0.2, 0.1), 0xe8e2d4, V(1, 1, 1), new THREE.Euler(0, 0, s * -0.35)); // floppy ears
+        add(new THREE.BoxGeometry(0.15, 0.04, 0.04), V(s * 0.12, 0.3, 0.46), 0x2a2420, V(1, 1, 1), new THREE.Euler(0, 0, s * 0.45)); // cross brows
+      }
+    }),
+  },
+};
+function heartGeometry() { // a puffy heart standing up, facing +z
+  const s = new THREE.Shape(), k = 0.16;
+  s.moveTo(0, -k * 1.2); s.bezierCurveTo(k * 1.6, -k * 0.2, k * 1.4, k * 1.3, 0, k * 0.55); s.bezierCurveTo(-k * 1.4, k * 1.3, -k * 1.6, -k * 0.2, 0, -k * 1.2);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2, curveSegments: 10 });
+  g.translate(0, 0, -0.05); return g;
+}
+function wordSprite(text, colour) { // a short drawn word over a grumpy one ("Hmph!")
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96;
+  const x = c.getContext('2d'); x.font = 'bold 60px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = '#2a2018'; x.strokeText(text, 128, 50); x.fillStyle = colour; x.fillText(text, 128, 50);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+  s.scale.set(1.6, 0.6, 1); s.renderOrder = 3; s.visible = false; return s;
+}
+class Charm extends Piece {
+  constructor(scene) {
+    super(scene);
+    this.run = this.s.world.trials?.charm ?? null;
+    if (!this.run || typeof document === 'undefined') { this.run = null; return; }
+    const R = this.run, kinds = Object.keys(GRUMP_LOOKS);
+    this.d = new THREE.Object3D(); this.clock = 0; this.word = null;
+    this.slot = R.grumps.map(Q => R.grumps.filter(o => o.g.kind === Q.g.kind).indexOf(Q)); // (each one's instance in its kind's meshes)
+    const lam = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.bodies = {}; this.heads = {};
+    for (const k of kinds) {
+      const n = Math.max(1, R.grumps.filter(Q => Q.g.kind === k).length), L = GRUMP_LOOKS[k];
+      this.bodies[k] = new THREE.InstancedMesh(L.body(), lam, n); this.heads[k] = new THREE.InstancedMesh(L.head(), lam, n);
+      this.group.add(this.bodies[k], this.heads[k]);
+    }
+    this.eyes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.085, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), R.grumps.length * 2);
+    this.hearts = new THREE.InstancedMesh(heartGeometry(), new THREE.MeshBasicMaterial({ color: 0xffffff }), R.grumps.length * 7); this.hearts.count = 0;
+    this.clouds = new THREE.InstancedMesh(new THREE.TorusKnotGeometry(0.32, 0.07, 48, 5, 3, 4), new THREE.MeshLambertMaterial({ color: 0x4a4a54 }), R.grumps.length); this.clouds.count = 0;
+    this.hmph = wordSprite('Hmph!', '#ff8a5a');
+    for (let i = 0; i < this.eyes.count; i++) this.eyes.setColorAt(i, CH_SHUT);
+    for (let i = 0; i < R.grumps.length * 7; i++) this.hearts.setColorAt(i, CH_EMPTY);
+    this.group.add(this.eyes, this.hearts, this.clouds, this.hmph);
+    this.group.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
+    this.m = new THREE.Matrix4(); this.m2 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.v = new THREE.Vector3(); this.sc = new THREE.Vector3();
+  }
+  near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
+  use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
+  hit() { const p = this.game.player; return !!this.run && !!p && this.run.why(p.eyePos, p.forward, p.be?.abilities ?? []); } // (E at a grumpy one without Charm: "Hmph!")
+  tap(origin, dir) { // a tap on a grumpy one (from the camera: a bit more reach)
+    const p = this.game.player;
+    if (!this.run || !p) return false;
+    const ab = p.be?.abilities ?? [], reach = CHARM.reach + origin.distanceTo(p.eyePos);
+    return this.run.useRay(origin, dir, ab, reach) || this.run.why(origin, dir, ab, reach);
+  }
+  update(dt, p) {
+    if (!this.run) return;
+    this.clock += dt;
+    const R = this.run, me = this.game.player?.pos, cam = this.game.camera?.position ?? me, far = (x, z) => !me || Math.hypot(me.x - x, me.z - z) > FAR;
+    for (const e of R.log.splice(0)) this.event(e);
+    const { m, m2, q, e, v, sc } = this, seen = {}, eyeAt = [];
+    let nh = 0, nc = 0;
+    R.grumps.forEach((Q, i) => {
+      const g = Q.g, k = g.kind, L = GRUMP_LOOKS[k], j = this.slot[i];
+      if (far(g.x, g.z)) { this.bodies[k].setMatrixAt(j, ZERO); this.heads[k].setMatrixAt(j, ZERO); this.eyes.setMatrixAt(2 * i, ZERO); this.eyes.setMatrixAt(2 * i + 1, ZERO); return; }
+      seen[k] = true;
+      const V = R.view(Q, me), s = g.size, base = V.yaw + Math.PI, breathe = 1 + 0.025 * Math.sin(this.clock * 2.2 + i);
+      const stomp = V.sulk ? Math.sin(this.clock * 18) * 0.04 * (1 - V.sulkK) : 0; // (a cross stamp)
+      m.compose(v.set(V.x, V.y + Math.max(0, stomp), V.z), q.setFromEuler(e.set(0, base + stomp, 0)), sc.set(s, s * breathe, s)); this.bodies[k].setMatrixAt(j, m);
+      // the head: from the neck, turned by its look, nose up while it looks away
+      const n = L.neck;
+      m.compose(v.set(V.x, V.y, V.z), q.setFromEuler(e.set(0, base, 0)), sc.set(s, s, s));
+      m2.compose(v.set(n[0], n[1] * breathe, n[2]), q.setFromEuler(e.set(-V.nose, V.turn, 0, 'YXZ')), sc.set(1, 1, 1));
+      m.multiply(m2); this.heads[k].setMatrixAt(j, m);
+      L.eyes.forEach((o, w) => {
+        const open = V.open || V.happy;
+        m2.compose(v.set(o[0], o[1], o[2]), q.identity(), sc.set(open ? 1.25 : 1.15, open ? 1.25 : 0.22, open ? 1 : 0.6));
+        this.m2b ??= new THREE.Matrix4(); this.m2b.multiplyMatrices(m, m2); this.eyes.setMatrixAt(2 * i + w, this.m2b);
+        this.eyes.setColorAt(2 * i + w, V.happy ? CH_HAPPY : V.open ? CH_GLOW : CH_SHUT);
+      });
+      const top = V.y + KINDS[k].h * s + 0.3;
+      eyeAt[i] = top;
+      // the hearts: a row over it turned to the camera (only near, or once won)
+      const close = me && Math.hypot(me.x - V.x, me.z - V.z) < 14;
+      if ((close || V.happy) && (Q.state === 'block' || this.clock - (this.wonAt?.[g.id] ?? -9) < 6)) {
+        const face = cam ? Math.atan2(cam.x - V.x, cam.z - V.z) : 0, rx = Math.cos(face), rz = -Math.sin(face), n2 = V.need, fx = Math.sin(face) * 0.75, fz = Math.cos(face) * 0.75; // (a little toward you: out of a doorway's walls)
+        for (let h = 0; h < n2 && nh < this.hearts.instanceMatrix.count; h++) {
+          const off = (h - (n2 - 1) / 2) * 0.5, bob = V.happy ? Math.sin(this.clock * 4 + h) * 0.08 + Math.min(1, (this.clock - (this.wonAt?.[g.id] ?? this.clock)) / 6) * 0.8 : 0;
+          const full = V.happy || h < V.hearts, pop = full && !V.happy && h === V.hearts - 1 ? 1 + 0.4 * Math.max(0, 1 - (this.clock - (this.heartAt?.[g.id] ?? -9)) / 0.3) : 1;
+          m.compose(v.set(V.x + fx + rx * off, top + bob, V.z + fz + rz * off), q.setFromEuler(e.set(0, face, 0)), sc.setScalar(1.45 * pop)); this.hearts.setMatrixAt(nh, m);
+          this.hearts.setColorAt(nh++, full ? CH_PINK : CH_EMPTY);
+        }
+      }
+      if (V.sulk && nc < R.grumps.length) { m.compose(v.set(V.x, top + 0.35 + Math.sin(this.clock * 3) * 0.05, V.z), q.setFromEuler(e.set(0.3, this.clock * 2, 0)), sc.setScalar(0.9 + 0.15 * Math.sin(this.clock * 7))); this.clouds.setMatrixAt(nc++, m); }
+    });
+    for (const k of Object.keys(GRUMP_LOOKS)) { this.bodies[k].visible = this.heads[k].visible = !!seen[k]; this.bodies[k].instanceMatrix.needsUpdate = this.heads[k].instanceMatrix.needsUpdate = true; }
+    this.eyes.visible = Object.keys(seen).length > 0; this.eyes.instanceMatrix.needsUpdate = true; if (this.eyes.instanceColor) this.eyes.instanceColor.needsUpdate = true;
+    this.hearts.count = nh; this.hearts.visible = nh > 0; this.hearts.instanceMatrix.needsUpdate = true; if (this.hearts.instanceColor) this.hearts.instanceColor.needsUpdate = true;
+    this.clouds.count = nc; this.clouds.visible = nc > 0; this.clouds.instanceMatrix.needsUpdate = true;
+    // "Hmph!" over the one that said it
+    const w = this.word, show = w && this.clock - w.t < 1.2 && eyeAt[w.i] != null;
+    this.hmph.visible = !!show;
+    if (show) { const Q = R.grumps[w.i], P = R.posOf(Q); this.hmph.position.set(P.x, eyeAt[w.i] + 0.75 + (this.clock - w.t) * 0.3, P.z); this.hmph.material.opacity = Math.min(1, (1.2 - (this.clock - w.t)) / 0.3); }
+  }
+  event(e) {
+    const snd = n => { try { sound.play(n); } catch { /* optional */ } };
+    const Q = e.k != null ? this.run.grumps[e.k] : null, P = Q ? this.run.posOf(Q) : null, top = Q ? Q.g.y + KINDS[Q.g.kind].h * Q.g.size + 0.4 : 0;
+    if (e.kind === 'heart') { snd('padglow'); (this.heartAt ??= {})[e.id] = this.clock; this.s.puff({ x: P.x, y: top, z: P.z, colour: 0xff6aa8 }); }
+    else if (e.kind === 'won') { snd('win'); (this.wonAt ??= {})[e.id] = this.clock; this.s.puff({ x: P.x, y: top, z: P.z, colour: 0xff3d7f }, 1); }
+    else if (e.kind === 'grump') { snd('twinbonk'); this.word = { i: e.k, t: this.clock }; this.s.puff({ x: P.x, y: top + 0.3, z: P.z, colour: 0x5a5a64 }); whyOnce(this.game, 'charmwait', 'Hmph! Charm it when it looks at you.'); }
+    else if (e.kind === 'hmph') { snd('twinbonk'); this.word = { i: e.k, t: this.clock }; whyOnce(this.game, 'grump'); }
+  }
+  info() { if (!this.run) return {}; return { charm: this.run.info(), heartsDrawn: this.hearts.count, clouds: this.clouds.count, hmph: !!this.hmph.visible }; }
+}
+
 // Step C (plans/chapter3-abilities-build.md): "the world says what it needs", generic: it reads `game.being.need()` (abilityplaces.js:
 // `world.needPlaces` data + the tries) and knows no ability. Owner 2026-11-14: discovery first, so nothing shows at first (no badges,
 // no button word: abilities work with the usual controls). Only after a few tries without what a place needs (being.js `hints`) a card
@@ -1477,7 +1668,7 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, LiftRewind, SneakSense, NeedPlaces, CloudLayer]; // (LiftRewind before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere)
 
 export class WobbleLive {
   constructor(game, part) {
