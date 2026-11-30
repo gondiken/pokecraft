@@ -5,6 +5,7 @@
 // follow it, a duel's do not. DIFFICULTY_ONLY=node|browser
 import { DIFFICULTIES, NORMAL, Difficulty, difficultyOf, nextDifficulty, setDifficulty, battleLevel, DIFFICULTY, EASY_GAMES } from '../../src/difficulty.js';
 import { KIND, KIND_HELP, kindHelp } from '../../src/kindhelp.js';
+import { WaysHelp, WAYS_EDGE } from '../../src/wayshelp.js';
 import { rideUp, bubbleHelp, BubbleField } from '../../src/bubbles.js';
 import { gravityHelp, PAD_SCALE, PupRun } from '../../src/orbits.js';
 import { PUPS, BOXES } from '../../src/cubeland.js';
@@ -115,6 +116,25 @@ function node(t) {
       `${d.name}: a bubble lifts at most ${lift.toFixed(2)} (< 6), an Orbikit runs ${pup.toFixed(2)} (> your sprint ${SPRINT}), pebbles pull at most ${pad.toFixed(2)} further`);
     const q = PUPS[0], a = new PupRun(q.loop, BOXES[q.planet], { help: 0, hard: true }), b = new PupRun(q.loop, BOXES[q.planet], { help: 0 });
     t.ok(a.boost > b.boost, `${d.name}: a rematch (you hold the star) is still harder on top`);
+  }
+
+  // chapter 3 step E (src/wayshelp.js): the ability skill places' own clocks (their bots: PC_DIFFICULTY=easy|hard node tests/waysbots.mjs)
+  {
+    const ts = [0.3, 1.7, 12.25, 99.9];
+    setDifficulty('normal'); const hn = new WaysHelp();
+    t.ok(ts.every(x => hn.clock('run', x) === x) && hn.rate('tunnel') === 1, 'ability places on Normal: the clock is the run\'s clock bit for bit');
+    hn.miss('run'); hn.miss('run'); hn.miss('run'); const slowed = hn.rate('run');
+    t.ok(slowed < 1 && slowed >= 1 - KIND_HELP.max && hn.rate('smudge') === 1, `three misses in a row slow only that place (rate ${slowed.toFixed(3)})`);
+    hn.won('run'); t.ok(hn.rate('run') === 1, 'getting through: the misses start again');
+    const h2 = new WaysHelp(); h2.clock('run', 10); for (let i = 0; i < 6; i++) h2.miss('run'); const c = h2.clock('run', 10);
+    t.ok(Math.abs(c - 10) < 1e-9 && h2.clock('run', 11) - c < 1, 'the clock stays continuous when the rate changes');
+    setDifficulty('easy'); const he = new WaysHelp();
+    t.ok(he.rate('tunnel') < 1 && he.rate('tunnel') >= 1 - KIND_HELP.max - 0.06 - 1e-9 && WAYS_EDGE.every(id => he.rate(id) === 1), `Easy: the places run slower (${he.rate('tunnel').toFixed(3)}); the edge places (${WAYS_EDGE.join(', ')}) never`);
+    for (let i = 0; i < 9; i++) he.miss('falls');
+    t.ok(he.rate('falls') >= 0.84 - 1e-9, `Easy with many misses: at most 16 % slower (${he.rate('falls').toFixed(3)})`);
+    setDifficulty('hard'); const hh = new WaysHelp();
+    t.ok(hh.rate('tunnel') > 1 && WAYS_EDGE.every(id => hh.rate(id) > 1), `Hard: every place runs faster (${hh.rate('tunnel').toFixed(3)})`);
+    setDifficulty('normal');
   }
 
   // battles

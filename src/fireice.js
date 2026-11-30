@@ -17,6 +17,7 @@
 //     seconds, from the top down. Skill: freeze it, swap to a climber at once, climb without stopping.
 import { B } from './blocks.js';
 import { thingAt } from './things.js';
+import { WaysHelp } from './wayshelp.js';
 
 export const PROP = B.HOUSE_PROP; // (a bramble or the frozen falls: solid, never drawn; models show them)
 export const THICKETS = [{ id: 'thicket1', x: 66, z: 76 }, { id: 'thicket2', x: 156, z: 74 }, { id: 'thicket3', x: 60, z: 2 }]; // hedge huts 5 x 5, the door south
@@ -161,10 +162,13 @@ export class FireIceRun {
     this.melted = new Map();  // index -> { x, y, z, t (when) }: holes burnt in ice on water (they freeze over again)
     this.fallsT = null;       // when the falls froze (null = running water)
     this.tunnelAway = 0; this.backfire = null; this.burning = null;
+    this.help = new WaysHelp(); // (step E: the tunnel's and the falls' own clocks: Easy / Hard and the kind help, wayshelp.js)
     this.reset();
   }
   get tunnel() { return this.w.fireice?.tunnel; }
   get falls() { return this.w.fireice?.falls; }
+  get windT() { return this.help.clock('tunnel', this.t); } // the wind's clock (= t on Normal with no misses)
+  get fallsNow() { return this.help.clock('falls', this.t); } // the frozen falls' clock
   // everything back as built (a new run on the same world: a reload of the live part, each bot try): every cell a run changed is kept in
   // world.fireice.memo (index -> [x, y, z, what it was]) so a new run can put it back
   reset() {
@@ -215,7 +219,7 @@ export class FireIceRun {
   // the tunnel: fire follows the wind
   burnTunnel(cell, th) {
     if (this.burning || this.backfire != null) return true; // (one fire at a time)
-    this.burning = { cell, th, t0: this.t };
+    this.burning = { cell, th, t0: this.windT };
     this.events.push({ kind: 'lit', x: cell.x, y: cell.y, z: cell.z });
     return true;
   }
@@ -260,11 +264,11 @@ export class FireIceRun {
     const Fa = this.falls;
     if (!Fa || this.fallsT != null) return;
     for (const [x, y, z] of Fa.cells) this.set(x, y, z, PROP);
-    this.fallsT = this.t;
+    this.fallsT = this.fallsNow;
     this.events.push({ kind: 'falls', x: Fa.fx, y: Fa.g + 1, z: Fa.z + Fa.d });
   }
   // how many rows of the frozen falls are still ice (from the bottom), at time t
-  fallsRows(t = this.t) {
+  fallsRows(t = this.fallsNow) {
     const Fa = this.falls;
     if (!Fa || this.fallsT == null) return 0;
     const since = t - this.fallsT - Fa.hold;
@@ -284,8 +288,8 @@ export class FireIceRun {
       }
       const B0 = this.burning;
       if (B0) { // a fire on a plug: it burns through in WIND.burn s unless the wind blows at you meanwhile
-        if (windAt(this.t).way < 0) { this.burning = null; this.backfire = this.t; ev.push({ kind: 'backfire', x: B0.cell.x, z: B0.cell.z }); }
-        else if (this.t - B0.t0 >= WIND.burn) { this.burning = null; this.burn(B0.cell, B0.th); }
+        if (windAt(this.windT).way < 0) { this.burning = null; this.backfire = this.t; this.help.miss('tunnel'); ev.push({ kind: 'backfire', x: B0.cell.x, z: B0.cell.z }); }
+        else if (this.windT - B0.t0 >= WIND.burn) { this.burning = null; this.burn(B0.cell, B0.th); if (!this.plugsLeft()) this.help.won('tunnel'); }
       }
       const inside = p.pos.x > T.x0 - 3 && p.pos.x < T.x1 + 5 && Math.abs(p.pos.z - T.z - 0.5) < 4;
       this.tunnelAway = inside ? 0 : this.tunnelAway + dt;
@@ -295,9 +299,10 @@ export class FireIceRun {
     const Fa = this.falls;
     if (Fa && this.fallsT != null) {
       const rows = this.fallsRows();
-      if (!this.meltSaid && this.t - this.fallsT > Fa.hold - 2) { this.meltSaid = true; ev.push({ kind: 'melting' }); }
+      if (!this.meltSaid && this.fallsNow - this.fallsT > Fa.hold - 2) { this.meltSaid = true; ev.push({ kind: 'melting' }); }
       Fa.cells.forEach(([x, y, z], k) => { if (k >= rows && w.get(x, y, z) === PROP) this.set(x, y, z, B.WATER); });
-      if (rows === 0) { this.fallsT = null; this.meltSaid = false; ev.push({ kind: 'thawed', what: 'falls' }); }
+      if (p.onGround && p.pos.y >= Fa.top + 0.9 && Math.abs(p.pos.x - Fa.x - Fa.w / 2) < Fa.w / 2 + 2) this.fallsUp = true; // (on top: step E's "got through")
+      if (rows === 0) { this.fallsT = null; this.meltSaid = false; if (this.fallsUp) this.help.won('falls'); else this.help.miss('falls'); this.fallsUp = false; ev.push({ kind: 'thawed', what: 'falls' }); }
     }
     // burnt holes in ice freeze over again (never round you)
     for (const [i, m] of [...this.melted]) if (this.t - m.t > MELT.refreeze && !p.overlapsBlock?.(m.x, m.y, m.z) && !p.overlapsBlock?.(m.x, m.y + 1, m.z)) {
@@ -314,6 +319,6 @@ export class FireIceRun {
     return ev;
   }
   info() {
-    return { burnt: this.burnt.size, frozen: this.frozen.size, falls: this.fallsT != null, fallsRows: this.fallsRows(), plugs: this.plugsLeft(), wind: windAt(this.t).way };
+    return { burnt: this.burnt.size, frozen: this.frozen.size, falls: this.fallsT != null, fallsRows: this.fallsRows(), plugs: this.plugsLeft(), wind: windAt(this.windT).way, help: this.help.info() };
   }
 }

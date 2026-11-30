@@ -579,7 +579,7 @@ class FireIce extends Piece {
     // flames
     this.fires = this.fires.filter(f => this.clock - f.t < (f.life ?? 1.1));
     let n = 0;
-    const lean = windAt(R.t).way;
+    const lean = windAt(R.windT).way;
     for (const f of this.fires) for (let k = 0; k < (f.roll ? 9 : 5) && n < 40; k++, n++) {
       if (f.tunnel) f.lean = lean;
       const a = this.clock - f.t, life = f.life ?? 1.1, s = Math.max(0.05, f.life ? 1 : 1 - a / life) * (0.7 + ((k * 0.37) % 0.6));
@@ -595,7 +595,7 @@ class FireIce extends Piece {
     // the wind: the windsock, the leaves and the streaks
     const T = w.fireice.tunnel;
     if (T && this.sock) {
-      const wind = windAt(R.t), way = wind.way, L = WIND_LOOK;
+      const wind = windAt(R.windT), way = wind.way, L = WIND_LOOK;
       const turning = way > 0 && wind.left < L.warn; // (about to stop and blow at you: the sock flaps hard)
       this.sockYaw = (this.sockYaw ?? 0) + (((way < 0 ? Math.PI : 0)) - (this.sockYaw ?? 0)) * Math.min(1, dt * 4);
       this.sock.rotation.set(0, this.sockYaw + (turning ? Math.sin(this.clock * 23) * 0.35 : 0), way === 0 ? -1.1 : -0.1 + Math.sin(this.clock * (turning ? 20 : 9)) * (turning ? 0.25 : 0.06));
@@ -701,14 +701,14 @@ class SlipPieces extends Piece {
     if (!this.run) return;
     const S = this.s.world.slip, R = this.run, me = this.game.player?.pos, far = (x, z) => !me || Math.hypot(me.x - x, me.z - z) > FAR;
     for (const e of R.log.splice(0)) this.event(e);
-    const run = S.run, bs = run ? (far(run.x, (run.z0 + run.z1) / 2) ? [] : bouldersAt(R.t)) : [];
+    const run = S.run, bs = run ? (far(run.x, (run.z0 + run.z1) / 2) ? [] : bouldersAt(R.runT)) : [];
     this.wheels.forEach((g, i) => { g.visible = i < bs.length; if (g.visible) { g.position.set(run.x + 0.5, run.g + 1.95, bs[i]); g.children.forEach(m => { m.rotation.x = bs[i] * 1.1; }); } });
     for (const w of this.fadedWalls) w.m.visible = !far(w.x, w.z);
     const M = S.smudge, mv = !far((M.x0 + M.x1) / 2, (M.z0 + M.room) / 2);
     this.smudge.forEach(({ z0, a, b, f, er }, k) => {
       for (const o of [a, b, f, er]) o.visible = mv;
       if (!mv) return;
-      const s0 = smudgeAt(k, R.t), x0 = M.x0, x1 = M.x1 + 1, y = M.g + 2.5, z = z0 + M.thick / 2;
+      const s0 = smudgeAt(k, R.smudgeT), x0 = M.x0, x1 = M.x1 + 1, y = M.g + 2.5, z = z0 + M.thick / 2;
       const la = Math.max(0.001, s0 - x0), lb = Math.max(0.001, x1 - (s0 + M.w));
       a.scale.x = la; a.position.set(x0 + la / 2, y, z);
       b.scale.x = lb; b.position.set(x1 - lb / 2, y, z);

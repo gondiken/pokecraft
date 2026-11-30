@@ -14,6 +14,7 @@
 //     you: puff, back to the start. Skill: walk in at the smudge's front edge and drift along with it while you cross; just walking
 //     straight in when it arrives leaves you behind in the ink.
 import { B } from './blocks.js';
+import { WaysHelp } from './wayshelp.js';
 
 export const PROP = B.HOUSE_PROP;
 export const CRACKED = [{ id: 'cracked1', x: 74, z: 12 }, { id: 'cracked2', x: 176, z: 62 }, { id: 'cracked3', x: 30, z: 20 }]; // rock lumps 6 x 6 x 4, the crack in the south face
@@ -120,38 +121,43 @@ export function fadedAt(world, x, y, z, t) {
 
 // The rules, one step after the player moved. -> events [{ kind: 'squished' | 'inked' | 'narrow' | 'solid' }]
 export class SlipRun {
-  constructor(world) { this.w = world; this.t = 0; this.log = []; this.push = 0; this.hits = 0; world.slipT = 0; }
+  constructor(world) { this.w = world; this.t = 0; this.log = []; this.push = 0; this.hits = 0; world.slipT = 0; this.help = new WaysHelp(); }
+  // step E: the Boulder Run's and the Sliding Smudge's own clocks (wayshelp.js: Easy / Hard and the kind help; = t on Normal with no misses)
+  get runT() { return this.help.clock('run', this.t); }
+  get smudgeT() { return this.help.clock('smudge', this.t); }
   get run() { return this.w.slip?.run; }
   get smudge() { return this.w.slip?.smudge; }
   // a body in the corridor (not in a nook) that a boulder meets
-  boulderHit(p, t = this.t) {
+  boulderHit(p, t = this.runT) {
     const R = this.run;
     if (!R || p.pos.x + p.halfW < R.x + 0.1 || p.pos.x - p.halfW > R.x + 0.9 || p.pos.z < R.z0 || p.pos.z > R.z1 + 1 || p.pos.y > R.g + 2.5) return false;
     return bouldersAt(t).some(bz => Math.abs(bz - p.pos.z) < 0.5 + p.halfW + 0.2);
   }
   step(p, dt) {
-    this.t += dt; this.w.slipT = this.t; // (world.fadedAt reads the smudges at this time)
+    this.t += dt; this.w.slipT = this.smudgeT; // (world.fadedAt reads the smudges at this time)
     const ev = [], w = this.w, ab = p.be?.abilities ?? [];
     const R = this.run;
     if (R && this.boulderHit(p)) { // rolled back to the foot of the run
       p.pos.set(R.x + 0.5, R.g + 1, R.z1 + 2.5); p.vel.set(0, 0, 0); p.squashed && p.unsquash?.(true);
-      ev.push({ kind: 'squished' }); this.hits++;
+      ev.push({ kind: 'squished' }); this.hits++; this.help.miss('run');
     }
+    if (R) { const top = p.pos.z < R.z0 - 1 && Math.abs(p.pos.x - R.x - 0.5) < 3; if (top && !this.runUp) this.help.won('run'); this.runUp = top; }
     // inside an inked wall whose smudge slid away: back to the start of the hall
     const M = this.smudge;
     if (M && p.pos.x > M.x0 - 0.3 && p.pos.x < M.x1 + 1.3 && p.pos.y < M.g + 4) {
       const lo = Math.floor(p.pos.x - p.halfW), hi = Math.floor(p.pos.x + p.halfW), zl = Math.floor(p.pos.z - p.halfW), zh = Math.floor(p.pos.z + p.halfW), y = Math.floor(p.pos.y + 0.1);
       let stuck = false;
-      for (let x = lo; x <= hi && !stuck; x++) for (let z = zl; z <= zh && !stuck; z++) { const th = w.things?.get(at(w, x, y, z)); if (th?.kind === 'ink' && !rubbed(th.wall, x, this.t)) stuck = true; }
-      if (stuck) { p.pos.set((M.x0 + M.x1) / 2 + 0.5, M.g + 1, M.z0 - 1.5); p.vel.set(0, 0, 0); ev.push({ kind: 'inked' }); }
+      for (let x = lo; x <= hi && !stuck; x++) for (let z = zl; z <= zh && !stuck; z++) { const th = w.things?.get(at(w, x, y, z)); if (th?.kind === 'ink' && !rubbed(th.wall, x, this.w.slipT)) stuck = true; }
+      if (stuck) { p.pos.set((M.x0 + M.x1) / 2 + 0.5, M.g + 1, M.z0 - 1.5); p.vel.set(0, 0, 0); ev.push({ kind: 'inked' }); this.help.miss('smudge'); }
     }
+    if (M) { const inRoom = p.pos.z > SMUDGE.room + 0.5 && p.pos.x > M.x0 - 1 && p.pos.x < M.x1 + 2; if (inRoom && !this.smRoom) this.help.won('smudge'); this.smRoom = inRoom; }
     // walking into a crack or a faded wall you cannot go through: why, once (after a moment of pushing)
-    const wi = walkedIntoWall(w, p, this.t);
+    const wi = walkedIntoWall(w, p, this.w.slipT);
     if (wi && !ab.includes(wi.needs)) { this.push += dt; if (this.push > 0.3) { ev.push({ kind: 'heavy', what: wi.kind }); this.push = -9; } } else if (!wi) this.push = 0;
     this.log.push(...ev); if (this.log.length > 64) this.log.splice(0, this.log.length - 64);
     return ev;
   }
-  info() { return { boulders: bouldersAt(this.t).map(z => +z.toFixed(1)), hits: this.hits, smudges: (this.smudge?.walls ?? []).map((_, k) => +smudgeAt(k, this.t).toFixed(2)) }; }
+  info() { return { boulders: bouldersAt(this.runT).map(z => +z.toFixed(1)), hits: this.hits, smudges: (this.smudge?.walls ?? []).map((_, k) => +smudgeAt(k, this.smudgeT).toFixed(2)), help: this.help.info() }; }
 }
 // walking into a crack (your head bumps the stone over it) or a faded wall
 function walkedIntoWall(world, p, t) {

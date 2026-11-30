@@ -785,7 +785,7 @@ export default async function ({ browser, base, t }) {
         return await new Promise(res => {
           const t0 = performance.now();
           const go = () => {
-            p.keys = step(M.bouldersAt(run.t));
+            p.keys = step(M.bouldersAt(run.runT ?? run.t));
             if (p.pos.z < R.z0 - 1 || performance.now() - t0 > 400000) { p.keys = {}; res({ z: p.pos.z, hits: run.hits }); } else requestAnimationFrame(go);
           };
           go();
@@ -831,7 +831,7 @@ export default async function ({ browser, base, t }) {
         return await new Promise(res => {
           const t0 = performance.now();
           const go = () => {
-            const T = run.t, z = p.pos.z, k = M.walls.findIndex(z0 => z < z0 + M.thick + 0.8);
+            const T = run.smudgeT ?? run.t, z = p.pos.z, k = M.walls.findIndex(z0 => z < z0 + M.thick + 0.8);
             const steer = (x, zz) => { p.yaw = Math.atan2(-(x - p.pos.x), -(zz - p.pos.z)); };
             p.keys = {};
             if (k < 0) { steer((M.x0 + M.x1) / 2 + 0.5, M.room + 1.5); p.keys.KeyW = true; }

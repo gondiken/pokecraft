@@ -7,6 +7,7 @@
 //   the outside push you on: the straight line is the slow one. Fliers stay over water (a flier cannot go under), and the roof is glass.
 // The gate opens again for you while you are in the grotto (the way back out).
 import { B } from './blocks.js';
+import { WaysHelp } from './wayshelp.js'; // (step E: the gate's clock: Easy / Hard and the kind help)
 
 export const SLUICE = {
   pond: { x0: 124, x1: 132, z0: 82, z1: 90, floor: 5, top: 9 },  // water y floor + 1 .. top (you float at top + 1)
@@ -75,23 +76,24 @@ export function buildSluice(world, put) {
 // The rules after the player moved. set(x, y, z, id) changes a block (LiveCells in the game: never shut on the player). -> events
 // [{ kind: 'open' | 'shutting' | 'shut' | 'through' }]
 export class SluiceRun {
-  constructor(set) { this.set = set; this.t = 0; this.off = null; this.shown = -1; this.through = false; this.wasOn = false; }
+  constructor(set) { this.set = set; this.t = 0; this.off = null; this.shown = -1; this.through = false; this.wasOn = false; this.help = new WaysHelp(); }
+  get now() { return this.help.clock('sluice', this.t); } // (step E: the gate's own clock; = t on Normal with no misses)
   step(p, dt) {
     this.t += dt;
     const ev = [], on = onPlate(p.pos), inside = inGrotto(p.pos);
     if (on) { if (!this.wasOn) ev.push({ kind: 'open' }); this.off = null; }
-    else if (this.wasOn) { this.off = this.t; ev.push({ kind: 'shutting' }); }
+    else if (this.wasOn) { this.off = this.now; this.tried = true; ev.push({ kind: 'shutting' }); }
     this.wasOn = on;
-    let shut = this.off == null ? (on ? 0 : 3) : rowsShut(this.t - this.off);
+    let shut = this.off == null ? (on ? 0 : 3) : rowsShut(this.now - this.off);
     if (inside) shut = 0; // (the way back out)
     if (shut !== this.shown) {
       for (const [x, y, z] of gateCells(3)) this.set(x, y, z, B.WATER);
       for (const [x, y, z] of gateCells(shut)) this.set(x, y, z, B.STONE_BRICKS);
-      if (shut === 3 && this.shown >= 0 && this.shown < 3) ev.push({ kind: 'shut' });
+      if (shut === 3 && this.shown >= 0 && this.shown < 3) { ev.push({ kind: 'shut' }); if (this.tried && !inside) { this.tried = false; this.help.miss('sluice'); } } // (step E: shut before you got through = a miss)
       this.shown = shut;
     }
-    if (inside && !this.through) { this.through = true; ev.push({ kind: 'through' }); }
+    if (inside && !this.through) { this.through = true; this.help.won('sluice'); ev.push({ kind: 'through' }); }
     return ev;
   }
-  get since() { return this.off == null ? null : this.t - this.off; }
+  get since() { return this.off == null ? null : this.now - this.off; }
 }

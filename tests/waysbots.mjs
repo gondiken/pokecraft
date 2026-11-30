@@ -42,6 +42,8 @@
 //          bowl, nobody else; the Glass Maze: cell by cell, waiting for each shutter always, straight at the cup / cutting corners never.
 //   rewind: the clock huts and the clock plank: a time creature (Flipsand, Pendulo) turns the door / plank back and gets in / across,
 //          nobody else (a sprinter neither); the Clock Bridge: see bridgeBrain.
+//   step E (src/wayshelp.js): the rows run with misses never helping (on Normal exactly as before step E); PC_DIFFICULTY=easy|hard runs
+//          every place at that level, WAYS_KIND=max with the most kind help from the first try: naive still never, skilled still always.
 //   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind,charm, WAYS_ROWS=...)
 import { wobbleEnv } from './wobblenode.mjs';
 import { hutBrain, walkBrain, hushBrain } from './sneaksensebrains.mjs'; // (Sneak and Sense: shared with the spec, which plays them in the page)
@@ -485,7 +487,7 @@ function tunnelBrain(skilled) {
     const sx = next - 1.6;
     if (p.pos.x < sx - 0.3) { steer(p, sx, T.z + 0.5); return { KeyW: true }; }
     lookAtCell(p, next, T.g + 1, T.z); p.pitch -= 0.2;
-    const wind = E.F.windAt(R.t);
+    const wind = E.F.windAt(R.windT);
     if (st.n % 6 === 0 && (!skilled || (wind.way > 0 && wind.left > E.F.WIND.burn + 0.2))) pressFire(E, tr); // (skilled: light it as the windsock swings in)
     return {};
   };
@@ -598,8 +600,14 @@ const intoBrain = (to) => (E) => { steer(E.player, to[0], to[1]); return { KeyW:
 export { runBrain as __runBrain };
 function runBrain(skilled) {
   return (E, tr, t, st) => {
-    const p = E.player, R = E.w.slip.run, z = p.pos.z, bs = E.M.bouldersAt(tr.slip.t);
+    const p = E.player, R = E.w.slip.run, z = p.pos.z, bs = E.M.bouldersAt(tr.slip.runT);
     if (!skilled) { steer(p, R.x + 0.5, R.z0 - 2); return { KeyW: true }; }
+    if (tr.slip.hits !== (st.hits ?? 0)) { st.hits = tr.slip.hits; st.mode = 'wait'; } // (squished: back at the foot, wait again; step E's slower boulders can catch a dash)
+    const rate = tr.slip.help.rate('run');
+    if (rate !== 1 && st.mode === 'wait') { // (step E, not on Normal: the boulders run slower or faster; a person also watches the top for the next one, so look ahead over the dash)
+      const next = [...R.nooks].sort((a, b) => b - a).find(n => n + 1 < z - 0.6), goal = next == null ? R.z0 - 2 : next + 1, v = p.ride?.speed ?? 4.3;
+      for (let s = 0; s <= (z - goal) / v + 0.6; s += 0.05) { const me = Math.max(goal, z - v * Math.max(0, s - 0.3)); if (E.M.bouldersAt(tr.slip.runT + s * rate).some(b => Math.abs(b - me) < 1.6)) return {}; }
+    }
     return runStep(p, R, bs, st);
   };
 }
@@ -646,7 +654,7 @@ export async function runSqueeze({ fps = [60, 20], tries = 6 } = {}) {
 export { smudgeBrain as __smudgeBrain };
 function smudgeBrain(skilled) {
   return (E, tr, t, st) => {
-    const p = E.player, M = E.w.slip.smudge, T = tr.slip.t, z = p.pos.z;
+    const p = E.player, M = E.w.slip.smudge, T = tr.slip.smudgeT, z = p.pos.z;
     const k = M.walls.findIndex(z0 => z < z0 + M.thick + 0.8);
     if (k < 0) { steer(p, (M.x0 + M.x1) / 2 + 0.5, M.room + 1.5); return { KeyW: true }; }
     const z0 = M.walls[k], c = E.M.smudgeAt(k, T) + M.w / 2, inWall = z > z0 - 0.35;
@@ -1384,6 +1392,12 @@ export async function runCharm({ fps = [60, 20], tries = 6 } = {}) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  // step E (wayshelp.js): the rows run with misses never helping, so on Normal they print exactly what they printed before step E.
+  // PC_DIFFICULTY=easy|hard: every place at that level (naive still never, skilled still always). WAYS_KIND=max: every place starts with
+  // the most kind help (6 misses in a row) and misses help (with PC_DIFFICULTY=easy: the easiest the game ever gets).
+  const { WAYS_HELP } = await import('../src/wayshelp.js');
+  if (process.env.PC_DIFFICULTY) console.log(`level: ${(await import('../src/difficulty.js')).setDifficulty(process.env.PC_DIFFICULTY).label}`);
+  if (process.env.WAYS_KIND === 'max') { WAYS_HELP.misses = true; WAYS_HELP.start = 6; console.log('kind help: the most from the first try'); } else WAYS_HELP.misses = false;
   const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind,charm').split(',');
   const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, grow: runGrow, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm }, problems = [];
   for (const w of which) { const a = await runs[w](); for (const [k, v] of Object.entries(a.out)) console.log(k.padEnd(24), JSON.stringify(v)); problems.push(...a.problems); }

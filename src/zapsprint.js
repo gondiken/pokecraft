@@ -22,6 +22,7 @@
 //       for only GATE_FULL s; its lamps go dark from the mouth toward the gate (the dark chases you). Zap it, Swap to a sprinter at once,
 //       sprint down the lane before the dark reaches the gate. The zapper alone, walking, or swapping late never makes it.
 import { B } from './blocks.js';
+import { WaysHelp } from './wayshelp.js';
 
 export const PROP = B.HOUSE_PROP; // (solid, never drawn: a model shows a door, a gate, a coil, a fan's grate)
 export const TOP = 31;            // the sky things' floor block: you stand at 32, over the wings' cloud ceiling (FLY_CEILING 26) and its puffs
@@ -186,6 +187,7 @@ export function fanLift(world, p) {
 export class ZapSprintRun {
   constructor(world, set) {
     this.w = world; this.set = set; this.t = 0; this.events = []; this.log = []; this.counts = {}; // (counts: every event kind so far, for tests)
+    this.help = new WaysHelp(); // (step E: the Spark Gate's charge and the Tumble Run's collapse run at the place's rate: Easy / Hard and the kind help)
     const Z = world.zapsprint;
     this.machines = (Z?.machines ?? []).map(m => ({ m, c: 0, on: null }));
     this.tumbles = (Z?.tumbles ?? []).map(d => ({ d, t0: null, front: -1, done: null, fallen: 0, armed: false }));
@@ -207,7 +209,7 @@ export class ZapSprintRun {
     if (th?.kind !== 'coil') return false;
     if (!(abilities || []).includes('zap')) { this.events.push({ kind: 'heavy', what: 'coil' }); return true; }
     const s = this.machine(th.machine);
-    s.c = s.m.full;
+    s.c = s.m.full; if (s.m.kind === 'gate') s.tried = true;
     this.events.push({ kind: 'zapped', id: s.m.id, x: cell.x, y: cell.y, z: cell.z });
     return true;
   }
@@ -237,7 +239,10 @@ export class ZapSprintRun {
     const ev = this.events; this.events = [];
     const w = this.w, pos = p.pos;
     // machines run down
-    for (const s of this.machines) if (s.c > 0) { s.c = Math.max(0, s.c - dt); if (s.c === 0) ev.push({ kind: 'rundown', id: s.m.id }); }
+    for (const s of this.machines) if (s.c > 0) {
+      s.c = Math.max(0, s.c - (s.m.kind === 'gate' ? dt * this.help.rate(s.m.id) : dt)); // (step E: the Spark Gate drinks its charge at the place's rate)
+      if (s.c === 0) { ev.push({ kind: 'rundown', id: s.m.id }); if (s.tried && !s.inside) { s.tried = false; this.help.miss(s.m.id); } }
+    }
     // slam plates: standing on one opens its door (again)
     for (const s of this.slams) {
       const [px, pz] = s.h.plate;
@@ -248,9 +253,10 @@ export class ZapSprintRun {
     for (const T of this.tumbles) {
       const d = T.d;
       if (inBox(T.d.span, pos, 3) && pos.y >= TOP + 0.9) T.armed = true;
-      if (T.t0 == null && T.done == null && T.d.index.has(below)) { T.t0 = this.t; T.fallen = 0; ev.push({ kind: 'tumble', id: d.id }); }
+      const now = d.id === 'tumblerun' ? this.help.clock(d.id, this.t) : this.t; // (step E: the Tumble Run's own clock; = t on Normal with no misses)
+      if (T.t0 == null && T.done == null && T.d.index.has(below)) { T.t0 = now; T.fallen = 0; ev.push({ kind: 'tumble', id: d.id }); }
       if (T.t0 != null) {
-        T.front = TUMBLE.speed * (this.t - T.t0 - TUMBLE.delay);
+        T.front = TUMBLE.speed * (now - T.t0 - TUMBLE.delay);
         for (const c of d.cells) if (c[4] < T.front - 0.5 && w.get(c[0], c[1], c[2]) !== B.AIR) { this.set(c[0], c[1], c[2], B.AIR); T.fallen++; ev.push({ kind: 'crumble', x: c[0], y: c[1], z: c[2], id: d.id }); }
         if (T.front > d.len + 1) { T.t0 = null; T.done = this.t; T.front = -1; }
       }
@@ -262,12 +268,13 @@ export class ZapSprintRun {
         T.armed = false;
         const [bx, bz, yaw] = d.back;
         pos.set(bx, TOP + 1, bz); p.vel.set(0, 0, 0); p.yaw = yaw; p.climbing = false; p.dash = 0;
-        ev.push({ kind: 'puffed', id: d.id });
+        ev.push({ kind: 'puffed', id: d.id }); if (d.id === 'tumblerun') this.help.miss(d.id);
       }
+      if (d.id === 'tumblerun' && d.islet && inBox(d.islet, pos) && pos.y >= TOP + 0.9) this.help.won(d.id); // (across: the misses start again)
     }
     this.apply(p);
     for (const s of this.slams) if (inBox(s.h.room, pos) && pos.y < s.h.g + 3 && !s.inside) { s.inside = true; ev.push({ kind: 'through', id: s.h.id }); } else if (!inBox(s.h.room, pos)) s.inside = false;
-    for (const s of this.machines) if (s.m.kind === 'gate' && inBox(s.m.room, pos) && pos.y < s.m.g + 3 && !s.inside) { s.inside = true; ev.push({ kind: 'through', id: s.m.id }); } else if (s.m.room && !inBox(s.m.room, pos)) s.inside = false;
+    for (const s of this.machines) if (s.m.kind === 'gate' && inBox(s.m.room, pos) && pos.y < s.m.g + 3 && !s.inside) { s.inside = true; s.tried = false; this.help.won(s.m.id); ev.push({ kind: 'through', id: s.m.id }); } else if (s.m.room && !inBox(s.m.room, pos)) s.inside = false;
     for (const e of ev) this.counts[e.kind] = (this.counts[e.kind] ?? 0) + 1;
     this.log.push(...ev); if (this.log.length > 96) this.log.splice(0, this.log.length - 96);
     return ev;

@@ -776,3 +776,47 @@ drop Freeze and fold Lift into Mind's Sense.
      are the hard part, and a cross press makes it need one more heart. Too hard for your son, or right? (Easy could give longer looks in
      step E.)
   2. When a grumpy creature is charmed it just steps aside. Would you like it to follow you for a while, or give a little present too?
+
+*Step E (part): Easy / Normal / Hard and the kind help for the ability skill places* (`src/wayshelp.js`; wired into sluice.js,
+fireice.js, slipthrough.js, zapsprint.js; drawn by wobblelive.js from the same clocks; spec `difficulty` checks the clocks in Node):
+- **One lever for every place: the place's own clock.** Each skill place reads the time of its hazards (the Bramble Tunnel's wind and a
+  plug's burn, the Frozen Falls' hold and melt, the Boulder Run's boulders, the Sliding Smudge's patches, the Sluice Gate's shutting, the
+  Spark Gate's charge, the Tumble Run's collapse) through `WaysHelp.clock(id, t)`, which runs at `kindHelp(misses).slow`. So the level
+  comes in through the SAME table every Picture World game reads (`Difficulty.skill`: Easy 6 % slower from the first try, up to 16 % with
+  misses; Hard 5 % faster) and the kind help after misses in a row (2 % a miss after two, at most 10 %). A miss = the place's own "back to
+  the start" (a backfire, squished, inked in, puffed off the Tumble Run, the gate shut before you got through, the falls thawed before you
+  got up); getting through starts the misses again. A slower world only gives a child more time to see and react; what to do never
+  changes. Normal with no misses = the run's own clock, bit for bit (all old `node tests/waysbots.mjs` rows identical, timings too).
+- **The edge places: the Tumble Run and the Spark Gate only get faster on Hard, never slower** (`WAYS_EDGE`). Measured: a Tumble Run
+  only 6 % slower (Easy) let a bunny-hopper across (1 of 6 at 20 fps), at 16 % 4-5 of 6, and "late" / "early" jumpers always; a Spark
+  Gate charge 16 % longer let the slow runner through 6 of 6. Their skill is the race itself, like Shield Up! / Bumper Cars in kindhelp.js.
+- **Puzzles have no clock: the Warm-or-Cold Dig and the Ball Garden stay the same on every level** (like the Portal House and the Giant
+  House). A sixth dig on Easy would have let random digging find the key more often.
+- **Not done tonight** (out of time; the same pattern fits each): the Geode Drop, the Sunflower Steps, the Lantern Walk, the Echo Path,
+  the Glass Maze, the Clock Bridge, the Goat Lane. Each needs its clock read where its run uses `this.t` (and the drawing / bots too),
+  its miss and its win; the Tumble-Run kind of check (does a slower clock let the naive bot win?) decides if it is an edge place. Also
+  not done: a slow "kid" bot row per place at Easy, and "Where to go" rows (skipped on purpose: "discovery first, none marked").
+- Bots (`node tests/waysbots.mjs`: misses never help, so the rows are the old ones; `PC_DIFFICULTY=easy|hard`, `WAYS_KIND=max` = the
+  most kind help from the first try; every row naive 0 / skilled all at 60 and 20 fps; the times are the skilled bot's first win at 60 fps):
+
+  | place | Normal | Easy | Easy + most help (16 % slower) | Hard | Hard + most help |
+  | --- | --- | --- | --- | --- | --- |
+  | Windy Bramble Tunnel (skilled / lighting at once) | 8/8 18.4 s / 0 | 8/8 19.5 / 0 | 8/8 21.6 / 0 | 8/8 17.7 / 0 | 8/8 19.3 / 0 |
+  | Frozen Falls (freeze + swap / wait 4 s first) | 4/4 / 0 | 4/4 / 0 | 4/4 / 0 | 4/4 / 0 | 4/4 / 0 |
+  | Boulder Run (crack to crack / straight up) | 6/6 9.5 / 0 | 6/6 10.1 / 0 | 6/6 11.1 / 0 | 6/6 9.2 / 0 | 6/6 10.0 / 0 |
+  | Sliding Smudge (drift with the patch / straight in) | 6/6 18.3 / 0 | 6/6 18.9 / 0 | 6/6 13.6 / 0 | 6/6 18.0 / 0 | 6/6 18.7 / 0 |
+  | Sluice Gate (jets / straight through the kelp) | 6/6 / 0 | 6/6 / 0 | 6/6 / 0 | 6/6 / 0 | 6/6 / 0 |
+  | Spark Gate (edge: skilled / slow runner) | 6/6 / 0 | same | same | 6/6 / 0 | same as Normal |
+  | Tumble Run (edge: skilled, kid / bunny-hop) | 6/6, 6/6 / 0 | same | same | 6/6, 6/6 / 0 | same as Normal |
+
+  The skilled Boulder Run bot learned two things a person does: after being squished it waits at the foot again, and (only off Normal,
+  so the old rows stay) it watches the top for the next boulder over its whole dash.
+- Choices: the level through `Difficulty.skill` + kind help (one table already there) instead of a new `Difficulty.ways` table or
+  `EASY_GAMES` entries (dropped: sixteen hand-tuned entries for places the owner has not played yet); a slower clock instead of per-place
+  levers (longer windows, slower hazards) because it is one rule, keeps every closed form (wind, boulders, smudges) as it is and the
+  drawings follow by themselves; misses per place, not per run file.
+- Question for the owner:
+  1. On Easy the ability places run a little slower (the wind in the Bramble Tunnel, the boulders in the Boulder Run, the inky walls'
+     patches, the Sluice Gate shutting), and a bit slower again after a few misses. The Tumble Run (the collapsing cloud bridge with
+     hurdles) and the Spark Gate (the lane you sprint down before the big gate closes) stay as on Normal on Easy, because slower let the
+     wrong way win. Is that right for your son, or should those two get some other help on Easy?
