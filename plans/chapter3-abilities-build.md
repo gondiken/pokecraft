@@ -499,3 +499,66 @@ drop Freeze and fold Lift into Mind's Sense.
      while the bridge falls behind you the right kind of hard, or should the hurdles be fewer on Easy (step E)?
   2. The Spark Gate (a long glass-roofed stone lane with lamps along its wall, Bumpy Hills west): zap, swap, sprint in 3 s. Fun with the
      swap, or would you rather Zap had a place of its own that needs no second creature?
+
+*Pair 2: Grow + Heal* (`src/growheal.js`; built by wayland.js `waysLand`, stepped by `Trials` (`GrowHealRun`), drawn by wobblelive.js
+`GrowHeal`; a sunflower's head is a duck-typed `carry`, `FlowerSeat`):
+- **Grow (Grass): one rule.** Stone with a green mossy **seam** (things.js kind `seam`) splits when a growing creature looks at it and presses
+  the big button ("Grow!"): little roots creep into the seam and after 0.4 s the whole piece the seam runs round falls open in two halves.
+  It closes again once you are 16 blocks away (the world heals). Anyone else: no word, a press says once "A mossy seam! Only a growing
+  creature can split it." A seam is closed stone with a bright green line and little leaves on it; Squeeze's cracks stay open gaps with
+  ink round them, and Grow does not touch them (so Squeeze is never made pointless).
+- **Grow, natural spots** (each with a chest): two **geodes** (Bumpy Hills x 106, z 36 and the far east x 206, z 62: a big round grey stone
+  egg, a green seam over its top; split, the halves fall apart and there are purple crystals round a chest inside) and the **grotto**
+  (Bumpy Hills' far north-west, x 20, z 3: a rock lump whose door is a stone slab with a green zigzag seam; split, it opens in two).
+- **Grow, the deeper place: the Geode Drop** (Bumpy Hills, x 78..92, z 58, just south-east of the Spark Gate): a tall ice cliff (up to y 37,
+  over the cloud layer; nobody grips ice) with rows of wooden pegs on its face. Geodes (small stone eggs with a green ring) drop out of three
+  holes at its top in turn and bounce down the pegs, left or right at each, into the gutter at its foot. Split one before it lands and
+  its green gem flies into one of five sockets low on the cliff; one that lands ("Plop!") empties them. Five in a row opens the glass case
+  (east of the cliff) with the chest. They come faster with each gem (2.6 s apart down to 1.5). Skill: aim at a moving target in time
+  (roots take a moment, so a geode nearly in the gutter is too late) and keep under the lowest one. Only the lowest few rows are in reach
+  from the ground.
+- **Heal (Pixie, Cozy, Food): one rule.** A grey, wilted flower (kind `wilted`, or a giant sunflower) comes back to colour when a healer looks
+  at it and presses the big button ("Heal!") and does its job again; it stays well for a while, its petals fall one by one so you see the
+  time run out, then it wilts again (a door never shuts on you). Only a grey thing can be healed: a flower in colour needs nothing.
+- **Heal, natural spots** (each with a chest): two **bud huts** (plank cottages with a leaf roof, Bumpy Hills x 151, z 117 beside the Drip
+  Tower and x 198, z 12: the doorway is a tall grey drooping bud; healed it folds open in pink petals, 12 s) and the **hollow tree**
+  (x 138, z 125, by the meadow's north edge: a log trunk with a leafy crown, its door a wilted flower curtain that opens in lilac).
+- **Heal, the deeper place: the Sunflower Steps** (Bumpy Hills, x 44..57, z 52, just south of the Spark Gate's west half): three giant grey
+  sunflowers, their drooping heads at 11, 20 and 29, and an ice pillar with the chest on top (y 42). Heal the first (you stand on its head
+  on the ground): its stem stands up and the flat head lifts you 3 blocks a second to its top (14 up), stays 2 s, then droops and you slide
+  off. Each next head is out of reach from the ground and from the top of the one before, so you must heal it on the way up: too early and
+  it stays above you all the way (it rises as fast as you do); too late and yours wilts before it gets to you; **heal it when you are level
+  with it** and you rise side by side and just hop across. From the last head, hop onto the pillar. Skill: timing while riding (and a
+  hop). A winged healer sinks over the cloud layer, so it heals a bit later and drops onto the next head.
+- **Bots** (the real Player in Node, 60 · 20 fps; `node tests/waysbots.mjs`, `WAYS_PLACES=grow,heal`; every old row unchanged):
+
+  | Place | skilled | naive with the ability | without it |
+  | --- | --- | --- | --- |
+  | Geodes, grotto (Grow) | Sproutle, Bloomora | (no skill) | never (12 kinds incl. Heal, Fly, Climb, Dig, Push, Burn, Zap, on foot) |
+  | Geode Drop | following the lowest geode 8/8 · 8/8 (14 s), Bloomora too, a winged Grow guardian 8/8; a kid 0.35 s late and 0.25 off 8/8 · 8/8 | pressing E at one spot 0/8 · 0/8 (about 100 land), sweeping the cliff 0, a winged guardian mashing under a hole 0 | Snugbun, Tightropa, Scalewing, Ampup, on foot: 0 |
+  | Bud huts, hollow tree (Heal) | Snugbun, Bitesize, Twinklet | (no skill) | never (11 kinds) |
+  | Sunflower Steps | healing when level 6/6 · 6/6 (12 s), Bitesize too, Twinklet (flying) 6/6; a bit late 6/6 | healing as soon as it can be 0 (Twinklet too), waiting for the top 0 | Sproutle, Tightropa, Scalewing, Vroomlet, on foot: 0 |
+
+- **Spec `ways`:** new parts `grow`, `heal`, `growipad` (real keys; key events through the game for the Drop and the Steps' relay; an
+  emulated iPad with taps on the action button, Swap and a tumbling geode), and `bots` runs `runGrow` / `runHeal`. Screenshots in
+  `plans/chapter3/grow-heal/`.
+- **Choices** (each with what I dropped):
+  - *Grow acts on its own seams, not on Squeeze's cracks.* Widening the cracks so anyone walks in would have made Squeeze pointless.
+  - *One rule for Grow: split.* No vine bridges or vine ladders (a second rule); the brief's "steer the roots along a crack" idea was dropped
+    because it is the Sketchbook's Draw! (steering a line by where you face) again.
+  - *The Geode Drop is a moving-target game*, new in chapter 3 (shooting gallery with bouncing paths). Dropped: rolling geodes down a gully
+    (looked like the Boulder Run), one-root-at-a-time (an extra rule; the five-in-a-row and the three holes already stop mashing).
+  - *The three holes take turns in a shuffled order* (never the same one more than twice running): a winged guardian with Grow hovering at
+    the cloud layer could reach the straight fall under a hole; with one random hole it won by mashing there 1 time in 16.
+  - *The cliff is ice*: growers climb (Grass has Climb), and on a stone cliff a climber could hang by the holes and split every geode the
+    moment it appears. The pegs are only drawn (nothing to stand on).
+  - *Healed plants wilt again after a while* (like Zap's charge), not "when you are away": the Steps need it. Doors 12 s, never on you.
+  - *Heal does not touch scribbled creatures* (Charm has the same types and "a grumpy creature" is Charm's), and leaves the patches alone.
+  - *The sunflowers are drawn, nothing solid*: if the wilted heads were blocks you could drop from one flower's top onto the next wilted head
+    and heal it there (no timing). Heads are platforms you ride (a `carry`), walk on, and hop off with Jump; walking off the edge drops you.
+  - *Natural Heal spots are doors* (bud huts, a hollow tree) rather than a single sunflower lift, which would have been Zap's fan again.
+  - *The Sunflower Steps sit away from (60, 60)*: the spec's `tries` helper uses that spot as "far away".
+- Questions for the owner:
+  1. The Sunflower Steps (Bumpy Hills west, three giant grey sunflowers and a tall ice pillar): "heal the next one when you are level with
+     it" is the trick. Is it clear enough just by watching the first try go wrong, or should the next flower's head glow when it is just right?
+  2. The Geode Drop (a tall ice cliff with pegs, stone eggs bouncing down): five in a row, getting faster. Right for your son, or four on Easy?

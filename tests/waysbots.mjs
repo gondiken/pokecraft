@@ -31,7 +31,14 @@
 //          always gets up, walking straight up never, nobody without Squeeze.
 //   pass:  every pencil house: a ghostly creature (Flipsy, Dream; Wispurr, Ghost) walks through its faded wall, nobody else (a climber
 //          finds nothing to hold on it); the Sliding Smudge: drifting with each patch always, walking straight in never.
-//   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass, WAYS_ROWS=...)
+//   zap / sprint (night 2026-11-29/30, pair 1): see runZap / runSprint.
+//   grow (pair 2): every geode and the grotto: a grower (Sproutle, Bloomora) splits the seam and walks in, nobody else; the Geode Drop:
+//          following the lowest geode and splitting it always gets five in a row (a winged Grow guardian too), pressing at one spot,
+//          sweeping the cliff, or a winged guardian under a hole never; nobody without Grow.
+//   heal:  every bud hut and the hollow tree: a healer (Snugbun, Bitesize, Twinklet) brings the door back and walks in, nobody else; the
+//          Sunflower Steps: healing the next flower when level with it and hopping across always gets up to the pillar (Twinklet too,
+//          sinking onto the next over the clouds), healing it as soon as it can be or waiting for the top never; nobody without Heal.
+//   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal, WAYS_ROWS=...)
 import { wobbleEnv } from './wobblenode.mjs';
 
 const RIDE = { // riding.js RIDE
@@ -862,9 +869,170 @@ export async function runSprint({ fps = [60, 20], tries = 6 } = {}) {
   return { problems, out };
 }
 
+/* ---- Grow and Heal (step D, night 2026-11-29/30, src/growheal.js) ---- */
+export async function growSetup() {
+  const E = await zapSetup(), GH = await import('../src/growheal.js'), b = id => E.C.bodyOf(id, E.S.SPECIES[id]);
+  E.GH = GH;
+  Object.assign(E.B, { grower: b('sproutle'), grower2: b('bloomora'), healer: b('snugbun'), food: b('bitesize'), pixie: b('twinklet') }); // (Grass: Climb + Grow; Cozy / Food: Heal; Pixie: Fly + Heal)
+  E.B.flyGrow = { ...E.B.flier, abilities: ['fly', 'grow'] };   // (a guardian with wings that chose Grow on the drawing board)
+  return E;
+}
+const pressGH = (E, tr) => tr.growheal.use(E.player, E.player.be?.abilities ?? []);
+// a stone with a seam (a geode, the grotto's slab): walk up, look at it, tap until it splits, walk in to the chest
+function seamBrain(stand, look, inside) {
+  return (E, tr, t, st) => {
+    const p = E.player;
+    st.n = (st.n ?? 0) + 1;
+    if (!st.split) {
+      const k = walkTo(p, stand[0], stand[1], 0.25);
+      if (k) return k;
+      p.lookAt({ x: look[0], y: look[1], z: look[2] });
+      if (st.n % 6 === 0) pressGH(E, tr);
+      if (tr.growheal.log.some(e => e.kind === 'split')) st.split = true;
+      if (t > 4 && !st.split) { st.split = true; st.gaveUp = true; } // (anyone else: then just walk at it)
+      return {};
+    }
+    return walkTo(p, inside[0], inside[1], 0.2) ?? {};
+  };
+}
+export async function runGrow({ fps = [60, 20], tries = 8 } = {}) {
+  const E = await growSetup(), problems = [], out = {}, B = E.B, GH = E.GH, G = E.w.growheal;
+  const growers = { grower: B.grower, bloomora: B.grower2 };
+  const without = { healer: B.healer, pixie: B.pixie, zapper: B.zapper, sprinter: B.sprinter, flier: B.flier, digger: B.digger, pusher: B.pusher, burner: B.burner, freezer: B.freezer, squeezer: B.squeezer, passer: B.passer, onFoot: null };
+  // the geodes and the grotto
+  for (const S of G.seams) {
+    const geode = S.kind === 'geode', cx = S.cells[0][0], cz = S.cells[0][2], g = S.g;
+    const q = geode ? GH.GEODES.find(o => o.id === S.id) : GH.GROTTO;
+    const stand = geode ? [q.x + 1.5, q.z + 4.6] : [q.x + 7.3, q.z + 2.5], look = geode ? [q.x + 1.5, g + 2, q.z + 2.98] : [q.x + 5.98, g + 1.6, q.z + 2.5];
+    const chest = geode ? [q.x + 1.5, q.z + 1.5] : [q.x + 1.5, q.z + 1.5], inside = geode ? [q.x + 1.5, q.z + 2.6] : [q.x + 2.5, q.z + 2.5];
+    const won = E2 => { const P = E2.player.pos; return Math.hypot(P.x - chest[0], P.z - chest[1]) < 1.6 && P.y < g + 2.2; };
+    for (const [name, body] of Object.entries({ ...growers, ...without })) for (const f of fps) {
+      const start = geode ? [q.x + 1.5, g + 1, q.z + 6.5] : [q.x + 8.8, g + 1, q.z + 2.5];
+      const res = play(E, { body, start, yaw: geode ? 0 : Math.PI / 2, phase: 0, fps: f, secs: 12, brain: seamBrain(stand, look, inside), won });
+      out[`${S.id}.${name}@${f}`] = res.won;
+      if (growers[name] ? !res.won : res.won) problems.push(`${S.id}: ${name} at ${f} fps ${res.won ? 'got in' : 'did not get in'}`);
+    }
+    void cx; void cz;
+  }
+  // the Geode Drop: split five in a row (the case opens)
+  const D = G.drop, eyeTo = (p, c) => Math.hypot(c.x - p.eyePos.x, c.y - p.eyePos.y, c.z - p.eyePos.z);
+  const live = (tr, E2) => tr.growheal.geodes.filter(q => !q.split && q.root == null).map(q => ({ q, c: GH.geodeAt(q.plan, tr.growheal.t - q.t0) })).filter(o => o.c);
+  const dropBrain = (kind, i) => (E2, tr, t, st) => {
+    const p = E2.player, R = tr.growheal;
+    st.n = (st.n ?? 0) + 1;
+    if (st.n === 1) R.nextN = i * 37; // (each try another run of geodes)
+    const fly = kind.startsWith('fly'), mover = kind === 'skilled' || kind === 'kid' || kind === 'flySkilled';
+    const L0 = live(tr, E2).sort((a, b) => a.c.y - b.c.y)[0]; // (a skilled player keeps under the lowest geode)
+    const spot = kind === 'flyMash' ? [D.spouts[i % 3] + 0.5, D.z + 2.2] : mover && st.there && L0 ? [Math.max(D.x0 + 1, Math.min(D.x1, L0.c.x)), D.z + 2.2 + (i % 2) * 0.8] : [D.x0 + 4.5 + (i % 4) * 2, D.z + 2.2 + (i % 2) * 0.8];
+    const k = walkTo(p, spot[0], spot[1], st.there ? 0.6 : 0.3);
+    if (k && !st.there) return { ...k, Space: k.Space || fly };
+    st.there = true;
+    const move = mover && k ? { ...k, Space: false } : {};
+    if (kind === 'mash' || kind === 'flyMash') { // a fixed aim (under a hole for the flier, low in the middle for the walker), the button all the time
+      p.lookAt(kind === 'flyMash' ? { x: spot[0], y: 30, z: D.z + 0.6 } : { x: (D.x0 + D.x1 + 1) / 2, y: D.g + 4.5, z: D.z + 0.6 }); pressGH(E2, tr); return { Space: fly };
+    }
+    if (kind === 'sweep') { const a = t * 2.3; p.lookAt({ x: (D.x0 + D.x1 + 1) / 2 + Math.sin(a) * 6, y: D.g + 4 + Math.sin(a * 0.71) * 2.5, z: D.z + 0.6 }); pressGH(E2, tr); return {}; }
+    // skilled: the lowest geode in reach, looked at and split (one tap each); the kid only sees one where it was `lag` s ago, a bit off
+    const lag = kind === 'kid' ? 0.35 : 0, miss = kind === 'kid' ? 0.25 : 0;
+    const L = live(tr, E2).map(o => ({ ...o, seen: lag ? GH.geodeAt(o.q.plan, R.t - o.q.t0 - lag) : o.c })).filter(o => o.seen && eyeTo(p, o.c) < 5.6).sort((a, b) => a.c.y - b.c.y);
+    if (L.length && (st.cool ?? 0) <= t) {
+      const o = L[0];
+      p.lookAt({ x: o.seen.x + Math.sin(t * 9) * miss, y: o.seen.y + Math.cos(t * 7) * miss, z: o.seen.z });
+      if (pressGH(E2, tr) || kind !== 'kid') st.cool = t + (kind === 'kid' ? 0.3 : 0);
+      else st.cool = t + 0.3;
+    }
+    return { ...move, Space: fly };
+  };
+  const rows = {
+    skilled: [B.grower, 'skilled', 'always'], bloomora: [B.grower2, 'skilled', 'always'], flySkilled: [B.flyGrow, 'flySkilled', 'always'], kid: [B.grower, 'kid', 'any'],
+    mash: [B.grower, 'mash', 'never'], sweep: [B.grower, 'sweep', 'never'], flyMash: [B.flyGrow, 'flyMash', 'never'],
+    healer: [B.healer, 'skilled', 'never'], climber: [B.parkour, 'skilled', 'never'], flier: [B.flier, 'skilled', 'never'], zapper: [B.zapper, 'skilled', 'never'], onFoot: [null, 'skilled', 'never'],
+  };
+  for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
+    let wins = 0, times = [], landed = 0;
+    for (let i = 0; i < tries; i++) {
+      const res = play(E, { body, start: [D.x0 + 6.5, D.g + 1, D.z + 6.5], yaw: 0, phase: 0, fps: f, secs: 45, brain: dropBrain(kind, i),
+        won: (E2, tr) => { landed += tr.growheal.log.filter(e => e.kind === 'landed').length; const w = tr.growheal.log.some(e => e.kind === 'case'); tr.growheal.log.length = 0; return w; } });
+      if (res.won) { wins++; times.push(res.t); }
+    }
+    out[`drop.${name}@${f}`] = { wins, of: tries, times: times.join(' '), landed };
+    if (want === 'always' && wins < tries) problems.push(`the Geode Drop: ${name} at ${f} fps opened the case only ${wins}/${tries}`);
+    if (want === 'never' && wins) problems.push(`the Geode Drop: ${name} at ${f} fps opened the case ${wins}/${tries}`);
+  }
+  return { problems, out };
+}
+
+// the bud huts and the hollow tree: walk up, look at the wilted door, tap, walk in
+export async function runHeal({ fps = [60, 20], tries = 6 } = {}) {
+  const E = await growSetup(), problems = [], out = {}, B = E.B, GH = E.GH, G = E.w.growheal;
+  const healers = { healer: B.healer, food: B.food, pixie: B.pixie };
+  const without = { grower: B.grower, zapper: B.zapper, sprinter: B.sprinter, flier: B.flier, digger: B.digger, pusher: B.pusher, burner: B.burner, freezer: B.freezer, squeezer: B.squeezer, passer: B.passer, onFoot: null };
+  for (const d of G.doors) {
+    const [fx, fz] = d.face, cx = d.cells[0][0], cz = d.cells[0][2], r = d.room;
+    const stand = [cx + 0.5 + fx * 2.2, cz + 0.5 + fz * 2.2], look = [cx + 0.5 + fx * 0.48, d.g + 1.6, cz + 0.5 + fz * 0.48], inside = [(r.x0 + r.x1 + 1) / 2, (r.z0 + r.z1 + 1) / 2];
+    const won = E2 => { const P = E2.player.pos; return P.x > r.x0 && P.x < r.x1 + 1 && P.z > r.z0 && P.z < r.z1 + 1 && P.y < d.g + 2.5; };
+    for (const [name, body] of Object.entries({ ...healers, ...without })) for (const f of fps) {
+      const res = play(E, { body, start: [cx + 0.5 + fx * 5, d.g + 1, cz + 0.5 + fz * 5], yaw: Math.atan2(fx, fz), phase: 0, fps: f, secs: 12, brain: seamBrain(stand, look, inside), won });
+      out[`${d.id}.${name}@${f}`] = res.won;
+      if (healers[name] ? !res.won : res.won) problems.push(`${d.id}: ${name} at ${f} fps ${res.won ? 'got in' : 'did not get in'}`);
+    }
+  }
+  // the Sunflower Steps: heal the first and ride it; heal the next on the way (skilled: when you are about level with its wilted head),
+  // hop across, and on to the pillar with the chest
+  const S = G.steps, P = S.pillar, cz = S.z + 0.5, fl = S.flowers;
+  const onPillar = E2 => { const q = E2.player.pos; return E2.player.onGround && !E2.player.carry && q.y >= P.top + 0.9 && q.x >= P.x0 && q.x < P.x1 + 1; };
+  const stepsBrain = (kind, i) => (E2, tr, t, st) => {
+    const p = E2.player, R = tr.growheal, me = R.seat?.f.k ?? null;
+    if (me == null) {
+      if (st.hop != null && t - st.hop < 0.9) { steer(p, st.to[0], st.to[1]); const fl2 = st.toK != null && R.flowers[st.toK]; return { KeyW: true, Space: !!(p.ride?.kind === 'sky' && fl2 && p.pos.y < R.headOf(fl2) + 0.25) }; } // (in the air: on across; a flier flies up to it)
+      if (st.rode) return {}; // (fell: this try is over)
+      const f0 = R.flowers[0];
+      if (R.flowerState(f0) === 'wilted') { // on the first flower's wilted head, look down at it, heal it
+        const k = walkTo(p, fl[0].x + 0.5 + (i % 3 - 1) * 0.3, cz, 0.25);
+        if (k) return k;
+        p.lookAt({ x: fl[0].x + 0.5, y: fl[0].low - 0.4, z: cz + 0.6 }); pressGH(E2, tr);
+      }
+      if (kind === 'nonHealer') { steer(p, P.x0 + 1, cz); return { KeyW: true, Space: p.hitWall || !!p.ride?.kind?.startsWith?.('sky') }; }
+      return {};
+    }
+    st.rode = true;
+    const mine = R.flowers[me], next = R.flowers[me + 1], h = R.headOf(mine);
+    if (!next) { st.to = [P.x0 + 1.5, cz]; steer(p, ...st.to); const go = R.flowerState(mine) === 'top' && R.seat.off[0] > 0.9; if (go) { st.hop = t; st.toK = null; } return { KeyW: go || R.seat.off[0] < 0.9, Space: go }; } // the last: to its edge, hop onto the pillar
+    const nst = R.flowerState(next);
+    if (nst === 'wilted') {
+      const lvl = h - next.low; // (your feet against its drooping head)
+      const fly = !!p.ride && p.ride.kind === 'sky'; // (a flier over the cloud layer sinks when it lets go: it lets the next one come up under it)
+      const ready = kind === 'eager' ? true : kind === 'top' ? R.flowerState(mine) === 'top' : kind === 'late' ? lvl > 1.5 : fly ? lvl > 1.6 + (i % 3) * 0.2 : lvl > -0.9 + (i % 3) * 0.3; // (skilled: when you are level with it)
+      if (ready) { p.lookAt({ x: next.x + 0.5, y: next.low - 0.4, z: cz }); pressGH(E2, tr); }
+      steer(p, next.x + 0.5, cz); return {};
+    }
+    const dh = R.headOf(next) - h, fly = !!p.ride && p.ride.kind === 'sky', edge = R.seat.off[0] > 0.9;
+    steer(p, next.x + 0.5, cz);
+    if (fly && h + p.eye >= 26 ? !edge || dh > -1.9 || dh < -4.1 : false) return { KeyW: !edge }; // (a flier over the clouds: to the edge, and off when the next one is a bit below)
+    if (fly && h + p.eye >= 26 ? true : dh < 0.8 && dh > -2.5) { st.hop = t; st.to = [next.x + 0.5, cz]; st.toK = next.k; return { KeyW: true, Space: true }; } // hop across
+    return {};
+  };
+  const rows = {
+    skilled: [B.healer, 'skilled', 'always'], food: [B.food, 'skilled', 'always'], pixie: [B.pixie, 'skilled', 'always'], late: [B.healer, 'late', 'any'],
+    eager: [B.healer, 'eager', 'never'], top: [B.healer, 'top', 'never'], pixieEager: [B.pixie, 'eager', 'never'],
+    grower: [B.grower, 'nonHealer', 'never'], climber: [B.climber, 'nonHealer', 'never'], flier: [B.flier, 'nonHealer', 'never'], sprinter: [B.sprinter, 'nonHealer', 'never'], onFoot: [null, 'nonHealer', 'never'],
+  };
+  for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
+    let wins = 0, times = [], far = 0;
+    for (let i = 0; i < tries; i++) {
+      const res = play(E, { body, start: [fl[0].x + 0.5 - 3, S.g + 1, cz], yaw: -Math.PI / 2, phase: 0, fps: f, secs: 25, brain: stepsBrain(kind, i), won: (E2, tr) => { far = Math.max(far, tr.growheal.seat?.f.k ?? 0); return onPillar(E2); } });
+      if (res.won) { wins++; times.push(res.t); }
+    }
+    out[`steps.${name}@${f}`] = { wins, of: tries, times: times.join(' '), far };
+    if (want === 'always' && wins < tries) problems.push(`the Sunflower Steps: ${name} at ${f} fps got up only ${wins}/${tries}`);
+    if (want === 'never' && wins) problems.push(`the Sunflower Steps: ${name} at ${f} fps got up ${wins}/${tries}`);
+  }
+  return { problems, out };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint').split(',');
-  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint }, problems = [];
+  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal').split(',');
+  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, grow: runGrow, heal: runHeal }, problems = [];
   for (const w of which) { const a = await runs[w](); for (const [k, v] of Object.entries(a.out)) console.log(k.padEnd(24), JSON.stringify(v)); problems.push(...a.problems); }
   if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
   console.log('ok');

@@ -19,6 +19,7 @@ import { DIG_PATCH } from './earthworks.js';
 import { windAt, RAPID, WIND, WIND_LOOK } from './fireice.js';
 import { bouldersAt, smudgeAt } from './slipthrough.js';
 import { ZAP, SLAM, TOP as SKY_TOP } from './zapsprint.js'; // step D (night 2026-11-29/30): Zap and Sprint
+import { GROW, SUN, DROP_RULES, geodeAt, wellFor } from './growheal.js'; // step D (night 2026-11-29/30): Grow and Heal
 import { ABILITIES } from './abilities.js';
 import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
@@ -895,6 +896,192 @@ class ZapSprint extends Piece {
   info() { return this.run ? { zapsprint: this.run.info(), dash: +(this.game.player?.dash ?? 0).toFixed(2), sprint: !!this.game.player?.be?.sprint, bolt: !!this.bolt?.visible, chunks: this.chunks?.length ?? 0 } : {}; }
 }
 
+// Step D, night 2026-11-29/30, pair 2 (growheal.js): Grow and Heal. The rules are wayland.js Trials' GrowHealRun; this draws the geodes
+// (round stone eggs with a green mossy seam round their middle: split, they fall open in two halves with purple crystals inside), the
+// grotto's seamed slab, roots growing into a seam, the grey buds and the flower curtain (healed: they open in colour, their petals fall
+// one by one until they wilt shut), the Geode Drop (pegs on the ice cliff, its holes, the tumbling geodes, their halves, the five gem
+// sockets low on the cliff, a gem flying to its socket) and the Sunflower Steps (grey drooping sunflowers; healed: the stem stands up,
+// the head rises flat as a platform and its petals fall one by one). Instanced where there are many; far ones hidden (FAR). It is the
+// big button's "Grow!" / "Heal!", and a tap on a geode or a sunflower acts on it (the Geode Drop: the moment the finger touches).
+const GH_GREY = new THREE.Color(0x9a968e), GH_PINK = new THREE.Color(0xf07ab8), GH_LILAC = new THREE.Color(0xb07af0), GH_YELLOW = new THREE.Color(0xffd21a), GH_GEM = new THREE.Color(0x3fe07a), GH_DARK = new THREE.Color(0x3a3a44), GH_STEM = new THREE.Color(0x3a9a3a), GH_BROWN = new THREE.Color(0x6a3a1a), GH_GREYDARK = new THREE.Color(0x857f76);
+class GrowHeal extends Piece {
+  constructor(scene) {
+    super(scene);
+    this.run = this.s.world.trials?.growheal ?? null;
+    if (!this.run) return;
+    const R = this.run, G = this.s.world.growheal;
+    this.d = new THREE.Object3D(); this.clock = 0; this.gemsFlying = [];
+    const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o }), ink = new THREE.MeshBasicMaterial({ color: 0x2a2018, side: THREE.BackSide });
+    const stone = lam(0x9a968e), stoneIn = lam(0x9a968e, { side: THREE.DoubleSide }), moss = new THREE.MeshLambertMaterial({ color: 0x3fc04a, emissive: 0x1a5a1a }), crystal = lam(0xb070ff, { emissive: 0x4a2a8a });
+    // the natural geodes and the grotto's slab: their halves open apart when split
+    this.stones = R.seams.map(S => {
+      const g = new THREE.Group(), halves = [];
+      if (S.s.kind === 'geode') {
+        for (const side of [0, 1]) {
+          const h = new THREE.Group(), geo = new THREE.SphereGeometry(1.65, 14, 10, side ? Math.PI / 2 : -Math.PI / 2, Math.PI); // (side 1: the x >= 0 half)
+          h.add(new THREE.Mesh(geo, stoneIn)); const o = new THREE.Mesh(geo, ink); o.scale.setScalar(1.05); h.add(o);
+          h.scale.y = 1.05; g.add(h); halves.push(h);
+        }
+        const seam = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.11, 6, 28), moss); seam.rotation.y = Math.PI / 2; seam.scale.y = 1.05; g.add(seam); // (the green line round it where it splits, over its top and down both faces; gone once split)
+        for (let k = 0; k < 6; k++) { const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), moss); const a = k * 1.05 + 0.4; leaf.position.set(Math.cos(a) * 1.72, Math.sin(a) * 1.78, 0); leaf.scale.set(1, 0.6, 1.6); seam.add(leaf); } // (little leaves along it)
+        for (const [cx, cz, sc] of [[0.5, 0.4, 1], [-0.4, 0.5, 0.8], [0.1, -0.5, 0.9], [-0.5, -0.3, 0.7]]) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.32 * sc, 0), crystal); c.position.set(cx, -0.9, cz); c.scale.set(1, 1.8, 1); g.add(c); } // (crystals inside, round the chest)
+        g.position.set(S.s.x, S.s.y, S.s.z);
+        g.userData.seam = seam;
+      } else {
+        for (const side of [-1, 1]) {
+          const h = new THREE.Group(), geo = new THREE.BoxGeometry(1.02, 2, 0.5);
+          h.add(new THREE.Mesh(geo, stone)); const o = new THREE.Mesh(geo, ink); o.scale.setScalar(1.04); h.add(o);
+          h.position.z = side * 0.25; g.add(h); halves.push(h);
+        }
+        for (let k = 0; k < 4; k++) for (const sx of [-0.53, 0.53]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.55, 0.12), moss); m.position.set(sx, -0.75 + k * 0.5, k % 2 ? 0.25 : -0.25); m.rotation.x = k % 2 ? 0.45 : -0.45; halves[k % 2].add(m); } // (a zigzag green seam down its middle, on both faces)
+        g.position.set(S.s.x, S.s.y, S.s.z);
+      }
+      this.group.add(g);
+      return { S, g, halves, open: 0 };
+    });
+    // roots growing into a seam (and into a tumbling geode): thin green tendrils
+    this.roots = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.08, 1, 5), moss, 48); this.roots.count = 0;
+    // bud doors and the flower curtain: petals (grey and closed, or open in colour), instanced
+    this.doorList = R.doors.map(D => ({ D, open: 0 }));
+    this.petals = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.max(1, R.doors.length * 6));
+    // the Geode Drop
+    const Dp = G.drop;
+    this.pegList = [];
+    if (Dp) { const c = Dp.spouts[1]; for (let r = 0; r < Dp.rows; r++) for (let x = c - 6 + (r % 2); x <= c + 6 - (r % 2); x += 2) this.pegList.push([x + 0.5, Dp.g + Dp.low + 2 * (Dp.rows - 1 - r) - 0.1, Dp.z + 0.35]); }
+    this.pegs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.2, 0.75, 8), lam(0x6a5a4a), Math.max(1, this.pegList.length));
+    this.eggs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(DROP_RULES.r, 1), stone, 16);
+    this.eggSeams = new THREE.InstancedMesh(new THREE.TorusGeometry(DROP_RULES.r + 0.01, 0.06, 5, 14), moss, 16);
+    this.halves = new THREE.InstancedMesh(new THREE.SphereGeometry(DROP_RULES.r, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), stone, 32); this.halves.count = 0;
+    this.sockets = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x103010 }), DROP_RULES.need + 4);
+    this.holes = new THREE.InstancedMesh(new THREE.CircleGeometry(0.55, 14), new THREE.MeshBasicMaterial({ color: 0x1a1420 }), Dp ? Dp.spouts.length : 1);
+    // the Sunflower Steps: stems (two pieces each: up, and the drooping neck), heads (a flat brown disc), petals round each head
+    this.flowers = R.flowers;
+    this.stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.28, 1, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.max(1, this.flowers.length * 2));
+    this.heads = new THREE.InstancedMesh(new THREE.CylinderGeometry(SUN.r, SUN.r * 0.9, 0.3, 18), new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.max(1, this.flowers.length));
+    this.sunPetals = new THREE.InstancedMesh(new THREE.BoxGeometry(0.75, 0.12, 0.42), new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.max(1, this.flowers.length * SUN.petals));
+    const n0 = (m, n) => { for (let i = 0; i < n; i++) m.setColorAt(i, GH_GREY); };
+    n0(this.petals, this.petals.count); n0(this.stems, this.stems.count); n0(this.heads, this.heads.count); n0(this.sunPetals, this.sunPetals.count); n0(this.sockets, this.sockets.count);
+    this.group.add(this.roots, this.petals, this.pegs, this.eggs, this.eggSeams, this.halves, this.sockets, this.holes, this.stems, this.heads, this.sunPetals);
+    this.group.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
+  }
+  near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
+  use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
+  hit(block) { return !!this.run && this.run.tapped(block, this.game.player?.be?.abilities ?? []); } // (a tap on a seam or a wilted door: act on it, or why once)
+  tap(origin, dir) { // a tap on a geode or a sunflower (the ray from the camera: a bit more reach, the camera may be behind you)
+    const p = this.game.player;
+    if (!this.run || !p?.be) return false;
+    return this.run.useRay(origin, dir, p.be.abilities, GROW.reach + origin.distanceTo(p.eyePos));
+  }
+  tapsOnDown() { return !!this.run?.inDrop && (this.game.player?.be?.abilities ?? []).includes('grow'); } // (the Geode Drop: a tap acts the moment the finger touches)
+  update(dt, p) {
+    if (!this.run) return;
+    this.clock += dt;
+    const R = this.run, d = this.d, me = this.game.player?.pos, far = (x, z) => !me || Math.hypot(me.x - x, me.z - z) > FAR;
+    for (const e of R.log.splice(0)) this.event(e);
+    const reset = () => { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); };
+    const set = (mesh, i) => { d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); };
+    // the geodes and the slab: closed, or fallen open
+    for (const T of this.stones) {
+      T.g.visible = !far(T.S.s.x, T.S.s.z);
+      T.open += ((T.S.split ? 1 : 0) - T.open) * Math.min(1, dt * 6);
+      if (T.S.s.kind === 'geode') { T.halves[0].rotation.z = T.open * 0.8; T.halves[0].position.x = -T.open * 0.7; T.halves[1].rotation.z = -T.open * 0.8; T.halves[1].position.x = T.open * 0.7; T.halves.forEach(h => { h.position.y = -T.open * 0.5; }); T.g.userData.seam.visible = T.open < 0.1; }
+      else { T.halves[0].position.z = -0.25 - T.open * 0.55; T.halves[1].position.z = 0.25 + T.open * 0.55; T.halves.forEach((h, k) => { h.rotation.x = (k ? 1 : -1) * T.open * 0.25; }); }
+    }
+    // roots: a few tendrils creeping into each seam that is rooting, and round each rooted geode
+    let n = 0;
+    const tendrils = (x, y, z, k, size) => { for (let j = 0; j < 5 && n < 48; j++, n++) { const a = j * 1.26; reset(); d.position.set(x + Math.cos(a) * size * 0.6, y + Math.sin(a * 1.7) * size * 0.5, z + Math.sin(a) * size * 0.6); d.rotation.set(a, a * 0.7, a * 1.3); d.scale.set(1, size * (0.3 + k), 1); set(this.roots, n); } };
+    for (const S of R.seams) if (S.root != null) tendrils(S.s.x, S.s.y, S.s.z, Math.min(1, (R.t - S.root) / GROW.root), S.s.kind === 'geode' ? 1.8 : 1.1);
+    for (const q of R.geodes) if (q.root != null && !q.split) { const c = geodeAt(q.plan, R.t - q.t0); if (c) tendrils(c.x, c.y, c.z, Math.min(1, (R.t - q.root) / GROW.root), 0.6); }
+    this.roots.count = n; this.roots.visible = n > 0; this.roots.instanceMatrix.needsUpdate = true;
+    // the doors: closed grey buds, or open in colour; the petals fall one by one as the bloom runs out
+    let any = false;
+    const v1 = this.v1 ??= new THREE.Vector3(), v2 = this.v2 ??= new THREE.Vector3(), v3 = this.v3 ??= new THREE.Vector3(), q1 = this.q1 ??= new THREE.Quaternion(), q2 = this.q2 ??= new THREE.Quaternion(), e1 = this.e1 ??= new THREE.Euler(), m1 = this.m1 ??= new THREE.Matrix4();
+    this.doorList.forEach((L, i) => {
+      const D = L.D, dd = D.d, show = !far(dd.x, dd.z), left = D.open ? Math.max(0, D.until - R.t) : 0, k = Math.ceil(left / 12 * 6 - 1e-9);
+      L.open += ((D.open ? 1 : 0) - L.open) * Math.min(1, dt * 5);
+      const [fx, fz] = dd.face, sx = fz, sz = -fx, o = L.open, yaw = Math.atan2(sx, sz); // (sideways along the wall: the petal's local z)
+      for (let j = 0; j < 6; j++) {
+        const side = j % 2 ? 1 : -1, row = j >> 1, falling = D.open && j >= k;
+        if (!show || falling) { this.petals.setMatrixAt(i * 6 + j, ZERO); continue; }
+        // closed: a tall grey bud filling the doorway, its petals wrapped round it, drooping out at the top; open: they fold out to the sides
+        // of the doorway in colour (petal j: column `side`, row `row`)
+        const an = j / 6 * Math.PI * 2;
+        const cPos = v1.set(dd.x + Math.cos(an) * 0.2 + fx * 0.1, dd.y + 1.0, dd.z + Math.sin(an) * 0.2 + fz * 0.1);
+        q1.setFromEuler(e1.set(0.12 * Math.sin(an) + fz * 0.22, -an, -0.12 * Math.cos(an) - fx * 0.22, 'YXZ'));
+        const oPos = v2.set(dd.x + sx * side * 0.84 + fx * 0.5, dd.y + 0.45 + row * 0.6 + 0.1, dd.z + sz * side * 0.84 + fz * 0.5);
+        q2.setFromEuler(e1.set(side * 0.5 * (row === 1 ? 0.6 : 1), yaw, 0, 'YXZ'));
+        v1.lerp(v2, o); q1.slerp(q2, o);
+        m1.compose(v1, q1, v3.set(0.3 + o * 0.08, 1.9 - o * 1.18, 0.42 + o * 0.08));
+        this.petals.setMatrixAt(i * 6 + j, m1); this.petals.setColorAt(i * 6 + j, o > 0.5 ? (dd.kind === 'curtain' ? GH_LILAC : GH_PINK) : GH_GREY); any = true;
+      }
+    });
+    this.petals.visible = any; this.petals.instanceMatrix.needsUpdate = true; if (this.petals.instanceColor) this.petals.instanceColor.needsUpdate = true;
+    // the Geode Drop
+    const Dp = this.s.world.growheal.drop, dropOn = Dp && !far((Dp.x0 + Dp.x1) / 2, Dp.z);
+    this.pegs.visible = this.holes.visible = this.sockets.visible = !!dropOn;
+    if (dropOn && !this.pegsSet) { this.pegsSet = true; this.pegList.forEach(([x, y, z], i) => { reset(); d.position.set(x, y, z); d.rotation.x = Math.PI / 2; set(this.pegs, i); }); this.pegs.instanceMatrix.needsUpdate = true; Dp.spouts.forEach((sx, i) => { reset(); d.position.set(sx + 0.5, Dp.spoutY, Dp.z + 0.02); set(this.holes, i); }); this.holes.instanceMatrix.needsUpdate = true; }
+    let e = 0, h = 0;
+    if (dropOn) for (const q of R.geodes) {
+      const s = R.t - q.t0, c = geodeAt(q.plan, Math.min(s, q.plan.time));
+      if (!c) continue;
+      if (!q.split) { const roll = s * 6; reset(); d.position.set(c.x, c.y, c.z); d.rotation.set(0, 0, -roll); set(this.eggs, e); d.rotation.set(Math.PI / 2, 0, -roll); set(this.eggSeams, e); e++; }
+      else if (!q.landed && R.t - q.splitT < 1.2) { const a = R.t - q.splitT; for (const side of [-1, 1]) { reset(); d.position.set(c.x + side * (0.2 + a * 1.2), c.y - a * a * 4, c.z + 0.2); d.rotation.set(0, 0, side * (Math.PI / 2 + a * 3)); set(this.halves, h++); } }
+    }
+    this.eggs.count = this.eggSeams.count = e; this.eggs.visible = this.eggSeams.visible = e > 0; this.halves.count = h; this.halves.visible = h > 0;
+    this.eggs.instanceMatrix.needsUpdate = this.eggSeams.instanceMatrix.needsUpdate = this.halves.instanceMatrix.needsUpdate = true;
+    if (dropOn) { // the five sockets low on the cliff (lit = gems you have), and gems flying into them
+      const sockAt = j => [Dp.spouts[1] - 2 + j + 0.5, Dp.g + 2.2, Dp.z + 0.1];
+      for (let j = 0; j < DROP_RULES.need; j++) { reset(); d.position.set(...sockAt(j)); d.rotation.y = this.clock * 1.5; d.scale.setScalar(j < R.gems ? 1.15 : 0.8); set(this.sockets, j); this.sockets.setColorAt(j, j < R.gems ? GH_GEM : GH_DARK); }
+      this.gemsFlying = this.gemsFlying.filter(f => this.clock - f.t < 0.5);
+      for (let j = 0; j < 4; j++) {
+        const f = this.gemsFlying[j];
+        if (!f) { this.sockets.setMatrixAt(DROP_RULES.need + j, ZERO); continue; }
+        const u = (this.clock - f.t) / 0.5, to = sockAt(Math.min(DROP_RULES.need - 1, f.k)); reset(); d.position.set(f.x + (to[0] - f.x) * u, f.y + (to[1] - f.y) * u + Math.sin(u * Math.PI) * 1.2, f.z + (to[2] - f.z) * u); set(this.sockets, DROP_RULES.need + j); this.sockets.setColorAt(DROP_RULES.need + j, GH_GEM);
+      }
+      this.sockets.instanceMatrix.needsUpdate = true; if (this.sockets.instanceColor) this.sockets.instanceColor.needsUpdate = true;
+    }
+    // the Sunflower Steps: grey and drooping, or standing with the head up; the petals fall as its time runs out
+    const St = this.s.world.growheal.steps, sunOn = St && !far(St.flowers[1].x, St.z);
+    this.stems.visible = this.heads.visible = this.sunPetals.visible = !!sunOn;
+    if (sunOn) {
+      const cz = St.z + 0.5;
+      const HM = this.hm ??= new THREE.Matrix4(), LM = this.lm ??= new THREE.Matrix4(), q = this.hq ??= new THREE.Quaternion(), e = this.he ??= new THREE.Euler(), one = this.h1 ??= new THREE.Vector3(1, 1, 1), v = this.hv ??= new THREE.Vector3();
+      this.flowers.forEach((f, i) => {
+        const st = R.flowerState(f), y = R.headOf(f), wilted = st === 'wilted', bend = wilted ? 1 : st === 'droop' ? Math.min(1, (R.t - f.healed - wellFor(f)) / SUN.droop) : 0;
+        const x = f.x + 0.5, g = St.g + 1, neck = wilted ? f.low + 1.1 : Math.max(g + 0.3, y - 0.3), hx = x + 0.95 * bend, hy = wilted ? f.low + 0.15 : y - 0.15 - 0.6 * bend;
+        const stemCol = wilted ? GH_GREY : GH_STEM;
+        reset(); d.position.set(x, (g + neck) / 2, cz); d.scale.set(1, Math.max(0.1, neck - g), 1); set(this.stems, i * 2); this.stems.setColorAt(i * 2, stemCol); // (the stem, up to its neck)
+        const nl = Math.hypot(hx - x, hy - neck); // (its neck, bent over when it wilts)
+        reset(); d.position.set((x + hx) / 2, (neck + hy) / 2, cz); d.rotation.z = Math.atan2(-(hx - x), hy - neck); d.scale.set(0.75, Math.max(0.05, nl), 0.75); set(this.stems, i * 2 + 1); this.stems.setColorAt(i * 2 + 1, stemCol);
+        HM.compose(v.set(hx, hy, cz), q.setFromEuler(e.set(0, 0, -bend * 1.9)), one); // (the head: flat on top when well, hanging face down when wilted)
+        LM.identity(); this.heads.setMatrixAt(i, HM); this.heads.setColorAt(i, wilted ? GH_GREYDARK : GH_BROWN);
+        const left = wilted ? SUN.petals : Math.ceil((1 - (R.t - f.healed) / wellFor(f)) * SUN.petals - 1e-9);
+        for (let j = 0; j < SUN.petals; j++) {
+          const k = i * SUN.petals + j, an = j / SUN.petals * Math.PI * 2;
+          if (!wilted && j >= left) { this.sunPetals.setMatrixAt(k, ZERO); continue; } // (its petals fall one by one: the time it has left)
+          LM.compose(v.set(Math.cos(an) * (SUN.r + 0.25), 0.02, Math.sin(an) * (SUN.r + 0.25)), q.setFromEuler(e.set(0, -an, wilted ? -0.7 : 0.1)), one);
+          LM.premultiply(HM); this.sunPetals.setMatrixAt(k, LM); this.sunPetals.setColorAt(k, wilted || bend > 0.5 ? GH_GREY : GH_YELLOW);
+        }
+      });
+      for (const m of [this.stems, this.heads, this.sunPetals]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    }
+  }
+  event(e) {
+    const snd = n => { try { sound.play(n); } catch { /* optional */ } };
+    if (e.kind === 'rooting') snd('springsquish');
+    else if (e.kind === 'split') {
+      snd('crumble'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0x3fc04a });
+      if (e.what === 'geode' && e.gem) { this.gemsFlying.push({ x: e.x, y: e.y, z: e.z, t: this.clock, k: e.gem - 1 }); snd('ringding'); }
+    } else if (e.kind === 'landed') { snd('twinplop'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0x9a968e }); if (e.lost) whyOnce(this.game, 'geodeLost', 'Plop! It landed. Split five in a row!'); }
+    else if (e.kind === 'case') { snd('win'); if (!e.fun) whyOnce(this.game, 'geodeCase', 'Five in a row! The case is open!'); }
+    else if (e.kind === 'healed') { snd('flowerpop'); if (e.x != null) this.s.puff({ x: e.x, y: e.y + 1, z: e.z, colour: 0xf07ab8 }); }
+    else if (e.kind === 'rise') snd('heal');
+    else if (e.kind === 'droop' || e.kind === 'wilted') { if (e.what !== 'sunflower' || e.kind === 'droop') snd('wobble'); }
+    else if (e.kind === 'heavy') whyOnce(this.game, e.what);
+  }
+  info() { return this.run ? { growheal: this.run.info(), roots: this.roots?.count ?? 0, eggsDrawn: this.eggs?.count ?? 0 } : {}; }
+}
+
 // Step C (plans/chapter3-abilities-build.md): "the world says what it needs", generic: it reads `game.being.need()` (abilityplaces.js:
 // `world.needPlaces` data + the tries) and knows no ability. Owner 2026-11-14: discovery first, so nothing shows at first (no badges,
 // no button word: abilities work with the usual controls). Only after a few tries without what a place needs (being.js `hints`) a card
@@ -970,7 +1157,7 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Earthworks, FireIce, SlipPieces, ZapSprint, NeedPlaces, CloudLayer];
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, NeedPlaces, CloudLayer];
 
 export class WobbleLive {
   constructor(game, part) {
@@ -1008,6 +1195,8 @@ export class WobbleLive {
   holds(p) { return this.playing() && p === this.game.player && this.pieces.some(x => x.near?.(p) && x.holds?.(p)); }
   release(p) { return this.pieces.some(x => x.release?.(p)); }
   hit(block) { return this.playing() && this.pieces.some(x => x.hit?.(block)); } // (step D: a tap on a thing you cannot act on says why)
+  tap(origin, dir) { return this.playing() && this.pieces.some(x => x.tap?.(origin, dir)); } // (step D: a tap on a thing that is no block: a tumbling geode, a sunflower)
+  tapsOnDown() { return this.playing() && this.pieces.some(x => x.tapsOnDown?.()); }
   info() { return Object.assign({}, ...this.pieces.map(x => x.info?.() ?? {})); }
   dispose() {
     for (const x of this.pieces) x.dispose();

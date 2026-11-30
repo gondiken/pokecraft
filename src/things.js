@@ -24,6 +24,8 @@ export const THINGS = {
   falls: { needs: 'freeze', how: 'aim', word: 'Freeze!', why: 'A waterfall! Only ice could stop it.' },
   crack: { needs: 'squeeze', how: 'walk', why: 'Too narrow! Only a squishy creature fits in a crack.' },                  // slipthrough.js
   faded: { needs: 'pass', how: 'walk', why: 'A faded pencil wall! Only a ghostly creature can pass through it.' },
+  seam: { needs: 'grow', how: 'aim', word: 'Grow!', why: 'A mossy seam! Only a growing creature can split it.' },                  // growheal.js (geodes, slabs)
+  wilted: { needs: 'heal', how: 'aim', word: 'Heal!', why: 'A wilted flower! Only a healer can bring it back.' },
   coil: { needs: 'zap', how: 'aim', word: 'Zap!', why: 'A machine! Only a zappy creature can power it up.' },                   // zapsprint.js (every machine's copper coil)
 };
 // things a block is by itself (no entry in world.things): any water can be frozen, any ice burnt
