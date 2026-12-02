@@ -297,6 +297,7 @@ export class GrowHealRun {
       if (S) return this.stoneState(S).st === 'ready' ? { kind: 'stone', word: 'Grow!', target: S, cell: far } : null;
     }
     const th = hit && thingAt(this.w, hit.x, hit.y, hit.z);
+    if (th?.run) return null; // (a seam of another place's run: Root Run's, rootrun.js)
     if (th?.kind === 'seam' && this.stoneOf(th)) return null;
     if (th?.kind === 'seam' && can('grow')) return { kind: 'seam', word: 'Grow!', target: th, cell: hit };
     if (th?.kind === 'wilted' && can('heal')) return { kind: 'wilted', word: 'Heal!', target: th, cell: hit };
@@ -326,7 +327,7 @@ export class GrowHealRun {
   // (a creature that can: it acts on the tapped cell)
   tapped(cell, abilities) {
     const th = thingAt(this.w, cell.x, cell.y, cell.z);
-    if (th?.kind !== 'seam' && th?.kind !== 'wilted') return false;
+    if (th?.run || (th?.kind !== 'seam' && th?.kind !== 'wilted')) return false; // (Root Run's seams are its own: rootrun.js)
     if (!(abilities || []).includes(th.kind === 'seam' ? 'grow' : 'heal')) { this.events.push({ kind: 'heavy', what: th.kind }); return true; }
     const S = this.stoneOf(th);
     this.act(S ? { kind: 'stone', target: S, cell } : { kind: th.kind, target: th, cell });

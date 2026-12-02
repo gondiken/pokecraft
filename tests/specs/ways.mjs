@@ -104,7 +104,18 @@
 //           back; the Goat Lane: mashing E never; a player pressing E when the eyes glow (through the game's loop) gets past all three to the
 //           chest (charm-*.png, charm-lane-*.png)
 //   charmipad: the leaf hut on an emulated iPad (a tap on the hedgehog says why, Swap, taps on the action button when its eyes glow)
-//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|grow|heal|growipad|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
+//   owner 2026-12-02: Root Run (rootrun.js), Grow's second deeper place
+//   bots:   + runRootRun (growing the seam that leads on at each fork always, a winged / wingless Grow guardian and a kid 0.35 s late too;
+//           growing once and walking on, always straight on, toward the chest, a random seam, waiting 2 s at a fork, standing outside
+//           never; nobody without Grow)
+//   rootrun: real keys: the hill from the front and from its top (the seams drawn through the stone, ways-rootrun-start.png / -map.png);
+//           the entrance as Scalewing (no word, why, the card), Swap to Sproutle ("Grow!"); E once and W held: the roots wait at the first
+//           fork, the stone grows back, puffed out; the seam straight on at the first fork: the red scribble spoils the roots, puffed out;
+//           following the roots and growing the right seam at each fork (key events through the game): the chest room, the chest, out
+//           through the back door, shut behind you (ways-rootrun-follow.png, -fork.png, -chest.png)
+//   rootipad: an emulated iPad: the entrance's why with the action button, Swap, a tap on the entrance's seam starts the roots, the
+//           joystick in to the first fork, a tap on the seam that leads on (ways-rootrun-ipad.png)
+//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|grow|heal|growipad|rootrun|rootipad|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
 import path from 'node:path';
 import { devices } from 'playwright';
 import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
@@ -150,7 +161,7 @@ export default async function ({ browser, base, t }) {
     t.ok(seen.join() === 'false,false,true' && h2.tries(place.id) === 2 && !h3.shown(place.id), `the hint only after trying: walking in 3 times (${seen}), or staying ${P.HINT.every} s counts one more (${h2.tries(place.id)} after 10 s), never while you can (${h3.tries(place.id)})`);
     const E = await (await import('../wobblenode.mjs')).wobbleEnv(), ids = E.w.needPlaces.map(q => `${q.id}:${q.needs}`).join();
     const ceil = E.w.flyCeiling, tops = E.w.spots.map(q => `${q.id} ${q.top}`).join(', ');
-    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,geode1:grow,geode2:grow,grotto:grow,bud1:heal,bud2:heal,hollowtree:heal,rootshield:grow,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,burrow:charm,leafhut:charm,goatshed:charm,goatlane:charm,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
+    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,geode1:grow,geode2:grow,grotto:grow,bud1:heal,bud2:heal,hollowtree:heal,rootshield:grow,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,burrow:charm,leafhut:charm,goatshed:charm,goatlane:charm,rootrun:grow,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
       `places: ${ids}; one cloud ceiling for wings at ${ceil} (owner 2026-11-14): the crags' tops and the tower's roof (${W.SHAFT.roof + 1}) above it, the clouds under it and over a jump (${tops})`);
     const TH = await import('../../src/things.js'), K = await import('../../src/earthworks.js'), A = await import('../../src/abilities.js');
     const kinds = Object.entries(TH.THINGS).map(([k, v]) => `${k}:${v.needs}/${v.how}`).join(' ');
@@ -196,7 +207,9 @@ export default async function ({ browser, base, t }) {
   }
 
   if (want('bots')) {
-    const { runTower, runSluice, runSpots, runCurrents, runDig, runPush, runBurn, runFreeze, runSqueeze, runPass, runZap, runSprint, runGrow, runHeal, runSneak, runSense, runLift, runRewind, runCharm } = await import('../waysbots.mjs');
+    const { runTower, runSluice, runSpots, runCurrents, runDig, runPush, runBurn, runFreeze, runSqueeze, runPass, runZap, runSprint, runGrow, runHeal, runSneak, runSense, runLift, runRewind, runCharm, runRootRun } = await import('../waysbots.mjs');
+    { const rr = await runRootRun(), o = rr.out, g10 = k => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
+      t.ok(!rr.problems.length, `Root Run (Grow), 60 · 20 fps (forks ${o['root.forks']}): growing the seam that leads on at each fork ${g10('root.skilled')} (${o['root.skilled@60'].times.split(' ')[0]} s), Bloomora ${g10('root.bloomora')}, a winged Grow guardian ${g10('root.flyGrow')}, a wingless one ${g10('root.wingless')}, a kid 0.35 s late and a bit off ${g10('root.kid')}; growing once and walking on ${g10('root.once')}, always straight on ${g10('root.mash')}, toward the chest ${g10('root.toward')}, a random seam ${g10('root.random')}, 2 s at each fork ${g10('root.slow')}, standing outside ${g10('root.stand')}; without Grow (Snugbun, Tightropa, Scalewing, Rattlepup, Ampup, on foot) ${['healer', 'climber', 'flier', 'digger', 'zapper', 'onFoot'].map(k => g10('root.' + k)).join(', ')} ${rr.problems.join('; ')}`); }
     { const ch = await runCharm(), g9 = (o, k) => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
       const in9 = (o, re) => [...new Set(Object.entries(o).filter(([k, v]) => re.test(k) && v !== false && v !== true).map(([k]) => k.split('.')[1].split('@')[0]))].join(', ');
       t.ok(!ch.problems.length, `Charm, 60 · 20 fps: past the mole, the hedgehog and the goat in their doors: ${in9(ch.out, /^(burrow|leafhut|goatshed)\./)} only (mashing never), every chest sealed behind them (${['burrow', 'leafhut', 'goatshed', 'goatlane'].map(k => ch.out[k + '.sealed']).join()}); the Goat Lane: pressing when the eyes glow ${g9(ch.out, 'lane.skilled')} (${ch.out['lane.skilled@60'].times} s), Bitesize ${g9(ch.out, 'lane.food')}, Twinklet ${g9(ch.out, 'lane.pixie')}, a kid 0.35-0.45 s late ${g9(ch.out, 'lane.kid')}, 0.8 s late ${g9(ch.out, 'lane.slow')}, pressing at every turn ${g9(ch.out, 'lane.turn')}, while it turns ${g9(ch.out, 'lane.eager')}, mashing ${g9(ch.out, 'lane.mash')}, at random ${g9(ch.out, 'lane.random')}, without Charm ${g9(ch.out, 'lane.grower')} / ${g9(ch.out, 'lane.flier')} / ${g9(ch.out, 'lane.climber')} / ${g9(ch.out, 'lane.onFoot')} ${ch.problems.join('; ')}`); }
@@ -1231,6 +1244,165 @@ export default async function ({ browser, base, t }) {
       t.ok(down && r1 > r0 && across, `iPad: Root Shield acts on the finger's touch (${down}); a tap on the middle stone roots it (rooting ${r0} -> ${r1}), its roots go across the lane`);
     }
     t.ok(!page.errors.length, `${tag}grow / heal: no page errors (${page.errors.join('; ')})`);
+    await page.context().close();
+  }
+
+  if (want('rootrun') || want('rootipad')) for (const dev of [want('rootrun') && null, want('rootipad') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
+    // Root Run (owner 2026-12-02, rootrun.js): roots creep along a seam through a stone hill; grow the right seam at each fork
+    const ipad = !!dev, tag = ipad ? 'iPad: ' : '', dir = ipad ? 'ipad-' : '';
+    const page = await openGame(browser, base, { query: '?preview', ...(dev ? { contextOptions: devices[dev] } : {}) });
+    await newGame(page, 0);
+    await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = [S.makeCreature('scalewing', 30), S.makeCreature('sproutle', 30), S.makeCreature('snugbun', 30)]; });
+    await intoWobble(page, { creature: true });
+    const act = () => page.evaluate(() => window.pokecraft.touch?.cur?.().act.label ?? '');
+    const look = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.player.lookAt({ x, y, z }), [x, y, z]);
+    const rr = () => page.evaluate(() => { const i = window.pokecraft.gymLive.of('part:wobble').info(); return { ...i.rootrun, xray: i.rootXray, solid: i.rootSolid, word: i.rootWord }; });
+    const RR = await page.evaluate(() => { const R = window.pokecraft.world.rootrun; return { g: R.g, f: R.f, start: R.start, z1: R.z1, chest: R.chest, door: R.door, cells: R.cells.map(c => ({ k: c.k, x: c.x, z: c.z, parent: c.parent, kids: c.kids, leaf: c.leaf })) }; });
+    const route = []; for (let c = RR.cells.find(q => q.leaf === 'room'); c; c = c.parent != null ? RR.cells[c.parent] : null) route.unshift(c.k);
+    const face = k => { const c = RR.cells[k], p = c.parent != null ? RR.cells[c.parent] : { x: c.x, z: c.z + 1 }; return [c.x + 0.5 - (c.x - p.x) * 0.48, RR.f + 0.9, c.z + 0.5 - (c.z - p.z) * 0.48]; };
+    const front = [RR.start[0], RR.g + 1, RR.z1 + 1.45, 0, -0.1];
+    const cubes = () => page.evaluate(() => window.pokecraft.cubes);
+    const as = async sp => { for (let k = 0; k < 3 && (await be(page)).species !== sp; k++) await page.keyboard.press(['Digit1', 'Digit2', 'Digit3'][['scalewing', 'sproutle', 'snugbun'].indexOf(sp)]).then(() => frames(page, 3)); };
+    if (!ipad) {
+      // the hill from the south: the seams drawn through the stone, the red scribbles, the gold chest; and from its top: the whole map
+      await put(page, RR.start[0], RR.g + 1, RR.z1 + 7, 0, -0.05); await frames(page, 4);
+      const far = await rr();
+      await shot(page, 'ways-rootrun-start.png');
+      await put(page, RR.start[0] - 3, RR.f + 6, RR.z1 - 3, 0, -0.95); await frames(page, 4);
+      await shot(page, 'ways-rootrun-map.png');
+      t.ok(far.xray > 60 && far.solid > 0 && !far.open.length, `Root Run: from the hill's front the seams are drawn through the stone (${far.xray} pieces: lines, red scribbles, the gold chest) and the entrance's seam on its face`);
+    }
+    // the entrance as Scalewing: no word, a press (a tap) says why; after 3 tries the card (Needs Grow, Sproutle lit); Swap: "Grow!"
+    await tries(page, front, 3);
+    await put(page, ...front); await frames(page, 2); await look(...face(0)); await frames(page, 2);
+    const a0 = await act();
+    if (ipad) await page.tap('#btn-act'); else await page.keyboard.press('KeyE');
+    await frames(page, 3);
+    const why = await toasts(page), n0 = await need(page);
+    t.ok(a0 === '' && /mossy seam/i.test(why) && n0.card && n0.text === 'Needs Grow' && n0.lit === 'Sproutle', `${tag}Root Run's entrance as Scalewing: no word ("${a0}"), a press says why ("${why}"), after 3 tries "${n0.text}" with ${n0.lit} lit`);
+    await shot(page, `ways-rootrun-${dir}without.png`);
+    if (ipad) await page.tap('#btn-place'); else await page.keyboard.press('KeyF');
+    await frames(page, 3); await put(page, ...front); await look(...face(0)); await frames(page, 2);
+    const a1 = await act(), who = (await be(page)).species;
+    t.ok(who === 'sproutle' && a1 === 'Grow!', `${tag}Swap goes straight to ${who}; at the entrance's seam the button says "${a1}"`);
+    if (!ipad) {
+      // naive, real keys: E at the entrance, then W held: the roots open the way to the first fork and wait; walking on into the stone,
+      // the stone grows back: puffed out to the start
+      await page.keyboard.press('KeyE');
+      await poll(page, `g.world.trials.rootrun.cells[0].open != null && 1`); // (the entrance splits first: W into the stone would climb the hill)
+      await page.keyboard.down('w');
+      const fork = await poll(page, `g.world.trials.rootrun.idle != null && g.world.trials.rootrun.idle`);
+      const caught = await poll(page, `(g.world.trials.rootrun.counts.caught ?? 0) > 0 && g.player.pos.z`);
+      await page.keyboard.up('w'); await frames(page, 3);
+      const told = await toasts(page);
+      t.ok(fork === route[3] && caught > RR.z1 + 1 && /grew back/i.test(told), `${tag}E once and W held: the roots creep in and wait at the first fork (cell ${fork}); walking on, the stone grows back: puffed out to the start (z ${caught?.toFixed?.(1)}, "${told}")`);
+      // a wrong seam at the first fork (straight on, toward the chest): the Scribble spoils the roots, the tunnel shuts, puffed out
+      const wrong = RR.cells[route[3]].kids.find(k => RR.cells[k].x === RR.cells[route[3]].x && RR.cells[k].z < RR.cells[route[3]].z);
+      const res = await page.evaluate(async ([route, wrong, face]) => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.rootrun, cells = g.world.rootrun.cells;
+        const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+        R.reset(); p.pos.set(cells[0].x + 0.5, g.world.rootrun.g + 1, cells[0].z + 1.45); p.vel.set(0, 0, 0); p.lookAt({ x: cells[0].x + 0.5, y: g.world.rootrun.f + 0.9, z: cells[0].z + 0.98 });
+        const c0 = R.counts.caught ?? 0; let i = 0, pressed = 0, grey = false;
+        return await new Promise(res => {
+          const t0 = performance.now();
+          const go = () => {
+            if ((R.counts.caught ?? 0) > c0 || performance.now() - t0 > 300000) { key('KeyW', false); return res({ caught: R.lastCaught ?? null, grey, scribbled: R.counts.scribbled ?? 0 }); }
+            if (R.spoilAt != null && !grey) grey = true;
+            if (!pressed) { if (g.touch?.cur?.().act.label === 'Grow!') { key('KeyE', true); key('KeyE', false); pressed = 1; } return requestAnimationFrame(go); }
+            const here = route[Math.min(i, 3)], c = cells[here], open = R.cells[here].open != null;
+            if (open) {
+              const d = Math.hypot(p.pos.x - c.x - 0.5, p.pos.z - c.z - 0.5);
+              if (d < 0.3 && i < 3 && R.cells[route[i + 1]].open != null) i++;
+              else if (d >= 0.25) { p.yaw = Math.atan2(-(c.x + 0.5 - p.pos.x), -(c.z + 0.5 - p.pos.z)); key('KeyW', true); }
+              else { key('KeyW', false); if (i === 3 && R.idle === here) { p.lookAt({ x: face[0], y: face[1], z: face[2] }); if (g.touch?.cur?.().act.label === 'Grow!' && pressed === 1) { key('KeyE', true); key('KeyE', false); pressed = 2; } } }
+            }
+            requestAnimationFrame(go);
+          };
+          go();
+        });
+      }, [route, wrong, face(wrong)]);
+      const told2 = await toasts(page);
+      t.ok(res.caught === 'scribble' && res.grey && res.scribbled > 0, `${tag}the seam straight on at the first fork (toward the chest): the roots reach the red scribble, go grey, the tunnel shuts: puffed out (${res.caught}, "${told2}")`);
+      // skilled, key events through the game's loop: follow the roots, at each fork grow the seam that leads on (a picture at the second
+      // fork, the roots waiting there); the chest room; its chest; the back door opens from inside
+      const run = (fresh, stopAt) => page.evaluate(async ([route, faces, fresh, stopAt]) => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.rootrun, W = g.world.rootrun, cells = W.cells;
+        const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+        const st = window.__rr ??= {};
+        if (fresh) { R.reset(); p.pos.set(cells[0].x + 0.5, W.g + 1, cells[0].z + 1.45); p.vel.set(0, 0, 0); p.lookAt({ x: faces[0][0], y: faces[0][1], z: faces[0][2] }); Object.assign(st, { i: 0, forks: 0, planted: false, aimed: null, c0: R.counts.caught ?? 0 }); }
+        return await new Promise(res => {
+          const t0 = performance.now();
+          const go = () => {
+            const done = r => { key('KeyW', false); res({ ...r, forks: st.forks, i: st.i }); };
+            if ((R.counts.caught ?? 0) > st.c0) return done({ caught: R.lastCaught });
+            if (R.reached && R.inRoom(p.pos)) return done({ room: true });
+            if (performance.now() - t0 > 400000) return done({ timeout: true });
+            if (!st.planted) { if (g.touch?.cur?.().act.label === 'Grow!') { key('KeyE', true); key('KeyE', false); st.planted = true; } return requestAnimationFrame(go); }
+            const here = route[st.i], c = cells[here], nxt = route[st.i + 1];
+            if (R.cells[here].open != null) {
+              const d = Math.hypot(p.pos.x - c.x - 0.5, p.pos.z - c.z - 0.5);
+              if (nxt == null) { p.yaw = Math.atan2(-(W.chest[0] + 0.5 - p.pos.x), -(W.chest[1] + 1.5 - p.pos.z)); key('KeyW', true); }
+              else if (d < 0.3 && R.cells[nxt].open != null) st.i++;
+              else if (d >= 0.25) { p.yaw = Math.atan2(-(c.x + 0.5 - p.pos.x), -(c.z + 0.5 - p.pos.z)); key('KeyW', true); }
+              else {
+                key('KeyW', false);
+                if (R.idle === here) {
+                  if (stopAt && st.forks + 1 === stopAt) { const f = faces[st.i + 1]; p.lookAt({ x: f[0], y: f[1] + 0.3, z: f[2] }); return done({ fork: here }); }
+                  const f = faces[st.i + 1]; p.lookAt({ x: f[0], y: f[1], z: f[2] });
+                  if (g.touch?.cur?.().act.label === 'Grow!' && st.aimed === nxt) { key('KeyE', true); key('KeyE', false); st.forks++; st.aimed = null; } else st.aimed = nxt;
+                }
+              }
+            }
+            requestAnimationFrame(go);
+          };
+          go();
+        });
+      }, [route, route.map(face), fresh, stopAt]);
+      const atFork1 = await run(true, 1);
+      await shot(page, 'ways-rootrun-follow.png'); // (at the first fork, looking at the seam that leads on: the dead ends' red scribbles through the stone)
+      const atFork = await run(false, 2);
+      const fi = await rr();
+      await shot(page, 'ways-rootrun-fork.png');
+      const ran = await run(false, 0);
+      await frames(page, 3);
+      const inRoom = await rr();
+      await page.evaluate(([x, z, f]) => window.pokecraft.player.lookAt({ x: x + 0.5, y: f + 0.5, z: z + 0.5 }), [RR.chest[0], RR.chest[1], RR.f]); await frames(page, 3);
+      await shot(page, 'ways-rootrun-chest.png');
+      const c0 = await cubes(); await page.keyboard.press('KeyE'); await frames(page, 3);
+      const opened = await page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), [RR.chest[0], RR.f, RR.chest[1]]), c1 = await cubes();
+      t.ok(atFork1.fork === route[3] && atFork.fork === route[atFork.i] && fi.idle === atFork.fork && ran.room && ran.forks === 5 && inRoom.door && opened === 48 && c1 === c0 + 3,
+        `Root Run, key events through the game's loop: following the roots and growing the seam that leads on at each fork (${ran.forks} forks; the roots wait at cell ${atFork.fork}), into the chest room; its back door opens from inside (${inRoom.door}); the chest (+${c1 - c0} cubes)`);
+      await page.evaluate(([x, z]) => { const p = window.pokecraft.player; p.yaw = 0; p.pitch = 0; p.pos.x = x + 0.5; p.pos.z = z + 1.6; }, RR.door); await frames(page, 2);
+      const before = await page.evaluate(() => { const g = window.pokecraft, p = g.player; return [p.pos.x, p.pos.y, p.pos.z].map(v => +v.toFixed(2)).join() + ' ' + JSON.stringify(g.world.trials.rootrun.info()); });
+      await page.keyboard.down('w'); const out = await poll(page, `g.player.pos.z < ${RR.door[1] - 0.6} && g.player.pos.z`); await page.keyboard.up('w'); await frames(page, 4);
+      if (!out) console.log('    (the door: before ' + before + ', after ' + await page.evaluate(() => { const g = window.pokecraft, p = g.player; return [p.pos.x, p.pos.y, p.pos.z].map(v => +v.toFixed(2)).join() + ' ' + JSON.stringify(g.world.trials.rootrun.info()) + ' keys ' + JSON.stringify(p.keys); }) + ')');
+      const shut = await page.evaluate(([x, z, f]) => window.pokecraft.world.get(x, f, z), [RR.door[0], RR.door[1], RR.f]);
+      t.ok(out && shut !== 0, `Root Run: out through the back door (z ${out?.toFixed?.(1)}); behind you it is shut again (block ${shut}): nobody gets in that way`);
+    }
+    if (ipad) {
+      // a tap on the entrance's seam (where it is on the screen) starts the roots; at the first fork a tap on the seam that leads on
+      await put(page, ...front); await look(...face(0)); await frames(page, 3);
+      const xyOf = ([x, y, z]) => page.evaluate(async ([x, y, z]) => { const g = window.pokecraft, THREE = await import('three'); g.camera.updateMatrixWorld(); const v = new THREE.Vector3(x, y, z).project(g.camera); return [(v.x + 1) / 2 * window.innerWidth, (1 - v.y) / 2 * window.innerHeight]; }, [x, y, z]);
+      const r0 = await page.evaluate(() => window.pokecraft.world.trials.rootrun.counts.rooting ?? 0);
+      const xy = await xyOf(face(0)); await page.touchscreen.tap(xy[0], xy[1]); await frames(page, 2);
+      const r1 = await page.evaluate(() => window.pokecraft.world.trials.rootrun.counts.rooting ?? 0);
+      // walk in with the joystick (real touches, pushed up); the view turned along the tunnel (as a finger's drag would); let go at the fork
+      const cdp = await page.context().newCDPSession(page), joy = await page.evaluate(() => { const r = document.getElementById('joystick').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: joy[0], y: joy[1], id: 1 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: joy[0], y: joy[1] - 30, id: 1 }] }); // (half way: a walk)
+      const fork = await page.evaluate(async ([route]) => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.rootrun, cells = g.world.rootrun.cells; let i = 0;
+        return await new Promise(res => { const t0 = performance.now(); const go = () => { const c = cells[route[i]]; if (R.cells[route[i]].open != null) { const d = Math.hypot(p.pos.x - c.x - 0.5, p.pos.z - c.z - 0.5); if (d < 0.6 && i < 3 && R.cells[route[i + 1]].open != null) i++; else p.yaw = Math.atan2(-(c.x + 0.5 - p.pos.x), -(c.z + 0.5 - p.pos.z)); } if ((i === 3 && R.idle === route[3] && Math.hypot(p.pos.x - c.x - 0.5, p.pos.z - c.z - 0.5) < 0.45) || performance.now() - t0 > 200000) return res(R.idle); requestAnimationFrame(go); }; go(); });
+      }, [route]);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await frames(page, 2);
+      const right = route[4], rf = face(right);
+      await page.evaluate(([x, y, z]) => window.pokecraft.player.lookAt({ x, y: y + 0.1, z: z + 0.3 }), rf); await frames(page, 2); // (turned toward the seam on the left, a little to the side of it: it is a tap, not the crosshair)
+      const xy2 = await xyOf(rf); await page.touchscreen.tap(xy2[0], xy2[1]); await frames(page, 2);
+      const r2 = await page.evaluate(([k]) => { const R = window.pokecraft.world.trials.rootrun; return R.tip?.k === k || R.cells[k].open != null; }, [right]);
+      await shot(page, 'ways-rootrun-ipad.png');
+      t.ok(r1 > r0 && fork === route[3] && r2, `iPad: a tap on the entrance's seam starts the roots (rooting ${r0} -> ${r1}); with the joystick in to the first fork (cell ${fork}); a tap on the seam that leads on roots it`);
+    }
+    t.ok(!page.errors.length, `${tag}Root Run: no page errors (${page.errors.join('; ')})`);
     await page.context().close();
   }
 

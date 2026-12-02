@@ -918,3 +918,61 @@ the challenge specific to the ability"; of three new Grow ideas he chose to test
      Is "grow the rock when the boulder is about a second away" readable for your son from watching the roots wither or grow too late, or
      should the rock's seam also glow when it is the moment?
   2. The Sunflower Steps (Bumpy Hills west, three giant sunflowers and an ice pillar): does the gold ring on the next head make it clear?
+
+*Owner 2026-12-02: Root Run, the second of the three new Grow places* (`src/rootrun.js`; built by wayland.js `waysLand` (`rootRunLand`, last
+of the places), stepped by `Trials` (`trials.rootrun`, `RootRun`), drawn by wobblelive.js `RootRunLook`; the owner chose to test all three
+Grow ideas, Root Shield is the first, the Beanstalk is still to come):
+- **Where and what it looks like:** Bumpy Hills' west, between the Sunflower Steps and Root Shield (x 61..75, z 44..68; it is the old grassy
+  bump that stood there, levelled into its own box so nothing round it moved): a stone hill in three grass terraces (3 high at its edge, 6
+  in its middle), steps up its west side, a stone face toward the south with ONE stone framed in green moss and a green zigzag seam (the
+  entrance). The Wizard drew what is inside the hill: **bright green lines run through the stone** along its floor (drawn over everything,
+  seen from 26 blocks in, outside and inside the tunnel; not under your feet, where the real roots are), they branch at five forks, every
+  dead end stops at a **red scribble** and one way reaches **a gold chest** (gold sparkles) in a room at the far end. From the hill's top the
+  whole map lies under your feet (`ways-rootrun-map.png`). The chest room has a glass skylight (you see the chest from the top) and a plank
+  back door in the north face that opens only while you are inside.
+- **The rule (Grow's one rule, the seam just runs on):** Grow! on the entrance stone: roots creep into it (0.4 s, as everywhere) and split
+  it, then **creep on along the seam, splitting 3.6 stones a second**, so a tunnel (one wide, two tall) opens ahead of you; thick green roots
+  lie along its floor. **Each split stone grows back shut 2.6 s after it split** (its roots go brown first), so you follow the roots. Where
+  the seam forks the roots stop and the stones you can grow next wear a pulsing green zigzag and moss: look at the one that leads on and
+  Grow! (the button says "Grow!" only at a stone you can grow now; one root at a time). A dead end's roots touch its red scribble: they go
+  grey and the tunnel shuts 0.6 s later. Caught by a stone growing back, or in a spoiled tunnel: **a soft puff back out to the start**
+  ("The stone grew back! Keep up with the roots." / "Scribble! That seam was a dead end.", each once); never harm. The last stone opens into
+  the chest room (you are safe there: a stone half behind you never catches you in the room). Leaving needs no Grow: the back door.
+- **Skill:** direction (read the drawing at each fork in a narrow tunnel: the forks are 3, 2, 3, 3, 3 ways; straight on is a dead end at
+  the first, third and fourth fork, the way toward the chest at the first and the third) and timing (keep up; choose before the
+  stone under you grows back: about 1.7 s after you reach a fork for an instant player, measured: a bot waiting 1.7 s still wins at 60 fps,
+  1.6 s at 20 fps, 1.8 s never). About 11 s for a skilled player, 13 s for a kid 0.35 s late.
+- **Bots** (the real Player in Node, 60 · 20 fps; `WAYS_PLACES=rootrun node tests/waysbots.mjs`, `runRootRun`; every old row unchanged):
+
+  | Place | skilled | naive with the ability | without it |
+  | --- | --- | --- | --- |
+  | Root Run | the seam that leads on at each fork 8/8 · 8/8 (11.2 s), Bloomora 8/8, a winged Grow guardian 8/8, a wingless one (only Grow) 8/8, a kid 0.35 s late and a bit off 8/8 · 8/8 (13 s) | Grow once and walk on 0 (caught), always straight on (holding E) 0 (scribble), the seam toward the chest 0 (scribble), a random seam 0/8 · 0/8 (1 in 162 a try by chance), 2 s at each fork 0 (caught), standing outside 0 | Snugbun, Tightropa, Scalewing, Rattlepup, Ampup, on foot: 0 (never in) |
+
+  `checkRoots()` (in the bots and usable by any test): no two seam stones touch unless one grew out of the other, every red scribble only
+  beside its own dead end, only the entrance in the hill's face, the chest room only beside the last stone; the roof is two blocks thick
+  everywhere (a digger digging the hill's grass never opens a seam or the room).
+- **Spec `ways`:** `rootrun` (real keys: the hill from the front and the top; the entrance as Scalewing: no word, why, the card; Swap to
+  Sproutle "Grow!"; E once and W held: puffed out at the first fork; the seam straight on: the scribble spoils it; following and growing
+  the right seam at each fork with key events through the game: the chest room, the chest +3, out through the back door, shut behind
+  you), `rootipad` (the why with the action button, Swap, a tap on the entrance's seam, the joystick in to the first fork, a tap on the
+  seam that leads on), `bots` runs `runRootRun`; `data` lists the place `rootrun:grow`. Pictures in `plans/chapter3/grow-heal/`:
+  `ways-rootrun-start.png` (the hill's face), `-map.png` (from the top), `-without.png` (the card), `-follow.png` (the first fork from inside),
+  `-fork.png` (the second), `-chest.png`, `-ipad.png`. Draw calls in Wobbleland (`WOBBLE_ONLY=look`): 397, unchanged (two instanced meshes,
+  hidden when far); by the hill itself about 95-125 (measured in the browser). `ways-rootrun-ipad-without.png` is the iPad's card.
+- **Choices** (each with what I dropped):
+  - *The seams are drawn through the stone* (an x-ray drawing; Wobbleland is a drawing, so it shows what is inside) instead of a hidden maze
+    (a guessing game: random would win often) or the right seam glowing (no reading left: only timing).
+  - *One root at a time; the roots creep on by themselves and stop at each fork* (you grow each fork's seam: Grow is what you do at every
+    decision), instead of steering the roots by facing (that is the Sketchbook's Draw!) or the roots choosing by themselves.
+  - *A dead end's scribble spoils the whole tunnel* (soft puff), not only a wasted moment: otherwise a quick guesser recovers.
+  - *Stones grow back by time (2.6 s), not when you are away* (like Root Shield's rest; the natural seams still close when you are 16
+    away). 2.2 s gave a fork window of about 1.25 s for an instant player; 2.6 s gives about 1.7 s for a child turning on a tablet.
+  - *Flat tunnels on one level*: a step up in a two-tall tunnel cannot be jumped, and a wingless Grow guardian has no Climb.
+  - *Not the Spark Gate:* nothing chases you down a lane; the roots lead, you follow and choose.
+  - *Its own box levelled* (no new FLATS entry): a new flat box would have eased the heights round it and could have moved old places.
+  - *Root Run's seams are things.js `seam` with `run: 'rootrun'`*: the same why line as every seam, and GrowHealRun ignores them (two lines).
+  - *Not on Easy / Hard yet* (wayshelp.js), like Root Shield and the Sunflower Steps.
+- Questions for the owner:
+  1. Root Run (Bumpy Hills west, the terraced stone hill with green lines and red scribbles drawn through it): is reading the drawing from
+     inside the narrow tunnel clear enough for your son, or should he first climb the steps and look at the map from the top?
+  2. The stones grow back 2.6 s after the roots split them: about 1.7 s to choose at a fork. More time on Easy (wayshelp.js), or is it fine?

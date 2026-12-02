@@ -45,7 +45,10 @@
 //          nobody else (a sprinter neither); the Clock Bridge: see bridgeBrain.
 //   step E (src/wayshelp.js): the rows run with misses never helping (on Normal exactly as before step E); PC_DIFFICULTY=easy|hard runs
 //          every place at that level, WAYS_KIND=max with the most kind help from the first try: naive still never, skilled still always.
-//   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind,charm, WAYS_ROWS=...)
+//   rootrun (owner 2026-12-02, src/rootrun.js): growing the seam that leads on at each fork always (Bloomora, a winged and a wingless Grow
+//          guardian, a kid 0.35 s late too); growing once and walking on, always straight on, toward the chest, a random seam, 2 s at a
+//          fork, standing outside never; nobody without Grow gets in
+//   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind,charm,rootrun, WAYS_ROWS=...)
 import { wobbleEnv } from './wobblenode.mjs';
 import { hutBrain, walkBrain, hushBrain } from './sneaksensebrains.mjs'; // (Sneak and Sense: shared with the spec, which plays them in the page)
 
@@ -1063,6 +1066,98 @@ export async function runHeal({ fps = [60, 20], tries = 6 } = {}) {
   return { problems, out };
 }
 
+/* ---- Root Run (Grow, owner 2026-12-02, src/rootrun.js) ---- */
+// The way through Root Run (cell indices, from the entrance to the last stone before the chest room) and where to aim at a cell: the
+// middle of its face toward the cell it grows out of (the entrance: its south face), a hair inside it (what a child taps)
+export function rootRoute(R) { const out = []; for (let c = R.cells.find(q => q.leaf === 'room'); c; c = c.parent != null ? R.cells[c.parent] : null) out.unshift(c.k); return out; }
+export function rootFace(R, k) {
+  const c = R.cells[k], p = c.parent != null ? R.cells[c.parent] : { x: c.x, z: c.z + 1 }, dx = c.x - p.x, dz = c.z - p.z;
+  return { x: c.x + 0.5 - dx * 0.48, y: R.f + 0.9, z: c.z + 0.5 - dz * 0.48 };
+}
+// kinds: skilled (reads the seams: the way on at once), kid (0.35 s late, a bit off), once (grows the entrance and walks on), mash (looks the
+// way it walks and presses all the time: straight on at a fork), toward (at a fork the seam that points most at the chest), random (a
+// random seam at each fork), slow (waits 2 s at a fork, then the right one), stand (grows the entrance and stays outside), none
+// (without Grow: tries the same as skilled; the presses do nothing)
+export function rootBrain(kind, i = 0) {
+  return (E, tr, t, st) => {
+    const p = E.player, RR = tr.rootrun, R = E.w.rootrun, cells = R.cells;
+    st.route ??= rootRoute(R); st.i ??= 0; st.n = (st.n ?? 0) + 1;
+    const press = () => RR.use(p, p.be?.abilities ?? []);
+    const ctr = k => [cells[k].x + 0.5, cells[k].z + 0.5];
+    if (RR.reached && RR.inRoom(p.pos)) return {};
+    // outside: walk up to the entrance, look at its seam, grow it (once)
+    if (!st.planted) {
+      const k = walkTo(p, R.start[0], R.z1 + 1.4, 0.25); // (right in front of the entrance's seam)
+      if (k) return k;
+      p.lookAt(rootFace(R, 0));
+      if (kind === 'mash' || st.n % 4 === 0) press();
+      if (RR.tip || RR.cells[0].open != null) st.planted = tr.t;
+      return {};
+    }
+    if (kind === 'stand') return {};
+    if (kind === 'mash') { // always pressing, looking the way it goes
+      const fw = p.forward; p.pitch = -0.25; press(); void fw;
+    }
+    // follow the roots along the open cells of the way it takes (the route, or at a fork its own pick)
+    const route = st.route, here = route[st.i];
+    if (RR.cells[here].open != null) {
+      const [cx, cz] = ctr(here), d = Math.hypot(p.pos.x - cx, p.pos.z - cz);
+      const nxt = route[st.i + 1];
+      if (nxt == null && cells[here].leaf === 'room') { steer(p, R.chest[0] + 0.5, R.chest[1] + 1.5); return { KeyW: true }; } // (the last stone is open: into the chest room)
+      if (d < 0.3 && nxt != null && RR.cells[nxt].open != null) { st.i++; return {}; }
+      if (d >= 0.25) { steer(p, cx, cz); return { KeyW: true }; }
+      // standing in a cell, the next one not open: at a fork, pick
+      if (RR.idle === here && cells[here].kids.length > 1) {
+        st.forkT ??= tr.t;
+        const wait = kind === 'kid' ? 0.35 : kind === 'slow' ? 2.0 : kind.startsWith('wait') ? +kind.slice(4) : 0; // (waitN: the window, measured)
+        if (tr.t - st.forkT < wait) return {};
+        const kids = cells[here].kids, dir = cells[here].parent != null ? [cells[here].x - cells[cells[here].parent].x, cells[here].z - cells[cells[here].parent].z] : [0, -1];
+        let pick = route[st.i + 1];
+        if (kind === 'once') return {};
+        if (kind === 'mash') pick = kids.find(q => cells[q].x - cells[here].x === dir[0] && cells[q].z - cells[here].z === dir[1]) ?? null;
+        if (kind === 'toward') pick = kids.slice().sort((a, b) => { const s = q => ((cells[q].x - cells[here].x) * (R.chest[0] - cells[here].x) + (cells[q].z - cells[here].z) * (R.chest[1] - cells[here].z)) / Math.hypot(R.chest[0] - cells[here].x, R.chest[1] - cells[here].z); return s(b) - s(a); })[0];
+        if (kind === 'random') { const h = (Math.imul(here + 31 * i + 7, 2654435761) >>> 0) ^ (i * 40503); pick = kids[(h >>> 7) % kids.length]; }
+        if (pick == null) { p.lookAt({ x: cells[here].x + 0.5 + dir[0] * 0.6, y: R.f + 0.9, z: cells[here].z + 0.5 + dir[1] * 0.6 }); press(); return {}; } // (pressing at the plain stone ahead)
+        const f = rootFace(R, pick), off = kind === 'kid' ? 0.18 : 0;
+        p.lookAt({ x: f.x + Math.sin(t * 9) * off * Math.abs(cells[pick].z - cells[here].z), y: f.y + Math.cos(t * 7) * off, z: f.z + Math.sin(t * 9) * off * Math.abs(cells[pick].x - cells[here].x) });
+        if (kind !== 'mash') press();
+        if (RR.tip?.k === pick || RR.cells[pick].open != null) { // its own pick: from now on it follows that way
+          st.forkT = null;
+          if (pick !== route[st.i + 1]) { const path = [pick]; for (let c = cells[pick]; c.kids.length === 1; c = cells[c.kids[0]]) path.push(c.kids[0]); st.route = route.slice(0, st.i + 1).concat(path); }
+        }
+      }
+      return {};
+    }
+    // the cell it was heading for is not open yet (the roots are creeping into it): wait where you are
+    return {};
+  };
+}
+export async function runRootRun({ fps = [60, 20], tries = 8 } = {}) {
+  const E = await growSetup(), problems = [], out = {}, B = E.B, R = E.w.rootrun, RRm = await import('../src/rootrun.js');
+  const shape = RRm.checkRoots(); if (shape.length) problems.push(...shape.map(s => 'Root Run: ' + s));
+  out['root.forks'] = RRm.forksOf().join(' x ');
+  B.wingless = { ...B.walker, abilities: ['grow'], fly: false }; // (a guardian without wings that chose Grow on the drawing board)
+  const rows = {
+    skilled: [B.grower, 'skilled', 'always'], bloomora: [B.grower2, 'skilled', 'always'], flyGrow: [B.flyGrow, 'skilled', 'always'], wingless: [B.wingless, 'skilled', 'always'], kid: [B.grower, 'kid', 'always'],
+    once: [B.grower, 'once', 'never'], mash: [B.grower, 'mash', 'never'], toward: [B.grower, 'toward', 'never'], random: [B.grower, 'random', 'never'], slow: [B.grower, 'slow', 'never'], stand: [B.grower, 'stand', 'never'],
+    healer: [B.healer, 'skilled', 'never'], climber: [B.parkour, 'skilled', 'never'], flier: [B.flier, 'skilled', 'never'], digger: [B.digger, 'skilled', 'never'], zapper: [B.zapper, 'skilled', 'never'], onFoot: [null, 'skilled', 'never'],
+  };
+  const inRoom = (E2, tr) => tr.rootrun.inRoom(E2.player.pos);
+  for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
+    let wins = 0; const times = [], why = {};
+    for (let i = 0; i < tries; i++) {
+      let caught = null;
+      const res = play(E, { body, start: [R.start[0] + ((i % 3) - 1) * 0.6, R.g + 1, R.start[1] + 0.8], yaw: 0, phase: 0, fps: f, secs: 40, brain: rootBrain(kind, i), won: inRoom,
+        lost: (E2, tr) => { const L = tr.rootrun.log, c = L.find(e => e.kind === 'caught'); L.length = 0; if (c) caught = c.why; return !!c; } });
+      if (res.won) { wins++; times.push(res.t); } else { const k = caught ?? 'out'; why[k] = (why[k] ?? 0) + 1; }
+    }
+    out[`root.${name}@${f}`] = { wins, of: tries, times: times.join(' '), why };
+    if (want === 'always' && wins < tries) problems.push(`Root Run: ${name} at ${f} fps got in only ${wins}/${tries}`);
+    if (want === 'never' && wins) problems.push(`Root Run: ${name} at ${f} fps got in ${wins}/${tries}`);
+  }
+  return { problems, out };
+}
+
 /* ---- Sneak and Sense (step D, night 2026-11-29/30, pair 3, src/sneaksense.js; the brains: tests/sneaksensebrains.mjs) ---- */
 export { walkBrain as __walkBrain, hushBrain as __hushBrain };
 export async function sneakSetup() {
@@ -1418,8 +1513,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { WAYS_HELP } = await import('../src/wayshelp.js');
   if (process.env.PC_DIFFICULTY) console.log(`level: ${(await import('../src/difficulty.js')).setDifficulty(process.env.PC_DIFFICULTY).label}`);
   if (process.env.WAYS_KIND === 'max') { WAYS_HELP.misses = true; WAYS_HELP.start = 6; console.log('kind help: the most from the first try'); } else WAYS_HELP.misses = false;
-  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind,charm').split(',');
-  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, grow: runGrow, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm }, problems = [];
+  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind,charm,rootrun').split(',');
+  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, grow: runGrow, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm, rootrun: runRootRun }, problems = [];
   for (const w of which) { const a = await runs[w](); for (const [k, v] of Object.entries(a.out)) console.log(k.padEnd(24), JSON.stringify(v)); problems.push(...a.problems); }
   if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
   console.log('ok');

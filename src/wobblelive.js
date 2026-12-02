@@ -1173,6 +1173,103 @@ class GrowHeal extends Piece {
   info() { return this.run ? { growheal: this.run.info(), roots: this.roots?.count ?? 0, netRoots: this.shRoots?.visible ? this.shRoots.count : 0, bouldersDrawn: this.boulders?.visible ? this.boulders.count : 0, flowersDrawn: this.bed?.visible ? this.bed.count : 0, glowing: this.run.flowers.map(f => this.run.healGlow(f)), glowDrawn: this.sunGlow?.visible ? this.ringN ?? 0 : 0 } : {}; }
 }
 
+// Owner 2026-12-02 (rootrun.js): Root Run, Grow's second deeper place. The rules are wayland.js Trials' RootRun; this draws the seams
+// THROUGH the stone hill (the Wizard's drawing shows what is inside: bright green lines along the floor of every seam, branching where it
+// forks, a red scribble at each dead end, the gold chest glowing; seen from close by, outside and in), and in the world: the green seam
+// on each stone you can grow now (pulsing while the roots wait at a fork), thick roots creeping into a stone and lying along every split
+// one (green, brown as it is about to grow back shut, grey when the Scribble spoiled them). Two instanced meshes, hidden when far (FAR).
+const RR_SEAM = new THREE.Color(0x4ae04a), RR_ROOT = new THREE.Color(0x3fb03a), RR_DRY = new THREE.Color(0x8a6a3a), RR_GREY = new THREE.Color(0x8c8a86), RR_RED = new THREE.Color(0xe8302a), RR_GOLD = new THREE.Color(0xffd84a), RR_LEAF = new THREE.Color(0x6ad84a), RR_XRAY = new THREE.Color(0x5af05a);
+class RootRunLook extends Piece {
+  constructor(scene) {
+    super(scene);
+    this.run = this.s.world.trials?.rootrun ?? null;
+    if (!this.run) return;
+    this.d = new THREE.Object3D(); this.clock = 0;
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    // the drawing through the stone: drawn last, over everything (depthTest off), see-through
+    this.xray = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false }), 160);
+    this.xray.renderOrder = 6; this.xray.count = 0;
+    this.solid = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x0c2a0c }), 200); this.solid.count = 0;
+    for (const m of [this.xray, this.solid]) { m.frustumCulled = false; m.setColorAt(0, RR_SEAM); this.group.add(m); }
+    const R = this.s.world.rootrun; this.mid = [(R.x0 + R.x1 + 1) / 2, (R.z0 + R.z1 + 1) / 2];
+  }
+  near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
+  use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
+  hit(block) { return !!this.run && this.run.tapped(block, this.game.player?.be?.abilities ?? []); } // (a tap on a seam: grow it, or why once)
+  tap(origin, dir) { // a tap on the stone you can grow (the ray from the camera: a bit more reach, the camera may be behind you)
+    const p = this.game.player;
+    if (!this.run || !p?.be) return false;
+    return this.run.useRay(origin, dir, p.be.abilities, GROW.reach + origin.distanceTo(p.eyePos));
+  }
+  update(dt, p) {
+    if (!this.run) return;
+    this.clock += dt;
+    const R = this.run, W = R.R, me = this.game.player?.pos, d = this.d, f = W.f;
+    for (const e of R.log.splice(0)) this.event(e);
+    const dist = me ? Math.hypot(me.x - this.mid[0], me.z - this.mid[1]) : Infinity;
+    this.solid.visible = dist < FAR;
+    this.xray.visible = dist < W.xray;
+    if (!this.solid.visible) return;
+    const put = (m, i, x, y, z, sx, sy, sz, c, ry = 0, rx = 0, rz = 0) => { d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, c); };
+    const cells = W.cells, ctr = c => [c.x + 0.5, c.z + 0.5];
+    const from = c => (c.parent != null ? ctr(cells[c.parent]) : [c.x + 0.5, c.z + 1.5]); // (the entrance grows in from the hill's face)
+    let xi = 0, si = 0;
+    // the drawing through the stone
+    if (this.xray.visible) {
+      this.xray.material.opacity = 0.62 * Math.min(1, (W.xray - dist) / 5);
+      const cam = this.game.camera?.position;
+      for (const c of cells) {
+        const [ax, az] = from(c), [bx, bz] = ctr(c), len = Math.hypot(bx - ax, bz - az);
+        const near = cam && Math.hypot(cam.x - bx, cam.z - bz) < 1.6 && cam.y < f + 3; // (not the line under your feet: you see the roots there)
+        if (R.cells[c.k].open == null && !near) put(this.xray, xi++, (ax + bx) / 2, f + 0.06, (az + bz) / 2, Math.abs(bx - ax) > 0 ? len + 0.1 : 0.12, 0.08, Math.abs(bz - az) > 0 ? len + 0.1 : 0.12, RR_XRAY);
+        if (c.scribble) for (let j = 0; j < 5; j++) put(this.xray, xi++, c.scribble[0] + 0.5, f + 0.55 + (j % 2) * 0.25, c.scribble[1] + 0.5, 0.95, 0.09, 0.09, RR_RED, j * 0.63 + this.clock * 0.6, j * 1.1, j * 0.7); // (a red scribble)
+      }
+      const [cx, cz] = W.chest;
+      if (this.s.world.get(cx, f, cz) === B.CHEST && !(cam && Math.hypot(cam.x - cx - 0.5, cam.z - cz - 0.5) < 3)) { // the chest, gold, with sparkles rising round it (not over the real one once you are by it)
+        put(this.xray, xi++, cx + 0.5, f + 0.45, cz + 0.5, 0.85, 0.7, 0.7, RR_GOLD);
+        for (let j = 0; j < 8; j++) { const an = j / 8 * Math.PI * 2 + this.clock * 0.9, u = (this.clock * 0.6 + j / 8) % 1; put(this.xray, xi++, cx + 0.5 + Math.cos(an) * 1.1, f + 0.4 + u * 1.4, cz + 0.5 + Math.sin(an) * 1.1, 0.16 * Math.sin(u * Math.PI) + 0.02, 0.16 * Math.sin(u * Math.PI) + 0.02, 0.05, RR_GOLD, this.clock * 3 + j, 0.6); }
+      }
+    }
+    // in the world: the seam on every stone you can grow now (pulsing while the roots wait at a fork), the roots in the split ones
+    const pulse = R.idle != null ? 0.5 + 0.5 * Math.sin(this.clock * 8) : 0;
+    for (const c of cells) {
+      const [ax, az] = from(c), [bx, bz] = ctr(c), dx = Math.sign(bx - ax), dz = Math.sign(bz - az), across = dx !== 0, st = R.stateOf(c.k);
+      if (R.plantable(c.k)) { // a green zigzag on its face toward you (where you came from), two little leaves, a mossy frame round it; seen
+        // from close by (in the tunnel) only the low part (the eye is half a block from the face there: big shapes at its edges are a blur)
+        const fx = bx - dx * 0.51, fz = bz - dz * 0.51, s = 1 + pulse * 0.6, cam = this.game.camera?.position, close = cam && Math.hypot(cam.x - fx, cam.z - fz) < 1.6;
+        const n = close ? 2 : 3, h = close ? 0.34 : 0.68, step = close ? 0.3 : 0.6, y0 = f + (close ? 0.2 : 0.35), th = close ? 0.05 : 0.1;
+        for (let j = 0; j < n; j++) { const y = y0 + j * step, o = (j % 2 ? 0.16 : -0.16); put(this.solid, si++, fx + (across ? 0 : o), y, fz + (across ? o : 0), across ? 0.06 : th * s, h, across ? th * s : 0.06, RR_SEAM, 0, across ? (j % 2 ? 0.5 : -0.5) : 0, across ? 0 : (j % 2 ? 0.5 : -0.5)); }
+        for (const k of close ? [0.12] : [0.3, 1.5]) put(this.solid, si++, fx - dx * 0.04, f + k, fz - dz * 0.04, 0.22 * s, 0.08, 0.22 * s, RR_LEAF, k);
+        for (const [o, y, w, hh] of close ? [[0, f + 0.03, 1, 0.06]] : [[0, f + 0.04, 1, 0.08], [0, f + 1.96, 1, 0.08], [-0.46, f + 1, 0.08, 2], [0.46, f + 1, 0.08, 2]]) // (a mossy frame round the stone: this one)
+          put(this.solid, si++, fx - dx * 0.03 + (across ? 0 : o), y, fz - dz * 0.03 + (across ? o : 0), across ? 0.06 : w, hh, across ? w : 0.06, RR_SEAM);
+        continue;
+      }
+      if (st.st === 'shut') continue;
+      // roots: three strands along the floor and the lower walls, from the stone before into this one (growing in while rooting)
+      const grow = st.st === 'rooting' ? st.k : 1, col = st.st === 'grey' ? RR_GREY : st.st === 'open' && st.k > 1 - W.wither ? RR_DRY : RR_ROOT;
+      const tone = st.st === 'open' && st.k > 1 - W.wither ? (this.tc ??= new THREE.Color()).copy(RR_ROOT).lerp(RR_DRY, (st.k - 1 + W.wither) / W.wither) : col;
+      const L = 1.05 * grow, mx = ax + dx * (0.5 + L / 2), mz = az + dz * (0.5 + L / 2), sag = st.st === 'grey' ? 0.15 : 0;
+      for (const [o, y, t] of [[-0.3, f + 0.05, 0.1], [0, f + 0.08, 0.16], [0.3, f + 0.05, 0.1]]) { // (along the floor: on the walls they would fill the eye in the tunnel)
+        if (si >= 195) break;
+        put(this.solid, si++, mx + (across ? 0 : o), y, mz + (across ? o : 0), across ? L : t, t, across ? t : L, tone);
+      }
+      if (grow > 0.6 && si < 198) put(this.solid, si++, bx + (across ? 0 : 0.18), f + 0.12 + sag * 0, bz + (across ? 0.18 : 0), 0.24, 0.06, 0.16, st.st === 'grey' ? RR_GREY : RR_LEAF, c.k); // (a leaf on it)
+    }
+    this.xray.count = xi; this.solid.count = si;
+    for (const m of [this.xray, this.solid]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
+  event(e) {
+    const snd = n => { try { sound.play(n); } catch { /* optional */ } };
+    if (e.kind === 'rooting') snd('springsquish');
+    else if (e.kind === 'fork') snd('flowerpop');
+    else if (e.kind === 'scribbled') { snd('wobble'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0xe8302a }); }
+    else if (e.kind === 'caught') { snd('boing'); whyOnce(this.game, 'root' + e.why, e.why === 'scribble' ? 'Scribble! That seam was a dead end.' : 'The stone grew back! Keep up with the roots.'); }
+    else if (e.kind === 'reach') { snd('win'); const [x, z] = this.s.world.rootrun.chest; this.s.puff({ x: x + 0.5, y: this.s.world.rootrun.f + 1, z: z + 0.5, colour: 0x3fc04a }, 1); }
+    else if (e.kind === 'heavy') whyOnce(this.game, e.what);
+  }
+  info() { return this.run ? { rootrun: this.run.info(), rootXray: this.xray.visible ? this.xray.count : 0, rootSolid: this.solid.visible ? this.solid.count : 0, rootWord: this.game.player ? this.near(this.game.player) : null } : {}; }
+}
+
 // Step D, night 2026-11-29/30, pair 3 (sneaksense.js): Sneak and Sense. The rules are wayland.js Trials' SneakSenseRun; this draws the
 // watchers (grey scribble guards with one big eye and a lantern; Snoozle a bit bigger, with a nightcap), their light lying on the ground
 // as a yellow cone (exactly where you are seen), a "!" when one sees you, a "?" when one squints at a sneaker that walks, "z" while
@@ -1755,7 +1852,7 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, RootRunLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere)
 
 export class WobbleLive {
   constructor(game, part) {

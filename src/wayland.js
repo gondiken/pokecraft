@@ -24,6 +24,7 @@ import { FLATS5, growHealLand, GrowHealRun } from './growheal.js'; // step D (ni
 import { FLATS6, sneakSenseLand, SneakSenseRun } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense
 import { FLATS7, liftRewindLand, LiftRewindRun } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
 import { FLATS8, charmLand, CharmRun } from './charm.js'; // step D (night 2026-11-29/30): Charm
+import { rootRunLand, RootRun } from './rootrun.js'; // step D (owner 2026-12-02): Root Run, Grow's second deeper place
 
 export const SHAFT = {
   x: 140, z: 112,             // the shaft's cell; the tower is the 5 x 5 round it
@@ -111,6 +112,7 @@ export function waysLand(world, put, heightAt) {
   places.push(...sneakSenseLand(world, put, heightAt)); // step D: watch huts and the Lantern Walk (Sneak), hush stones and the Echo Path (Sense)
   places.push(...liftRewindLand(world, put, heightAt)); // step D: float stones and the Glass Maze (Lift), clockwork and the Clock Bridge (Rewind)
   places.push(...charmLand(world, put, heightAt)); // step D: grumpy creatures in doors and the Goat Lane (Charm)
+  places.push(...rootRunLand(world, put, heightAt)); // step D (owner 2026-12-02): Root Run (Grow: roots creep along a seam through a stone hill)
   for (const q of SPOTS) {
     const g = heightAt(q.x + 0.5, q.z + 0.5) ?? 10, { cells, top } = spotCells(q, g);
     for (const [x, y, z, id] of cells) put(x, y, z, id);
@@ -138,6 +140,7 @@ export class Trials {
     this.sneaksense = world?.sneaksense ? new SneakSenseRun(world, live) : null;
     this.liftrewind = world?.liftrewind ? new LiftRewindRun(world, live) : null;
     this.charm = world?.charm ? new CharmRun(world, live) : null;
+    this.rootrun = world?.rootrun ? new RootRun(world, live) : null;
   }
   step(p, dt) {
     this.t += dt; this.p = p;
@@ -162,6 +165,7 @@ export class Trials {
     if (this.sneaksense) ev.push(...this.sneaksense.step(p, dt));
     if (this.liftrewind) ev.push(...this.liftrewind.step(p, dt));
     if (this.charm) ev.push(...this.charm.step(p, dt));
+    if (this.rootrun) ev.push(...this.rootrun.step(p, dt));
     this.cells?.flush();
     return ev;
   }
