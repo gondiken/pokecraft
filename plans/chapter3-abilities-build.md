@@ -441,7 +441,7 @@ I dropped and at most two questions per pair are in each subsection below):
   | --- | --- | --- | --- | --- |
   | Spark Gate (Bumpy Hills west, a glass-roofed stone lane, lamps going dark toward a metal gate) | Zap + Sprint | 6/6 · 6/6 (2.5 s) | swap 1 s late, walking, the zapper alone: 0 | 0 |
   | Tumble Run (north-west, a long cloud bridge over the clouds that tumbles behind you, five hurdles) | Sprint | 6/6 · 6/6 (4.9 s) | never jumping, bunny-hopping: 0 | 0 |
-  | Geode Drop (a tall ice cliff with pegs, stone eggs bouncing down) | Grow | 8/8 · 8/8 (14 s) | pressing at one spot, sweeping: 0 | 0 |
+  | Geode Drop (a tall ice cliff with pegs, stone eggs bouncing down; replaced 2026-12-02 by Root Shield, below) | Grow | 8/8 · 8/8 (14 s) | pressing at one spot, sweeping: 0 | 0 |
   | Sunflower Steps (three giant grey sunflowers and an ice pillar) | Heal | 6/6 · 6/6 (12 s) | healing at once, waiting for the top: 0 | 0 |
   | Lantern Walk (far east, a hedge tunnel; Snoozle the guard walks it, gates shut behind him) | Sneak | 3/3 · 3/3 | always close, always back, too slow: 0 | 0 |
   | Echo Path (north edge, hidden stones over the clouds, glowing 1.5 s after an echo) | Sense | 4/4 · 4/4 (18-21 s) | walking only while they glow, one echo then straight: 0 | 0 |
@@ -545,7 +545,7 @@ I dropped and at most two questions per pair are in each subsection below):
 - **Grow, natural spots** (each with a chest): two **geodes** (Bumpy Hills x 106, z 36 and the far east x 206, z 62: a big round grey stone
   egg, a green seam over its top; split, the halves fall apart and there are purple crystals round a chest inside) and the **grotto**
   (Bumpy Hills' far north-west, x 20, z 3: a rock lump whose door is a stone slab with a green zigzag seam; split, it opens in two).
-- **Grow, the deeper place: the Geode Drop** (Bumpy Hills, x 78..92, z 58, just south-east of the Spark Gate): a tall ice cliff (up to y 37,
+- **Grow, the deeper place: the Geode Drop** (replaced on 2026-12-02 by Root Shield: see "Owner 2026-12-02" below) (Bumpy Hills, x 78..92, z 58, just south-east of the Spark Gate): a tall ice cliff (up to y 37,
   over the cloud layer; nobody grips ice) with rows of wooden pegs on its face. Geodes (small stone eggs with a green ring) drop out of three
   holes at its top in turn and bounce down the pegs, left or right at each, into the gutter at its foot. Split one before it lands and
   its green gem flies into one of five sockets low on the cliff; one that lands ("Plop!") empties them. Five in a row opens the glass case
@@ -855,3 +855,66 @@ fireice.js, slipthrough.js, zapsprint.js; drawn by wobblelive.js from the same c
      patches, the Sluice Gate shutting), and a bit slower again after a few misses. The Tumble Run (the collapsing cloud bridge with
      hurdles) and the Spark Gate (the lane you sprint down before the big gate closes) stay as on Normal on Easy, because slower let the
      wrong way win. Is that right for your son, or should those two get some other help on Easy?
+
+*Owner 2026-12-02: the Sunflower Steps made readable, Root Shield replaces the Geode Drop* (`src/growheal.js`, drawn by wobblelive.js
+`GrowHeal`; the owner played tonight's places: the Geode Drop and the Sunflower Steps were "not understood at all", and for Grow "I want
+the challenge specific to the ability"; of three new Grow ideas he chose to test all three, this is the first, **Root Shield**):
+- **The Sunflower Steps, readable (same game, same rules, same bot outcomes):** each wilted sunflower is now plainly a sunflower: a thick
+  grey-green stem with two hanging leaves, a big head hanging face down toward you (a brown disc) with a ring of big dull, droopy petals;
+  healed, the stem and leaves are green and up, the head flat on top with yellow petals (which still fall one by one as its time runs
+  out). **The moment to heal is shown:** while you ride a head up, the next wilted head turns gold and gets a ring of pulsing gold
+  diamonds exactly while a heal now gets you across (`GLOW`, `glowsAt`, `GrowHealRun.healGlow`). The window comes from the bots: healing
+  at the first moment you are more than X over its head wins for X from -1.3 to 3.3 (a walker) and 1.0 to 3.2 (Twinklet, who sinks
+  over the clouds); the glow is -0.9 .. 2.6 (1.3 .. 2.6 for a flier) to keep a margin (a 20 fps frame moves 0.45). The goal shows: the
+  chest on the ice pillar has eight gold sparkles rising round it until it is opened.
+- **Root Shield (Grow; Bumpy Hills, x 80..92, z 52..68, where the Geode Drop stood):** a gully of three stone lanes runs down a stepped
+  slope toward you; on top of its back wall sits the glass case with the chest (sparkling), under it three dark holes. Grey boulders
+  wound round with black scribble roll out of the holes and down a lane (big ones slowly, small ones fast). At the foot of each lane a
+  big round rock with a bright green seam sits in the lane's wall. You stand on a stone lookout two blocks up, so you see up all three
+  lanes; its front row is a flower bed. Grow! on a rock: roots creep into the seam (0.4 s, Grow's one rule), the rock cracks open in two
+  and thick green roots shoot across the lane. **They hold 1.1 s**, then go brown, sag and drop, and the rock heals shut (its seam dark)
+  for 1.8 s before it is green again. A boulder rolling into live roots is caught, shakes and crumbles, and a flower blooms in the bed;
+  **five in a row open the case** (a Grass creature climbs the back wall to it, a winged one flies). One that gets through ("Too soon!
+  The roots withered." / "Too late! The roots were still growing.", each said once) rolls up to the lookout and bumps it, and the
+  flowers are gone. Walking into a lane is a soft bonk back onto the lookout. Leaving the gully resets it (the case shuts). Skill: the
+  right rock (aim) at the right moment (about a second before it arrives: late enough that the roots have not withered, early enough that
+  they are across). `pickBoulder` never sends a boulder nobody could stop (one lane's boulders at least 3.9 s apart at the net, any two
+  0.9 s apart); they come 3.0 down to 2.0 s apart as the flowers grow.
+- **Removed:** the Geode Drop entirely (its ice cliff, pegs, holes, gems and sockets, `DROP`, `DROP_RULES`, `geodePlan`, `geodeAt`, its
+  place `geodedrop`, its bot rows `drop.*` and its spec checks and pictures). Its flat ground (FLATS5) and the clearing of its blocks stay,
+  so nothing round it moved. The NEED_PLACES entry is now `rootshield` (needs grow), in the same place in the list.
+- **Bots** (the real Player in Node, 60 · 20 fps; `WAYS_PLACES=grow,heal node tests/waysbots.mjs`; every old row unchanged except the 24
+  `drop.*` rows, which are gone):
+
+  | Place | skilled | naive with the ability | without it |
+  | --- | --- | --- | --- |
+  | Root Shield | the right rock a second ahead 8/8 · 8/8 (14.6 s), Bloomora 8/8, a winged Grow guardian 8/8, a kid 0.35 s late and a bit off 8/8 | E on the nearest boulder's rock all the time 0, sweeping all three rocks 0, all three when one shows 0, as soon as one shows 0, just before it comes 0, at random moments while it rolls 0/8 · 0/8 (a third stopped) | Snugbun, Tightropa, Scalewing, Ampup, on foot 0; standing in its lane: bonked, 0 |
+  | Sunflower Steps (new rows) | healing while the next head glows 6/6 · 6/6 (Snugbun, Bitesize, Twinklet), at its last glowing moment 6/6 · 6/6 | (old rows unchanged: as soon as it can 0, from the top 0) | (unchanged) |
+
+  `steps.glowAgrees`: every heal of every bot checked: each winning bot's heal glowed, no naive one did (252/252).
+- **Spec `ways`:** `grow` (Root Shield: E on the middle rock all the time for 15 s = the roots shoot across and wither, boulders get
+  through, the case stays shut; the right rock a second ahead with key events through the game's loop = five flowers, the case opens),
+  `heal` (healing at once: the next head did not glow, a fall; healing while it glows: both heals glowed, the drawn ring agreed with
+  `healGlow`, up to the pillar; a ride level with the second flower: its head glows), `growipad` (a tap on a Root Shield rock roots it the
+  moment the finger touches, its roots go across). Pictures in `plans/chapter3/grow-heal/`: `ways-shield-start.png`, `-roots.png`,
+  `-flowers.png`, `-case.png`, `ways-ipad-shield-roots.png`, `ways-sun-wilted.png`, `ways-sun-glow.png`, `ways-sun-ride.png` (healed),
+  `ways-sun-top.png`. Draw calls in Wobbleland (`WOBBLE_ONLY=look`): 397, unchanged.
+- **Choices** (each with what I dropped):
+  - *The roots come out of seamed rocks beside the lanes* (Grow's own seam rule, unchanged) and lie across the lane as a net, rather than
+    seams on the boulders themselves (aiming at a moving ball = the Geode Drop again) or one rock in the middle of each lane.
+  - *Roots hold 1.1 s, then wither visibly; the rock rests 1.8 s.* With 1.3 s a bot pressing at random moments while a boulder rolled won
+    3-5 times in 8 (once its "random" was really random it was 0 at 1.1 s); with a rest the masher and the "all three at once" player
+    always have a withered or shut rock when the boulder comes.
+  - *Three lanes* (aim) instead of one (timing only: too simple for "hard to master") or five (too far to aim at on a tablet).
+  - *The chest on top of the back wall*, in view from the lookout all the time (sparkling), rather than behind you (it was there first:
+    the screenshot showed nothing of the game from the start) or beside the lookout (out of view while you play).
+  - *A raised lookout* (the first try stood on the ground: the rocks hid the lanes and the flowers were hidden behind the lookout's edge;
+    now the flowers bloom on its front row, right under your view).
+  - *Rocks are aimed at from up to 9 blocks* (`SHIELD.reach`, only these rocks): from the lookout the outer rocks are 7-8 away.
+  - *The glow is a drawing of the bots' window*, not a new rule: healing elsewhere still works the same (late heals up to 3.3 still win).
+  - *Root Shield and the Sunflower Steps are not on Easy / Hard yet* (wayshelp.js), like the other places left by step E.
+- Questions for the owner:
+  1. Root Shield (Bumpy Hills, the stone gully with three lanes and the glass case on top of its back wall): the roots hold about a second.
+     Is "grow the rock when the boulder is about a second away" readable for your son from watching the roots wither or grow too late, or
+     should the rock's seam also glow when it is the moment?
+  2. The Sunflower Steps (Bumpy Hills west, three giant sunflowers and an ice pillar): does the gold ring on the next head make it clear?

@@ -13,13 +13,17 @@
 //     closes on you. Only a grey thing can be healed (a flower in colour needs nothing). Natural spots: two BUD huts (cottages whose door is
 //     a grey bud) and the hollow TREE (its door a wilted flower curtain).
 //   The deeper places:
-//     The Geode Drop (Grow): geodes tumble out of three holes high in an ice cliff and bounce down its pegs (left or right at each, like a
-//       ball on pegs) into the gutter at its foot. Split five in a row before they land: each one's gem flies into the glass case's
-//       sockets; one that lands empties them. They come faster with every gem. Skill: aim at a moving target, in time (roots take a moment).
+//     Root Shield (Grow; owner 2026-12-02, it replaced the Geode Drop): a gully of three stone lanes runs down a slope at a flower bed;
+//       grey scribbled boulders roll down the lanes (big ones slow, small ones fast). Beside each lane's foot a big stone with a green
+//       seam sits in the wall: Grow! on it and the roots split it and burst out across the lane as a net of roots that holds a while,
+//       then withers and the stone heals shut for a moment. A boulder that rolls into a net is crushed by the roots and a flower blooms in
+//       the bed; five in a row open the glass case. One that gets through rolls over the bed (the flowers are gone) and bonks you back.
+//       Skill: the right lane's stone (aim), late enough that the roots are not withered and early enough that they are across (timing).
 //     The Sunflower Steps (Heal): three giant wilted sunflowers, each one's drooping head higher than the last, and a chest on an ice pillar
 //       beside the last. Heal the first and ride its head up; heal the next one on the way (its head is out of reach from the top), and hop
 //       across. Heal it too early and it stays above you; too late and yours wilts before it gets to you. Heal it when you are level with it
-//       and you rise side by side. Skill: timing while you ride.
+//       and you rise side by side. Skill: timing while you ride. Owner 2026-12-02 ("make it readable"): the next wilted head glows gold
+//       exactly while a heal now gets you across (`glowsAt`, the bots' window).
 import { B } from './blocks.js';
 import { aimAt, thingAt } from './things.js';
 import { caseCells } from './earthworks.js';
@@ -29,17 +33,28 @@ export const GROW = { root: 0.4, away: 16, reach: 6 };     // roots take `root` 
 export const HEAL = { bloom: 12, reach: 6 };               // a healed door stays open `bloom` s (never shut on you)
 // The Sunflower Steps' flowers: rise `rise` blocks a second (after `perk` s), stay up `hold` s at the top, droop in `droop` s
 export const SUN = { rise: 3, perk: 0.3, hold: 2.0, droop: 0.6, r: 1.3, walk: 4, petals: 8 };
-// The Geode Drop's geodes: gravity, the hop off each peg, the hit size, the gems needed, the time between geodes by gems held
-export const DROP_RULES = { g: 20, hop: 2.5, r: 0.45, hit: 0.65, need: 5, every: [2.6, 2.3, 2.0, 1.7, 1.5], first: 1.2 };
+// When a heal of the next sunflower gets you across (feet on yours minus its wilted head): a walker [lo, hi], a flier over the clouds
+// (it sinks when it lets go, so it heals a bit later) [flyLo, hi]. Measured with the bots (tests/waysbots.mjs: the first moment over
+// -1.3 .. 3.3 wins for a walker, over 1.0 .. 3.2 for Twinklet); the glow keeps a margin inside (a 20 fps frame moves 0.45).
+export const GLOW = { lo: -0.9, hi: 2.6, flyLo: 1.3 };
+export const glowsAt = (lvl, flier = false) => lvl >= (flier ? GLOW.flyLo : GLOW.lo) && lvl <= GLOW.hi;
 
 // The places (x, z: their corner; y from the ground there)
 export const GEODES = [{ id: 'geode1', x: 106, z: 36 }, { id: 'geode2', x: 206, z: 62 }]; // 3 x 3 x 3 stone eggs, the chest inside
 export const GROTTO = { id: 'grotto', x: 20, z: 3 };                                     // a rock lump 6 x 6, the slab door in its east wall
 export const BUDS = [{ id: 'bud1', x: 151, z: 117 }, { id: 'bud2', x: 198, z: 12 }];      // plank cottages 5 x 5, a bud door south
 export const TREE = { id: 'hollowtree', x: 138, z: 125 };                                 // a hollow tree trunk 5 x 5, a flower curtain door east
-// the Geode Drop: an ice cliff x0..x1 (its front face at z, the cliff behind it), up to `top`; holes at `spouts` (x) in its top; pegs in
-// rows 2 apart, the lowest `low` over the ground, `rows` rows; the gutter along its foot (z); the case east of it
-export const DROP = { id: 'geodedrop', x0: 78, x1: 92, z: 58, top: 37, spouts: [81, 85, 89], spoutY: 36.5, low: 3, rows: 6, case: { x: 96, z: 63 } };
+// Root Shield: the gully's lanes run from its back wall (z `back`, the holes; the glass case with the chest on top of it, in view all the
+// time) down a ramp (to z `flat`) and on to the net row (the stones, z `net` - 1 .. `net`, the roots across at z `net`), the flower bed
+// (z `bed`: the lookout's front row), your stand (a lookout 2 high, z `look`.., so you see up the lanes over the stones); walls at x0 + 4k, lane k = the 3 cells
+// east of its wall, its stone in that wall. Roots: up `last` s after they split the stone (GROW.root), then the stone rests `rest` s. Boulders:
+// sizes (radius, speed in blocks a second), released `gaps` apart (by flowers held; `first` after you come, `again` after one got through),
+// never two in a lane less than `sameLane` s apart at the net, never two anywhere less than `apart` s apart.
+export const SHIELD = {
+  id: 'rootshield', x0: 80, lanes: 3, back: 52, flat: 60, net: 63, bed: 65, look: 65, up: 2, stand: [86.5, 66.2], case: { x: 86, z: 51 },
+  reach: 9, last: 1.1, rest: 1.8, need: 5, first: 1.6, gaps: [3.0, 2.7, 2.4, 2.2, 2.0], again: 2.2, won: 4,
+  sizes: [{ r: 0.62, v: 2.8 }, { r: 0.5, v: 3.5 }, { r: 0.4, v: 4.3 }], sameLane: 3.9, apart: 0.9, z0: 53,
+};
 // the Sunflower Steps: the flowers' middles (x, z), their wilted heads' heights (`low`: where you stand on it), how high they rise (`high`);
 // the ice pillar with the chest beside the last
 export const STEPS = { id: 'sunsteps', z: 52, flowers: [{ x: 44, low: 11, high: 25 }, { x: 48, low: 20, high: 34 }, { x: 52, low: 29, high: 43 }], pillar: { x0: 55, x1: 57, z0: 51, z1: 53, top: 41 }, area: { x0: 38, x1: 60, z0: 46, z1: 58 } };
@@ -49,7 +64,7 @@ export const FLATS5 = [
   { x0: GROTTO.x - 3, x1: GROTTO.x + 9, z0: GROTTO.z - 2, z1: GROTTO.z + 7 },
   ...BUDS.map(q => ({ x0: q.x - 2, x1: q.x + 6, z0: q.z - 2, z1: q.z + 8 })),
   { x0: TREE.x - 2, x1: TREE.x + 9, z0: TREE.z - 2, z1: TREE.z + 6 },
-  { x0: DROP.x0 - 3, x1: DROP.case.x + 3, z0: DROP.z - 4, z1: DROP.z + 12 },
+  { x0: 75, x1: 99, z0: 54, z1: 70 }, // (Root Shield: the Geode Drop's old flat ground, kept so nothing round it moves)
   STEPS.area,
 ];
 
@@ -65,34 +80,18 @@ export function rayBall(eye, dir, c, r) {
   return t0 >= 0 ? t0 : t1 >= 0 ? 0 : Infinity;
 }
 
-/* ---- the Geode Drop: a geode's way down, as a closed form of its own clock ---- */
-const PERMS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
-// geode n (the same on every device): its hole, its left / right at each peg row. g = the ground's height there (the top block's y)
-export function geodePlan(n, g, D = DROP) {
-  const c = D.spouts[1], sx = D.spouts[PERMS[hash(Math.floor(n / 3), 99) % 6][n % 3]], xs = [sx]; // (the three holes take turns, in a shuffled order)
-  for (let r = 0; r < D.rows; r++) {
-    const x = xs[r], lo = c - 6 + ((r + 1) % 2), hi = c + 6 - ((r + 1) % 2); // (the next row's pegs: even rows c +- 6 by 2, odd c +- 5 by 2)
-    let d = hash(n, r) % 2 ? 1 : -1;
-    if (r === D.rows - 1) { if (x + d < D.x0 + 1 || x + d > D.x1 - 1) d = -d; } else if (x + d < lo || x + d > hi) d = -d;
-    xs.push(x + d);
-  }
-  const R = DROP_RULES, top = y => y + R.r, peg = r => g + D.low + 2 * (D.rows - 1 - r); // row r's peg top (row 0 highest)
-  const fall = Math.sqrt(2 * (D.spoutY - top(peg(0))) / R.g);
-  const hop = dy => (R.hop + Math.sqrt(R.hop * R.hop + 2 * R.g * dy)) / R.g; // the time of a hop that ends dy lower
-  const legs = [{ t0: 0, t: fall, x0: sx, x1: sx, y0: D.spoutY, vy: 0 }];
-  let t = fall;
-  for (let r = 0; r < D.rows; r++) {
-    const y0 = top(peg(r)), y1 = r < D.rows - 1 ? top(peg(r + 1)) : g + R.r, dt = hop(y0 - y1);
-    legs.push({ t0: t, t: dt, x0: xs[r], x1: xs[r + 1], y0, vy: R.hop }); t += dt;
-  }
-  return { n, xs, legs, time: t, land: xs[D.rows] };
+/* ---- Root Shield: a boulder's way down, as a closed form of its own clock ---- */
+export const laneX = k => SHIELD.x0 + 2.5 + 4 * k;                       // lane k's middle
+export const rampY = z => Math.max(0, Math.min(7, SHIELD.flat + 0.5 - z)); // the lane's floor over the ground there (the ramp's steps)
+export const stopZ = b => SHIELD.net - 0.25 - b.r;                        // where a boulder's middle is when it meets the roots
+export const endZ = b => SHIELD.look - b.r;                              // one that got through bumps into the lookout's foot there
+// where boulder b ({ lane, r, v, t0 }) is at time t: { x, y, z } (its middle; g = the ground's height); it rolls on to endZ
+export function boulderAt(b, t, g) {
+  const z = Math.min(endZ(b), SHIELD.z0 + b.v * Math.max(0, t - b.t0));
+  return { x: laneX(b.lane), y: g + 1 + rampY(z) + b.r, z };
 }
-// where geode `plan` is s seconds after it left its hole: { x, y, z } (its middle), or null once it has landed
-export function geodeAt(plan, s, D = DROP) {
-  if (s < 0 || s > plan.time) return null;
-  const L = plan.legs.find(l => s <= l.t0 + l.t) ?? plan.legs[plan.legs.length - 1], u = s - L.t0;
-  return { x: L.x0 + 0.5 + (L.x1 - L.x0) * (u / L.t), y: L.y0 + L.vy * u - DROP_RULES.g * u * u / 2, z: D.z + 0.6 };
-}
+export const arrival = (b) => b.t0 + (stopZ(b) - SHIELD.z0) / b.v;       // when it meets the net row
+const PERM3 = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
 
 /* ---- the Sunflower Steps: a flower's head ---- */
 // how high flower f's head is (where you stand on it) `s` seconds after it was healed (null s = wilted)
@@ -111,7 +110,7 @@ const headBall = f => ({ x: f.x + 0.5, y: f.low - 0.4, z: STEPS.z + 0.5 }); // (
 // The blocks (wayland.js waysLand). Registers world.things (seams, wilted doors), world.growheal, world.colourSpots; returns the places.
 export function growHealLand(world, put, heightAt) {
   const things = world.things ??= new Map(), spots = world.colourSpots ??= [], places = [];
-  const G = world.growheal = { seams: [], doors: [], drop: null, steps: null };
+  const G = world.growheal = { seams: [], doors: [], shield: null, steps: null };
   const cell = (x, y, z, kind, group) => { put(x, y, z, PROP); things.set(at(world, x, y, z), { kind, group }); };
   // the geodes: 3 x 3 x 3 of stone (a round egg is drawn over it), hollow in the middle with the chest on the floor
   for (const q of GEODES) {
@@ -167,18 +166,33 @@ export function growHealLand(world, put, heightAt) {
     spots.push([q.x + 2.5, q.z + 2.5, 6]);
     places.push({ id: q.id, needs: 'heal', box: { x0: q.x - 1, x1: q.x + 8, y0: g - 1, y1: g + 8, z0: q.z - 1, z1: q.z + 5 } });
   }
-  // the Geode Drop: an ice cliff 3 thick (nobody grips it; its holes are far over the wings' cloud ceiling), the gutter along its foot,
-  // the case east of the gutter's end
-  { const D = DROP, g = heightAt((D.x0 + D.x1) / 2, D.z + 4);
-    for (let x = D.x0 - 2; x <= D.case.x + 2; x++) for (let z = D.z - 4; z <= D.z + 10; z++) { put(x, g, z, B.GRASS); for (let y = g + 1; y <= 40; y++) put(x, y, z, 0); }
-    for (let x = D.x0; x <= D.x1; x++) for (let z = D.z - 3; z < D.z; z++) for (let y = g + 1; y <= D.top; y++) put(x, y, z, B.ICE);
-    for (const sx of D.spouts) for (let y = D.top - 1; y <= D.top; y++) put(sx, y, D.z - 1, 0); // (the holes the geodes come out of)
-    for (let x = D.x0; x <= D.x1; x++) { put(x, g, D.z, 0); put(x, g - 1, D.z, B.STONE); } // the gutter: one deep
-    const cg = heightAt(D.case.x + 0.5, D.case.z + 0.5), { cells, front } = caseCells(D.case, cg);
+  // Root Shield: (the Geode Drop's ground cleared as it was) the back wall with the glass case on top, the walls, the ramp of each lane,
+  // the seamed stones, the flower bed, the lookout (two steps up from the south)
+  { const H = SHIELD, g = heightAt(86.5, 61), seam = [];
+    for (let x = 76; x <= 98; x++) for (let z = 54; z <= 68; z++) { put(x, g, z, B.GRASS); for (let y = g + 1; y <= 40; y++) put(x, y, z, 0); }
+    const xw = k => H.x0 + 4 * k, X1 = xw(H.lanes);
+    for (let x = H.x0; x <= X1; x++) for (let y = g + 1; y <= g + 11; y++) put(x, y, H.back, B.STONE);        // the back wall (the holes are drawn)
+    for (let z = H.back + 1; z < H.net + 1; z++) {
+      const fh = Math.round(rampY(z + 0.5));
+      for (let x = H.x0; x <= X1; x++) {
+        const wall = (x - H.x0) % 4 === 0;
+        for (let y = g + 1; y <= g + fh + (wall ? 2 : 0); y++) put(x, y, z, wall ? B.STONE_BRICKS : B.DIRT);
+      }
+    }
+    for (let x = H.x0 + 1; x < X1; x++) for (let z = H.look; z < H.look + 3; z++) for (let y = g + 1; y <= g + H.up; y++) put(x, y, z, z === H.bed && y === g + H.up ? B.DIRT : B.STONE_BRICKS); // the lookout, its front row a flower bed
+    for (let x = H.x0 + 4; x <= H.x0 + 8; x++) put(x, g + 1, H.look + 3, B.STONE_BRICKS);                   // (a step up to it from the south)
+    const stones = [];
+    for (let k = 0; k < H.lanes; k++) {
+      const cells = [];
+      for (let z = H.net - 1; z <= H.net; z++) for (let y = g + 1; y <= g + 2; y++) { cell(xw(k), y, z, 'seam', 'shield' + k); cells.push([xw(k), y, z]); }
+      stones.push({ k, id: 'shield' + k, cells, x: xw(k) + 0.5, y: g + 2, z: H.net, g });
+      seam.push(...cells);
+    }
+    const cg = g + 11, { cells, front } = caseCells(H.case, cg); // (on top of the back wall, its glass front over the gully: a climber gets up)
     for (const [x, y, z, id] of cells) put(x, y, z, id);
-    G.drop = { ...D, g, caseG: cg, caseCells: cells, front, room: { x0: D.x0 - 2, x1: D.case.x + 2, z0: D.z, z1: D.z + 10 } };
-    spots.push([(D.x0 + D.case.x) / 2, D.z + 3, 14]);
-    places.push({ id: D.id, needs: 'grow', box: { x0: D.x0 - 2, x1: D.case.x + 2, y0: g - 1, y1: g + 8, z0: D.z, z1: D.z + 10 } });
+    G.shield = { ...H, g, caseG: cg, caseCells: cells, front, stones, room: { x0: H.x0 - 1, x1: X1 + 1, z0: H.back + 1, z1: H.look + 2 } };
+    spots.push([86.5, 60, 14]);
+    places.push({ id: H.id, needs: 'grow', box: { x0: H.x0 - 1, x1: X1 + 1, y0: g - 1, y1: g + 11, z0: H.back + 1, z1: H.look + 3 } });
   }
   // the Sunflower Steps: flat grass, the ice pillar with the chest on top (the flowers are drawn: nothing solid)
   { const S = STEPS, g = heightAt(S.flowers[0].x + 0.5, S.z + 0.5);
@@ -213,7 +227,8 @@ export class FlowerSeat {
 }
 
 // The rules, one step after the player moved. set(x, y, z, id): a live block (LiveCells in the game: never solid inside you).
-// -> events [{ kind: 'rooting' | 'split' | 'closed' | 'healed' | 'wilted' | 'heavy' | 'gem' | 'landed' | 'case' | 'rise' | 'droop' | 'board' | 'hop' | 'off', ... }]
+// -> events [{ kind: 'rooting' | 'split' | 'closed' | 'healed' | 'wilted' | 'heavy' | 'case' | 'rise' | 'droop' | 'board' | 'hop' | 'off'
+//    | 'boulder' | 'roots' | 'withered' | 'healedShut' | 'stopped' | 'through' | 'bonk' | 'crumble' | 'shieldOff', ... }]
 export class GrowHealRun {
   constructor(world, set) {
     this.w = world; this.set = set; this.t = 0; this.events = []; this.log = []; this.counts = {};
@@ -222,7 +237,8 @@ export class GrowHealRun {
     this.doors = (G?.doors ?? []).map(d => ({ d, open: false, until: -1 }));
     this.flowers = (G?.steps?.flowers ?? []).map((f, k) => ({ ...f, k, healed: null }));
     this.seat = null;
-    this.drop = G?.drop ?? null;
+    this.shield = G?.shield ?? null;
+    this.stones = (this.shield?.stones ?? []).map(q => ({ q, root: null }));
     this.reset();
   }
   // everything back as built (a new run on the same world: a reload of the live part, each bot try)
@@ -232,8 +248,29 @@ export class GrowHealRun {
     for (const f of this.flowers) f.healed = null;
     if (this.seat?.rider) this.seat.rider.carry = null;
     this.seat = null; this.left = null;
-    this.geodes = []; this.nextN = 0; this.nextAt = null; this.gems = 0; this.won = false; this.caseOpen = false; this.inDrop = false;
-    if (this.drop) for (const [x, y, z] of this.drop.front) this.set(x, y, z, B.GLASS);
+    this.boulders = []; this.shieldN = 0; this.nextAt = null; this.stopped = 0; this.won = false; this.caseOpen = false; this.inShield = false;
+    this.laneA = []; this.restUntil = -1;
+    for (const S of this.stones) S.root = null;
+    if (this.shield) for (const [x, y, z] of this.shield.front) this.set(x, y, z, B.GLASS);
+  }
+  // Root Shield: a stone's state now: 'ready' (its seam green), 'rooting' (roots creeping in), 'net' (split, the roots across the lane:
+  // `wither` 0..1 in their last part), 'rest' (healed shut, the seam dim) -> { st, k }
+  stoneState(S, t = this.t) {
+    if (S.root == null) return { st: 'ready', k: 0 };
+    const s = t - S.root, H = SHIELD;
+    if (s < GROW.root) return { st: 'rooting', k: s / GROW.root };
+    if (s < GROW.root + H.last) return { st: 'net', k: (s - GROW.root) / H.last };
+    if (s < GROW.root + H.last + H.rest) return { st: 'rest', k: (s - GROW.root - H.last) / H.rest };
+    return { st: 'ready', k: 0 };
+  }
+  netUp(lane, t = this.t) { const S = this.stones[lane]; return !!S && this.stoneState(S, t).st === 'net'; }
+  // the Sunflower Steps: does the next wilted head glow (a heal now gets you across)? f = the wilted one, you ride the one before it
+  healGlow(f) {
+    const S = this.seat;
+    if (!S || f.healed != null || S.f.k !== f.k - 1) return false;
+    const st = this.flowerState(S.f);
+    if (st !== 'perk' && st !== 'rising') return false;
+    return glowsAt(this.headOf(S.f) - f.low, S.rider?.ride?.kind === 'sky');
   }
   headOf(f) { return headAt(f, f.healed == null ? null : this.t - f.healed); }
   flowerState(f) {
@@ -241,7 +278,7 @@ export class GrowHealRun {
     const s = this.t - f.healed, up = (f.high - f.low) / SUN.rise;
     return s < SUN.perk ? 'perk' : s < SUN.perk + up ? 'rising' : s < wellFor(f) ? 'top' : 'droop';
   }
-  // what the big button would act on now: the nearest thing an ability of yours works on (geodes and sunflowers are balls, the rest
+  // what the big button would act on now: the nearest thing an ability of yours works on (sunflowers are balls, Root Shield's stones aimed at from further, the rest
   // cells: things.js). -> { kind, word, target } or null
   aimed(p, abilities) { return this.aimedRay(p.eyePos, p.forward, abilities); }
   // the same along any ray (a tap on the screen: from the camera, `reach` a bit longer as the camera may be behind you)
@@ -249,29 +286,33 @@ export class GrowHealRun {
     const can = a => (abilities || []).includes(a);
     const hit = aimAt(this.w, eye, dir, reach), wall = hit ? hit.t : Infinity;
     let best = null, bt = Math.min(wall, reach);
-    if (can('grow')) for (const q of this.geodes) {
-      if (q.root != null || q.split) continue;
-      const c = geodeAt(q.plan, this.t - q.t0); if (!c) continue;
-      const t = rayBall(eye, dir, c, DROP_RULES.hit);
-      if (t <= bt) { bt = t; best = { kind: 'geode', word: 'Grow!', target: q }; }
-    }
     if (can('heal')) for (const f of this.flowers) {
       if (f.healed != null) continue;
       const t = rayBall(eye, dir, headBall(f), 0.95);
       if (t <= bt) { bt = t; best = { kind: 'sunflower', word: 'Heal!', target: f }; }
     }
     if (best) return best;
+    if (this.stones.length && can('grow')) { // (Root Shield's stones are big: aimed at from further away, your stand)
+      const far = aimAt(this.w, eye, dir, reach + SHIELD.reach - GROW.reach), ft = far && thingAt(this.w, far.x, far.y, far.z), S = ft && this.stoneOf(ft);
+      if (S) return this.stoneState(S).st === 'ready' ? { kind: 'stone', word: 'Grow!', target: S, cell: far } : null;
+    }
     const th = hit && thingAt(this.w, hit.x, hit.y, hit.z);
+    if (th?.kind === 'seam' && this.stoneOf(th)) return null;
     if (th?.kind === 'seam' && can('grow')) return { kind: 'seam', word: 'Grow!', target: th, cell: hit };
     if (th?.kind === 'wilted' && can('heal')) return { kind: 'wilted', word: 'Heal!', target: th, cell: hit };
     return null;
   }
+  stoneOf(th) { return th?.kind === 'seam' ? this.stones.find(S => S.q.id === th.group) ?? null : null; }
   // the big button (abilities = the creature you are's). -> true when it did something
   use(p, abilities) { return this.act(this.aimed(p, abilities)); }
   useRay(eye, dir, abilities, reach) { return this.act(this.aimedRay(eye, dir, abilities, reach)); }
   act(a) {
     if (!a) return false;
-    if (a.kind === 'geode') { a.target.root = this.t; this.events.push({ kind: 'rooting', what: 'geode', ...geodeAt(a.target.plan, this.t - a.target.t0) }); return true; }
+    if (a.kind === 'stone') {
+      const S = a.target;
+      if (this.stoneState(S).st !== 'ready') return false;
+      S.root = this.t; this.events.push({ kind: 'rooting', what: 'stone', id: S.q.id, lane: S.q.k, x: S.q.x, y: S.q.y, z: S.q.z }); return true;
+    }
     if (a.kind === 'sunflower') { a.target.healed = this.t; this.events.push({ kind: 'healed', what: 'sunflower', id: a.target.k }); return true; }
     if (a.kind === 'seam') {
       const S = this.seams.find(q => q.s.id === a.target.group);
@@ -287,7 +328,8 @@ export class GrowHealRun {
     const th = thingAt(this.w, cell.x, cell.y, cell.z);
     if (th?.kind !== 'seam' && th?.kind !== 'wilted') return false;
     if (!(abilities || []).includes(th.kind === 'seam' ? 'grow' : 'heal')) { this.events.push({ kind: 'heavy', what: th.kind }); return true; }
-    this.act({ kind: th.kind, target: th, cell });
+    const S = this.stoneOf(th);
+    this.act(S ? { kind: 'stone', target: S, cell } : { kind: th.kind, target: th, cell });
     return true;
   }
   openDoor(D) {
@@ -312,48 +354,92 @@ export class GrowHealRun {
       if (inside || inDoor) continue;
       D.open = false; for (const [x, y, z] of D.d.cells) this.set(x, y, z, PROP); ev.push({ kind: 'wilted', what: D.d.kind, id: D.d.id });
     }
-    this.stepDrop(p, dt, ev);
+    this.stepShield(p, dt, ev);
     this.stepSteps(p, dt, ev);
     for (const e of ev) this.counts[e.kind] = (this.counts[e.kind] ?? 0) + 1;
     this.log.push(...ev); if (this.log.length > 96) this.log.splice(0, this.log.length - 96);
     return ev;
   }
-  // the Geode Drop: geodes come while you are in front of it, faster with every gem; split five in a row
-  stepDrop(p, dt, ev) {
-    const D = this.drop;
-    if (!D) return;
-    const pos = p.pos, t = this.t, r = D.room, here = pos.x >= r.x0 && pos.x < r.x1 + 1 && pos.z >= r.z0 && pos.z < r.z1 + 1 && pos.y < D.top;
+  // Root Shield: boulders come while you are in the gully; the roots of a stone hold the ones that roll into them
+  stepShield(p, dt, ev) {
+    const H = this.shield;
+    if (!H) return;
+    const pos = p.pos, t = this.t, r = H.room, here = pos.x >= r.x0 && pos.x < r.x1 + 1 && pos.z >= r.z0 && pos.z < r.z1 + 1 && pos.y < H.g + 12;
     if (!here) {
-      if (this.inDrop) { this.inDrop = false; this.geodes = []; this.nextAt = null; this.gems = 0; if (this.caseOpen) { this.caseOpen = false; for (const [x, y, z] of D.front) this.set(x, y, z, B.GLASS); } ev.push({ kind: 'dropOff' }); }
+      if (this.inShield) {
+        this.inShield = false; this.boulders = []; this.nextAt = null; this.stopped = 0; this.laneA = []; this.restUntil = -1;
+        for (const S of this.stones) S.root = null;
+        if (this.caseOpen) { this.caseOpen = false; for (const [x, y, z] of H.front) this.set(x, y, z, B.GLASS); }
+        ev.push({ kind: 'shieldOff' });
+      }
       return;
     }
-    if (!this.inDrop) { this.inDrop = true; this.nextAt = t + DROP_RULES.first; }
-    if (t >= this.nextAt) {
-      const plan = geodePlan(this.nextN++, D.g);
-      this.geodes.push({ plan, t0: t, root: null, split: false });
-      this.nextAt = t + DROP_RULES.every[Math.min(this.gems, DROP_RULES.every.length - 1)];
-      ev.push({ kind: 'geodeOut', n: plan.n, x: plan.xs[0] });
+    if (!this.inShield) { this.inShield = true; this.nextAt = t + H.first; }
+    // the stones: roots across, withered, healed shut, ready again
+    for (const S of this.stones) {
+      const st = this.stoneState(S).st;
+      if (st !== S.st) { if (st === 'net') ev.push({ kind: 'roots', lane: S.q.k }); if (st === 'rest') ev.push({ kind: 'withered', lane: S.q.k }); if (st === 'ready' && S.st === 'rest') ev.push({ kind: 'healedShut', lane: S.q.k }); S.st = st; }
     }
-    for (const q of this.geodes) {
-      if (q.split) continue;
-      const s = t - q.t0;
-      if (q.root != null && t - q.root >= GROW.root && s <= q.plan.time) {
-        q.split = true; q.splitT = t;
-        const c = geodeAt(q.plan, s);
-        this.gems++;
-        ev.push({ kind: 'split', what: 'geode', gem: this.gems, ...c });
-        if (this.gems >= DROP_RULES.need) {
-          if (!this.caseOpen) { this.caseOpen = true; for (const [x, y, z] of D.front) this.set(x, y, z, B.AIR); }
-          ev.push({ kind: 'case', where: 'drop', fun: this.won }); this.won = true; this.gems = 0;
+    // a new boulder (never one no player could stop: not too soon after another in its lane, nor too close to any other)
+    if (t >= this.nextAt && t >= this.restUntil) {
+      const b = this.pickBoulder(t);
+      if (b) {
+        if (this.restUntil > 0) { this.restUntil = -1; this.stopped = 0; } // (after a win: a new round, just for fun)
+        this.boulders.push(b); this.laneA[b.lane] = b.A;
+        this.nextAt = t + H.gaps[Math.min(this.stopped, H.gaps.length - 1)];
+        ev.push({ kind: 'boulder', lane: b.lane, size: b.size });
+      } else this.nextAt = t + 0.25;
+    }
+    // each boulder: rolls down; meets the net row (held by the roots, or through); bonks you if it rolls into you
+    let through = false;
+    for (const b of this.boulders) {
+      if (b.gone) continue;
+      const c = boulderAt(b, t, H.g);
+      if (b.stopped == null && !b.through && c.z >= stopZ(b)) {
+        if (this.netUp(b.lane, b.A)) {
+          b.stopped = t; this.stopped++;
+          ev.push({ kind: 'stopped', lane: b.lane, n: this.stopped, x: c.x, y: c.y, z: stopZ(b) });
+          if (this.stopped >= H.need && !(this.restUntil > t)) {
+            if (!this.caseOpen) { this.caseOpen = true; for (const [x, y, z] of H.front) this.set(x, y, z, B.AIR); }
+            ev.push({ kind: 'case', where: 'shield', fun: this.won }); this.won = true;
+            this.restUntil = t + H.won; this.nextAt = t + H.won;
+          }
+        } else { b.through = true; through = true; ev.push({ kind: 'through', lane: b.lane, x: c.x, y: c.y, z: c.z }); }
+      }
+      if (b.stopped == null) {
+        const P = c;
+        if (Math.hypot(pos.x - P.x, pos.z - P.z) < b.r + 0.45 && pos.y < P.y + b.r && pos.y + 1.6 > P.y - b.r) {
+          b.gone = true; through = true;
+          ev.push({ kind: 'bonk', x: P.x, y: P.y, z: P.z });
+          pos.set(H.stand[0], H.g + H.up + 1, H.stand[1]); p.vel?.set?.(0, 0, 0); p.yaw = 0; // (a soft bonk: back on your stand, facing the gully)
+          ev.push({ kind: 'puffed' });
         }
-      } else if (s > q.plan.time) {
-        q.split = true; q.landed = true;
-        const lost = this.gems;
-        this.gems = 0;
-        ev.push({ kind: 'landed', x: q.plan.land + 0.5, y: D.g + DROP_RULES.r, z: D.z + 0.6, lost });
+      }
+      if (b.through && c.z >= endZ(b) - 1e-6) { // (it bumps into the lookout's foot: it crumbles, the lookout shakes you)
+        b.gone = true; ev.push({ kind: 'crumble', x: c.x, y: c.y, z: c.z });
+        if (p.onGround && pos.z >= H.look && pos.y >= H.g + H.up + 0.9) { p.vel.y = 4; ev.push({ kind: 'bump' }); }
       }
     }
-    this.geodes = this.geodes.filter(q => !q.split || t - q.t0 < q.plan.time + 1.5); // (split halves and landed ones are drawn a moment longer)
+    if (through) { // one got through: the flowers are gone, the other boulders crumble, a short breath, again
+      this.stopped = 0;
+      for (const b of this.boulders) if (!b.gone && !b.through && b.stopped == null) { b.gone = true; const c = boulderAt(b, t, H.g); ev.push({ kind: 'crumble', x: c.x, y: c.y, z: c.z }); }
+      this.nextAt = Math.max(this.nextAt, t + H.again); this.laneA = [];
+    }
+    this.boulders = this.boulders.filter(b => !(b.gone || (b.stopped != null && t - b.stopped > 1.2)));
+  }
+  pickBoulder(t) {
+    const H = this.shield, n = this.shieldN, order = PERM3[hash(n, 7) % 6], s0 = hash(n, 11) % 3;
+    const live = this.boulders.filter(b => !b.gone && b.stopped == null && !b.through);
+    for (let j = 0; j < 9; j++) {
+      const lane = order[j % 3], size = (s0 + Math.floor(j / 3)) % 3, z = H.sizes[size];
+      const b = { lane, size, r: z.r, v: z.v, t0: t, n };
+      b.A = arrival(b);
+      if (this.laneA[lane] != null && b.A - this.laneA[lane] < H.sameLane) continue;
+      if (live.some(o => Math.abs(o.A - b.A) < H.apart)) continue;
+      this.shieldN++;
+      return b;
+    }
+    return null;
   }
   // the Sunflower Steps: heads rise and droop; standing on a rising or standing head boards it
   stepSteps(p, dt, ev) {
@@ -389,7 +475,7 @@ export class GrowHealRun {
     return {
       seams: Object.fromEntries(this.seams.map(S => [S.s.id, S.split ? 'split' : S.root != null ? 'rooting' : 'shut'])),
       doors: Object.fromEntries(this.doors.map(D => [D.d.id, D.open])),
-      drop: this.drop ? { here: this.inDrop, geodes: this.geodes.filter(q => !q.split).length, gems: this.gems, open: this.caseOpen, won: this.won } : null,
+      shield: this.shield ? { here: this.inShield, boulders: this.boulders.filter(b => !b.gone && b.stopped == null && !b.through).length, stopped: this.stopped, open: this.caseOpen, won: this.won, stones: this.stones.map(S => this.stoneState(S).st) } : null,
       flowers: this.flowers.map(f => ({ st: this.flowerState(f), y: +this.headOf(f).toFixed(2) })), riding: this.seat ? this.seat.f.k : null,
     };
   }

@@ -107,7 +107,7 @@ export function waysLand(world, put, heightAt) {
   places.push(...fireIceLand(world, put, heightAt)); // step D: brambles and ice doors (Burn), water and the Frozen Falls (Freeze)
   places.push(...slipLand(world, put, heightAt)); // step D: cracks and the Boulder Run (Squeeze), faded walls and the Sliding Smudge (Pass through)
   places.push(...zapSprintLand(world, put, heightAt)); // step D: machines (Zap), tumble bridges and slam doors (Sprint), the Tumble Run, the Spark Gate
-  places.push(...growHealLand(world, put, heightAt)); // step D: seams and geodes (Grow), wilted doors and sunflowers (Heal), the Geode Drop, the Sunflower Steps
+  places.push(...growHealLand(world, put, heightAt)); // step D: seams and geodes (Grow), wilted doors and sunflowers (Heal), Root Shield (it replaced the Geode Drop), the Sunflower Steps
   places.push(...sneakSenseLand(world, put, heightAt)); // step D: watch huts and the Lantern Walk (Sneak), hush stones and the Echo Path (Sense)
   places.push(...liftRewindLand(world, put, heightAt)); // step D: float stones and the Glass Maze (Lift), clockwork and the Clock Bridge (Rewind)
   places.push(...charmLand(world, put, heightAt)); // step D: grumpy creatures in doors and the Goat Lane (Charm)

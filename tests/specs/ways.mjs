@@ -54,16 +54,21 @@
 //           (ways-slam-*.png, ways-tumble-*.png, ways-tumblerun-across.png)
 //   zapipad: the shed and a slam hut with taps on the action button and Swap, the joystick (pushed all the way = run)
 //   step D, night 2026-11-29/30, pair 2: Grow and Heal (growheal.js)
-//   bots:   + runGrow (the geodes and the grotto only for growers; the Geode Drop: following the lowest geode always, pressing at one spot,
-//           sweeping, a winged Grow guardian under a hole never) and runHeal (the bud huts and the hollow tree only for healers; the
-//           Sunflower Steps: healing the next flower when level with it always, as soon as it can / from the top never, nobody without Heal)
+//   bots:   + runGrow (the geodes and the grotto only for growers; Root Shield (owner 2026-12-02, it replaced the Geode Drop): the right
+//           lane's stone about a second before its boulder comes always, a kid 0.35 s late too, mashing, sweeping the stones, all three
+//           at once, as soon as one shows, just before it comes, at random moments never, nobody without Grow (standing in the way either))
+//           and runHeal (the bud huts and the hollow tree only for healers; the Sunflower Steps: healing the next flower when level with it
+//           always, as soon as it can / from the top never, nobody without Heal; owner 2026-12-02: healing while its head glows always,
+//           and every winning heal glowed, no naive one did)
 //   grow:   real keys: a geode as Scalewing (no word, why, the card, Swap to Sproutle, "Grow!", roots, it splits; the chest; far away it
-//           closes again); the grotto's slab; the Geode Drop (E at one spot all the time: they land; following the lowest geode with key
-//           events through the game: five in a row, the case opens) (ways-geode-*.png, ways-grotto-in.png, ways-drop-*.png)
+//           closes again); the grotto's slab; Root Shield (E on the middle stone all the time: the roots wither before the boulders come,
+//           they get through; the right stone a second ahead with key events through the game: the roots hold five, five flowers, the
+//           case opens) (ways-geode-*.png, ways-grotto-in.png, ways-shield-*.png)
 //   heal:   real keys: a bud hut as Sproutle (why, the card, Swap to Snugbun, "Heal!", it blooms open); the Sunflower Steps (key events
-//           through the game: healing the next one at once = it stays above, a fall; when level = up to the pillar) (ways-bud-*.png,
-//           ways-sun-*.png)
-//   growipad: the geode and the bud hut with taps on the action button and Swap; a tap on a tumbling geode in the Geode Drop roots it
+//           through the game: healing the next one at once = it stays above, a fall, and its head did not glow; healing when it glows =
+//           up to the pillar; the glow drawn exactly while GrowHealRun.healGlow) (ways-bud-*.png, ways-sun-*.png)
+//   growipad: the geode and the bud hut with taps on the action button and Swap; Root Shield: a tap on a stone roots it the moment the
+//           finger touches, the roots go across
 //   step D, night 2026-11-29/30, pair 3: Sneak and Sense (sneaksense.js; the model players tests/sneaksensebrains.mjs)
 //   bots:   + runSneak (the watch huts only for sneakers, never running; the Lantern Walk: following Snoozle and stepping back when he
 //           looks round always, always close / always back / in between / 0.95 s late never, nobody without Sneak) and runSense (the hush
@@ -145,7 +150,7 @@ export default async function ({ browser, base, t }) {
     t.ok(seen.join() === 'false,false,true' && h2.tries(place.id) === 2 && !h3.shown(place.id), `the hint only after trying: walking in 3 times (${seen}), or staying ${P.HINT.every} s counts one more (${h2.tries(place.id)} after 10 s), never while you can (${h3.tries(place.id)})`);
     const E = await (await import('../wobblenode.mjs')).wobbleEnv(), ids = E.w.needPlaces.map(q => `${q.id}:${q.needs}`).join();
     const ceil = E.w.flyCeiling, tops = E.w.spots.map(q => `${q.id} ${q.top}`).join(', ');
-    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,geode1:grow,geode2:grow,grotto:grow,bud1:heal,bud2:heal,hollowtree:heal,geodedrop:grow,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,burrow:charm,leafhut:charm,goatshed:charm,goatlane:charm,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
+    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,geode1:grow,geode2:grow,grotto:grow,bud1:heal,bud2:heal,hollowtree:heal,rootshield:grow,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,burrow:charm,leafhut:charm,goatshed:charm,goatlane:charm,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
       `places: ${ids}; one cloud ceiling for wings at ${ceil} (owner 2026-11-14): the crags' tops and the tower's roof (${W.SHAFT.roof + 1}) above it, the clouds under it and over a jump (${tops})`);
     const TH = await import('../../src/things.js'), K = await import('../../src/earthworks.js'), A = await import('../../src/abilities.js');
     const kinds = Object.entries(TH.THINGS).map(([k, v]) => `${k}:${v.needs}/${v.how}`).join(' ');
@@ -205,8 +210,8 @@ export default async function ({ browser, base, t }) {
       t.ok(!se.problems.length, `Sense, 60 · 20 fps: the hush bridges: echo and remember ${g7(se.out, 'echo1.skilled')} / ${g7(se.out, 'echo2.skilled')}, without Sense ${g7(se.out, 'echo1.camo')} / ${g7(se.out, 'echo2.flier')}; the Echo Path: echo, remember, keep moving ${g7(se.out, 'echopath.skilled')} (${se.out['echopath.skilled@60'].times} s), Echobat ${g7(se.out, 'echopath.sound')}, remembering but never pacing ${g7(se.out, 'echopath.kid')}, walking only while it glows ${g7(se.out, 'echopath.seeOnly')}, one echo and straight on ${g7(se.out, 'echopath.naive')}, guessing without Sense ${g7(se.out, 'echopath.camo')} / ${g7(se.out, 'echopath.flier')} / ${g7(se.out, 'echopath.climber')} / ${g7(se.out, 'echopath.onFoot')} ${se.problems.join('; ')}`); }
     { const gr = await runGrow(), he = await runHeal(), g6 = (o, k) => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
       const in6 = (o, re) => [...new Set(Object.entries(o).filter(([k, v]) => re.test(k) && v).map(([k]) => k.split('.')[1].split('@')[0]))].join(', ');
-      t.ok(!gr.problems.length, `Grow, 60 · 20 fps: into the geodes and the grotto: ${in6(gr.out, /^(geode|grotto)/)} only; the Geode Drop: following the lowest geode ${g6(gr.out, 'drop.skilled')} (${gr.out['drop.skilled@60'].times.split(' ')[0]} s), Bloomora ${g6(gr.out, 'drop.bloomora')}, a winged Grow guardian ${g6(gr.out, 'drop.flySkilled')}, a kid 0.35 s late and a bit off ${g6(gr.out, 'drop.kid')}, pressing at one spot ${g6(gr.out, 'drop.mash')}, sweeping ${g6(gr.out, 'drop.sweep')}, the guardian under a hole ${g6(gr.out, 'drop.flyMash')}, without Grow ${g6(gr.out, 'drop.healer')} / ${g6(gr.out, 'drop.climber')} / ${g6(gr.out, 'drop.flier')} ${gr.problems.join('; ')}`);
-      t.ok(!he.problems.length, `Heal, 60 · 20 fps: into the bud huts and the hollow tree: ${in6(he.out, /^(bud|hollow)/)} only; the Sunflower Steps: healing the next one when level with it ${g6(he.out, 'steps.skilled')} (${he.out['steps.skilled@60'].times.split(' ')[0]} s), Bitesize ${g6(he.out, 'steps.food')}, Twinklet flying ${g6(he.out, 'steps.pixie')}, a bit late ${g6(he.out, 'steps.late')}, as soon as it can ${g6(he.out, 'steps.eager')} / ${g6(he.out, 'steps.pixieEager')}, from the top ${g6(he.out, 'steps.top')}, without Heal ${g6(he.out, 'steps.grower')} / ${g6(he.out, 'steps.climber')} / ${g6(he.out, 'steps.flier')} / ${g6(he.out, 'steps.sprinter')} ${he.problems.join('; ')}`); }
+      t.ok(!gr.problems.length, `Grow, 60 · 20 fps: into the geodes and the grotto: ${in6(gr.out, /^(geode|grotto)/)} only; Root Shield: the right stone a second ahead ${g6(gr.out, 'shield.skilled')} (${gr.out['shield.skilled@60'].times.split(' ')[0]} s), Bloomora ${g6(gr.out, 'shield.bloomora')}, a winged Grow guardian ${g6(gr.out, 'shield.flyGrow')}, a kid 0.35 s late and a bit off ${g6(gr.out, 'shield.kid')}, at random moments ${g6(gr.out, 'shield.random')}, mashing ${g6(gr.out, 'shield.mash')}, sweeping the stones ${g6(gr.out, 'shield.rotate')}, all three at once ${g6(gr.out, 'shield.atOnce')}, as soon as it shows ${g6(gr.out, 'shield.early')}, just before it comes ${g6(gr.out, 'shield.late')}, without Grow ${g6(gr.out, 'shield.healer')} / ${g6(gr.out, 'shield.climber')} / ${g6(gr.out, 'shield.flier')} / ${g6(gr.out, 'shield.onFoot')}, standing in the way ${g6(gr.out, 'shield.blocker')} ${gr.problems.join('; ')}`);
+      t.ok(!he.problems.length, `Heal, 60 · 20 fps: into the bud huts and the hollow tree: ${in6(he.out, /^(bud|hollow)/)} only; the Sunflower Steps: healing the next one when level with it ${g6(he.out, 'steps.skilled')} (${he.out['steps.skilled@60'].times.split(' ')[0]} s), Bitesize ${g6(he.out, 'steps.food')}, Twinklet flying ${g6(he.out, 'steps.pixie')}, a bit late ${g6(he.out, 'steps.late')}, as soon as it can ${g6(he.out, 'steps.eager')} / ${g6(he.out, 'steps.pixieEager')}, from the top ${g6(he.out, 'steps.top')}, while its head glows ${g6(he.out, 'steps.glow')} / at its last glowing moment ${g6(he.out, 'steps.glowLast')} / Twinklet ${g6(he.out, 'steps.glowPixie')}, the glow agrees with the heal ${he.out['steps.glowAgrees']}, without Heal ${g6(he.out, 'steps.grower')} / ${g6(he.out, 'steps.climber')} / ${g6(he.out, 'steps.flier')} / ${g6(he.out, 'steps.sprinter')} ${he.problems.join('; ')}`); }
     { const za = await runZap(), sr = await runSprint(), g5 = (o, k) => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
       const in5 = (o, re) => [...new Set(Object.entries(o).filter(([k, v]) => re.test(k) && v).map(([k]) => k.split('.')[1].split('@')[0]))].join(', ');
       t.ok(!za.problems.length, `Zap, 60 · 20 fps: into the shed: ${in5(za.out, /^shed/)} only; up the fan: ${in5(za.out, /^fan/)} only; across the sky bridge: ${in5(za.out, /^skybridge/)} only; the Spark Gate: zap + swap + sprint ${g5(za.out, 'gate.skilled')} (${za.out['gate.skilled@60'].times} s), Metal + Parkour ${g5(za.out, 'gate.parkour')}, swapping 0.4 s late ${g5(za.out, 'gate.late')}, 1 s late ${g5(za.out, 'gate.slow')}, walking ${g5(za.out, 'gate.walk')}, the zapper alone ${g5(za.out, 'gate.zapperOnly')}, the sprinter alone ${g5(za.out, 'gate.sprinterOnly')}, zap + flier ${g5(za.out, 'gate.zapFlier')} ${za.problems.join('; ')}`);
@@ -1046,7 +1051,7 @@ export default async function ({ browser, base, t }) {
     const gi = () => page.evaluate(() => window.pokecraft.gymLive.of('part:wobble').info().growheal);
     const block = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), [x, y, z]);
     const as = async sp => { for (let k = 0; k < 3 && (await be(page)).species !== sp; k++) await page.keyboard.press(['Digit1', 'Digit2', 'Digit3'][['scalewing', 'sproutle', 'snugbun'].indexOf(sp)]).then(() => frames(page, 3)); };
-    const GH = await page.evaluate(() => { const G = window.pokecraft.world.growheal; return { seams: G.seams.map(s => ({ id: s.id, kind: s.kind, cells: s.cells, x: s.x, y: s.y, z: s.z, g: s.g })), doors: G.doors.map(d => ({ id: d.id, cells: d.cells, face: d.face, room: d.room, g: d.g })), drop: { x0: G.drop.x0, x1: G.drop.x1, z: G.drop.z, g: G.drop.g, front: G.drop.front }, steps: { z: G.steps.z, g: G.steps.g, flowers: G.steps.flowers, pillar: G.steps.pillar } }; });
+    const GH = await page.evaluate(() => { const G = window.pokecraft.world.growheal; return { seams: G.seams.map(s => ({ id: s.id, kind: s.kind, cells: s.cells, x: s.x, y: s.y, z: s.z, g: s.g })), doors: G.doors.map(d => ({ id: d.id, cells: d.cells, face: d.face, room: d.room, g: d.g })), shield: { g: G.shield.g, up: G.shield.up, stand: G.shield.stand, net: G.shield.net, back: G.shield.back, front: G.shield.front, stones: G.shield.stones.map(q => ({ x: q.x, y: q.y, z: q.z })) }, steps: { z: G.steps.z, g: G.steps.g, flowers: G.steps.flowers, pillar: G.steps.pillar } }; });
     if (want('grow') || ipad) {
       // a geode as Scalewing: no word, a press says why; after 3 tries the card (Needs Grow, Sproutle lit); Swap: "Grow!", roots, it splits
       const S = GH.seams.find(q => q.id === 'geode1'), [cx, , cz] = S.cells[0], stand = [cx + 1.5, S.g + 1, cz + 4.6, 0, -0.2], seam = [cx + 1.5, S.g + 2, cz + 2.98];
@@ -1082,39 +1087,50 @@ export default async function ({ browser, base, t }) {
       await page.keyboard.down('w'); const inG = await poll(page, `g.player.pos.x < ${sx - 1.5} && g.player.pos.x`); await page.keyboard.up('w'); await frames(page, 3);
       await shot(page, 'ways-grotto-in.png');
       t.ok(a2 === 'Grow!' && inG, `the grotto's seamed slab: "${a2}", it splits, Sproutle walks in (x ${inG?.toFixed?.(1)})`);
-      // the Geode Drop: geodes tumble down the pegs; pressing E at one spot all the time: they land, the gems never reach five
-      const D = GH.drop;
-      await put(page, (D.x0 + D.x1 + 1) / 2, D.g + 1, D.z + 3.2, 0, 0.15); await frames(page, 3);
-      await look((D.x0 + D.x1 + 1) / 2, D.g + 4.5, D.z + 0.6);
+      // Root Shield: from the step behind the lookout: the gully, the rocks, the flower bed and the glass case with the chest on top
+      const H = GH.shield, stoneAt = k => [H.stones[k].x, H.g + 1.5, H.net - 0.02];
+      await put(page, H.stand[0], H.g + 2, H.stand[1] + 2.4, 0, 0.32); await frames(page, 4); // (on the step behind the lookout)
+      await shot(page, 'ways-shield-start.png');
+      // on the stand, E on the middle stone all the time: the roots come out at once and wither before the boulders arrive; they get through
+      await put(page, H.stand[0], H.g + H.up + 1, H.stand[1], 0, 0.1); await frames(page, 3);
+      await look(...stoneAt(1));
       const t0 = await page.evaluate(() => window.pokecraft.world.trials.growheal.t);
-      for (let k = 0; k < 40; k++) { await page.keyboard.press('KeyE'); await frames(page, 2); if (k === 14) await shot(page, 'ways-drop-eggs.png'); }
-      const mash = await page.evaluate(() => { const r = window.pokecraft.world.trials.growheal; return { landed: r.counts.landed ?? 0, gems: r.gems, open: r.caseOpen, t: r.t }; });
-      t.ok(!mash.open && mash.landed > 0, `the Geode Drop: E at one spot all the time for ${(mash.t - t0).toFixed(1)} s: geodes land (${mash.landed}), the case stays shut (gems ${mash.gems})`);
-      // a player who follows the lowest geode and presses E on it (real key events through the game's loop): five in a row, the case opens
-      const drop = await page.evaluate(async () => {
-        const g = window.pokecraft, p = g.player, R = g.world.trials.growheal, GH = await import('/src/growheal.js');
+      let wither = false;
+      for (let k = 0; k < 60; k++) {
+        await page.keyboard.press('KeyE'); await frames(page, 2);
+        const i0 = await page.evaluate(() => window.pokecraft.gymLive.of('part:wobble').info());
+        if (!wither && i0.netRoots > 0 && i0.growheal.shield.stones[1] === 'net') { wither = true; await shot(page, 'ways-shield-roots.png'); }
+      }
+      const mash = await page.evaluate(() => { const r = window.pokecraft.world.trials.growheal; return { through: (r.counts.through ?? 0) + (r.counts.bonk ?? 0), stopped: r.counts.stopped ?? 0, open: r.caseOpen, t: r.t }; });
+      t.ok(!mash.open && mash.through > 0 && wither, `Root Shield: E on the middle stone all the time for ${(mash.t - t0).toFixed(1)} s: the roots shoot across (drawn), wither, boulders get through (${mash.through}, stopped ${mash.stopped}), the case stays shut`);
+      // a player who grows the right lane's stone about a second before its boulder comes (real key events through the game's loop): the
+      // roots hold five in a row, five flowers bloom, the case opens
+      const shield = await page.evaluate(async () => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.growheal, H = R.w.growheal.shield;
         const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
-        const pics = [];
+        p.pos.set(H.stand[0], H.g + H.up + 1, H.stand[1]); p.vel.set(0, 0, 0);
+        const seen = { held: 0, flowers: 0 };
         return await new Promise(res => {
           const t0 = performance.now(); let aimed = null;
           const go = () => {
-            const eye = p.eyePos, live = R.geodes.filter(q => !q.split && q.root == null).map(q => ({ q, c: GH.geodeAt(q.plan, R.t - q.t0) })).filter(o => o.c && Math.hypot(o.c.x - eye.x, o.c.y - eye.y, o.c.z - eye.z) < 5.6).sort((a, b) => a.c.y - b.c.y);
-            const low = R.geodes.filter(q => !q.split).map(q => GH.geodeAt(q.plan, R.t - q.t0)).filter(Boolean).sort((a, b) => a.y - b.y)[0];
-            if (low) { const dx = low.x - p.pos.x; p.keys.KeyA = dx < -0.6; p.keys.KeyD = dx > 0.6; } // (keep under the lowest geode)
-            if (live.length) {
-              const o = live[0];
-              if (aimed === o.q && g.touch?.cur?.().act.label === 'Grow!') { key('KeyE', true); key('KeyE', false); aimed = null; }
-              else { p.lookAt(o.c); aimed = o.q; }
+            const b = R.boulders.filter(b => !b.gone && b.stopped == null && !b.through && R.stoneState(R.stones[b.lane]).st === 'ready').sort((a, c) => a.A - c.A)[0];
+            if (b && b.A - R.t <= 1.1) {
+              const S = R.stones[b.lane].q;
+              if (aimed === b && g.touch?.cur?.().act.label === 'Grow!') { key('KeyE', true); key('KeyE', false); aimed = null; }
+              else { p.lookAt({ x: S.x, y: H.g + 1.5, z: H.net - 0.02 }); aimed = b; }
             }
-            if (R.gems >= 3 && !pics.includes(3)) pics.push(3);
-            if (R.caseOpen || performance.now() - t0 > 400000) { p.keys = {}; res({ open: R.caseOpen, landed: R.counts.landed ?? 0, split: R.counts.split ?? 0, pics }); } else requestAnimationFrame(go);
+            const info = g.gymLive.of('part:wobble').info();
+            seen.held = Math.max(seen.held, R.boulders.filter(q => q.stopped != null).length); seen.flowers = Math.max(seen.flowers, info.flowersDrawn);
+            if (R.caseOpen || performance.now() - t0 > 400000) res({ open: R.caseOpen, through: R.counts.through ?? 0, stopped: R.counts.stopped ?? 0, ...seen }); else requestAnimationFrame(go);
           };
           go();
         });
       });
-      await page.evaluate(() => { const p = window.pokecraft.player; p.pitch = 0.1; }); await frames(page, 2);
-      await shot(page, 'ways-drop-case.png');
-      t.ok(drop.open, `the Geode Drop: following the lowest geode and pressing E on it: the case opens (${drop.split} split, ${drop.landed} landed before)`);
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = 0; p.pitch = -0.3; }); await frames(page, 2);
+      await shot(page, 'ways-shield-flowers.png');
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = 0; p.pitch = 0.3; }); await frames(page, 3);
+      await shot(page, 'ways-shield-case.png');
+      t.ok(shield.open && shield.flowers >= 5 * 9, `Root Shield: the right stone a second ahead, E through the game: the roots hold them (${shield.stopped} stopped, ${shield.through} through before), five flowers bloom in the bed (${shield.flowers / 9}), the case opens`);
     }
     if (want('heal') || ipad) {
       // a bud hut as Sproutle: no word at the grey bud, a press says why, the card (Needs Heal, Snugbun lit); Swap: "Heal!", it blooms open
@@ -1147,12 +1163,14 @@ export default async function ({ browser, base, t }) {
         const tap = code => { key(code, true); key(code, false); };
         R.reset(); p.pos.set(R.flowers[0].x + 0.5, R.w.growheal.steps.g + 1, cz); p.vel.set(0, 0, 0);
         let aimed = false, hop = null, rode = false, mid = false;
+        const glows = [], drawn = { on: 0, off: 0, bad: 0 }; // (was the next head glowing at each heal; the drawn glow against GrowHealRun.healGlow)
         return await new Promise(res => {
           const t0 = performance.now();
           const go = () => {
             const seat = R.seat, me = seat?.f.k;
             for (const c of ['KeyW', 'Space']) if (p.keys[c]) key(c, false);
-            const done = (r) => { for (const c of ['KeyW', 'Space']) key(c, false); res(r); };
+            const done = (r) => { for (const c of ['KeyW', 'Space']) key(c, false); res({ ...r, glows, drawn }); };
+            { const want = R.flowers.some(f => R.healGlow(f)), info = g.gymLive.of('part:wobble').info(); if (want) drawn.on++; else drawn.off++; if (want !== (info.glowDrawn >= 12)) drawn.bad++; } // (glowDrawn: the ring's diamonds only, drawn in the last frame: a frame apart at a change)
             if (p.onGround && !p.carry && p.pos.y > P.top + 0.9 && p.pos.x >= P.x0) return done({ top: true, y: p.pos.y });
             if (performance.now() - t0 > 400000) return done({ top: false, timeout: true });
             if (me == null) {
@@ -1165,8 +1183,8 @@ export default async function ({ browser, base, t }) {
             const mine = R.flowers[me], next = R.flowers[me + 1], h = R.headOf(mine);
             if (!next) { p.yaw = Math.atan2(-(P.x0 + 1.5 - p.pos.x), 0); p.pitch = -0.2; if (R.flowerState(mine) === 'top' && seat.off[0] > 0.9) { key('KeyW', true); key('Space', true); hop = { t: R.t, x: P.x0 + 1.5 }; } else if (seat.off[0] < 0.9) key('KeyW', true); return requestAnimationFrame(go); }
             if (R.flowerState(next) === 'wilted') {
-              const ready = kind === 'eager' || h - next.low > -0.6;
-              if (ready) { p.lookAt({ x: next.x + 0.5, y: next.low - 0.4, z: cz }); if (aimed && g.touch?.cur?.().act.label === 'Heal!') tap('KeyE'); aimed = true; }
+              const ready = kind === 'eager' || R.healGlow(next); // (skilled: heal it while its head glows)
+              if (ready) { p.lookAt({ x: next.x + 0.5, y: next.low - 0.4, z: cz }); if (aimed && g.touch?.cur?.().act.label === 'Heal!') { glows.push(R.healGlow(next)); tap('KeyE'); } aimed = true; }
               return requestAnimationFrame(go);
             }
             aimed = false;
@@ -1180,29 +1198,37 @@ export default async function ({ browser, base, t }) {
         });
       }, [kind]);
       const eager = await ride('eager');
-      t.ok(!eager.top && eager.fell && eager.far === 1, `the Sunflower Steps: healing the next flower as soon as it can be: it rises above Snugbun, the first wilts, Snugbun falls (${JSON.stringify(eager)})`);
+      t.ok(!eager.top && eager.fell && eager.far === 1 && eager.glows.length && !eager.glows.some(Boolean), `the Sunflower Steps: healing the next flower as soon as it can be (its head not glowing: ${eager.glows}): it rises above Snugbun, the first wilts, Snugbun falls (far ${eager.far})`);
       const skilled = await ride('skilled');
+      t.ok(skilled.glows.length === 2 && skilled.glows.every(Boolean) && skilled.drawn.on > 0 && skilled.drawn.bad <= 4, `the Sunflower Steps: the next head glows gold while a heal now gets you across (drawn on ${skilled.drawn.on} frames, off ${skilled.drawn.off}, disagreeing ${skilled.drawn.bad} (a frame apart at most)); both heals while it glowed (${skilled.glows})`);
       await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = Math.PI / 2; p.pitch = -0.55; }); await frames(page, 3);
       await shot(page, 'ways-sun-top.png');
-      t.ok(skilled.top, `the Sunflower Steps: healing the next one when level with it, hopping across: up to the pillar with the chest (y ${skilled.y?.toFixed?.(1)})`);
+      t.ok(skilled.top, `the Sunflower Steps: healing the next one while its head glows, hopping across: up to the pillar with the chest (y ${skilled.y?.toFixed?.(1)})`);
       // a picture of the ride: Snugbun on the first, the second rising beside it
       await page.evaluate(() => { const g = window.pokecraft, R = g.world.trials.growheal, p = g.player; R.reset(); const f = R.flowers[0], cz = R.w.growheal.steps.z + 0.5; p.pos.set(f.x + 0.5, f.low, cz); p.vel.set(0, 0, 0); f.healed = R.t - 2.6; R.flowers[1].healed = R.t - 0.3; p.pos.y = R.headOf(f) + 0.05; p.yaw = -Math.PI / 2 - 0.5; p.pitch = -0.1; });
       await frames(page, 4); await shot(page, 'ways-sun-ride.png');
+      // the glow: riding the first head up, the second flower's hanging head ringed with gold (a heal now gets you across)
+      const lit = await page.evaluate(() => { const g = window.pokecraft, R = g.world.trials.growheal, p = g.player; R.reset(); const f = R.flowers[0], n = R.flowers[1], cz = R.w.growheal.steps.z + 0.5; p.pos.set(f.x + 0.5, f.low, cz); p.vel.set(0, 0, 0); f.healed = R.t - (0.3 + (n.low - f.low) / 3); p.pos.y = R.headOf(f) + 0.02; return true; });
+      await frames(page, 3);
+      await page.evaluate(() => { const g = window.pokecraft, R = g.world.trials.growheal, n = R.flowers[1], p = g.player; p.yaw = -1.2; p.pitch = 0.02; }); // (the camera behind Snugbun, south-west of the next head: its face hangs toward the south
+      await frames(page, 2);
+      const gl = await page.evaluate(() => { const i = window.pokecraft.gymLive.of('part:wobble').info(); return { riding: i.growheal.riding, glowing: i.glowing, drawn: i.glowDrawn }; });
+      await shot(page, 'ways-sun-glow.png');
+      t.ok(lit && gl.riding === 0 && gl.glowing[1] && gl.drawn >= 12, `riding the first head level with the second: its head glows gold, a ring of ${gl.drawn} gold diamonds round it (${JSON.stringify(gl)})`);
     }
     if (ipad) {
-      // the Geode Drop with taps: a tap on a tumbling geode (where it is on the screen) roots it the moment the finger touches
+      // Root Shield with taps: a tap on a stone (where it is on the screen) roots it the moment the finger touches; its roots go across
       await as('sproutle');
-      const D = GH.drop;
-      await put(page, (D.x0 + D.x1 + 1) / 2, D.g + 1, D.z + 3.2, 0, 0.25); await frames(page, 3);
+      const H = GH.shield;
+      await put(page, H.stand[0], H.g + H.up + 1, H.stand[1], 0, -0.3); await frames(page, 3);
       const r0 = await page.evaluate(() => window.pokecraft.world.trials.growheal.counts.rooting ?? 0);
-      let r1 = r0, xy = null;
-      for (let k = 0; k < 8 && r1 === r0; k++) {
-        xy = await page.evaluate(() => new Promise(res => { const g = window.pokecraft, R = g.world.trials.growheal, t0 = performance.now(); const go = async () => { const GH = await import('/src/growheal.js'), THREE = await import('three'), eye = g.player.eyePos; const q = R.geodes.filter(q => !q.split && q.root == null).map(q => ({ c: GH.geodeAt(q.plan, R.t - q.t0 + 0.05), q })).filter(o => o.c && Math.hypot(o.c.x - eye.x, o.c.y - eye.y, o.c.z - eye.z) < 5 && o.c.y < eye.y + 1.5)[0]; if (q) { g.camera.updateMatrixWorld(); const v = new THREE.Vector3(q.c.x, q.c.y, q.c.z).project(g.camera); res([(v.x + 1) / 2 * window.innerWidth, (1 - v.y) / 2 * window.innerHeight]); } else if (performance.now() - t0 > 300000) res(null); else requestAnimationFrame(go); }; go(); }));
-        if (xy) await page.touchscreen.tap(xy[0], xy[1]);
-        await frames(page, 2);
-        r1 = await page.evaluate(() => window.pokecraft.world.trials.growheal.counts.rooting ?? 0);
-      }
-      t.ok(xy && r1 > r0, `iPad: a tap on a tumbling geode roots it (rooting ${r0} -> ${r1})`);
+      const xy = await page.evaluate(async ([x, y, z]) => { const g = window.pokecraft, THREE = await import('three'); g.camera.updateMatrixWorld(); const v = new THREE.Vector3(x, y, z).project(g.camera); return [(v.x + 1) / 2 * window.innerWidth, (1 - v.y) / 2 * window.innerHeight]; }, [H.stones[1].x + 0.2, H.g + 2.9, H.net + 0.4]); // (its top: the lookout's edge hides its foot from the camera)
+      const down = await page.evaluate(() => window.pokecraft.gymLive.tapsOnDown());
+      await page.touchscreen.tap(xy[0], xy[1]); await frames(page, 2);
+      const r1 = await page.evaluate(() => window.pokecraft.world.trials.growheal.counts.rooting ?? 0);
+      const across = await poll(page, `g.gymLive.of('part:wobble').info().netRoots > 0 && g.world.trials.growheal.stoneState(g.world.trials.growheal.stones[1]).st === 'net' && 1`);
+      await shot(page, 'ways-ipad-shield-roots.png');
+      t.ok(down && r1 > r0 && across, `iPad: Root Shield acts on the finger's touch (${down}); a tap on the middle stone roots it (rooting ${r0} -> ${r1}), its roots go across the lane`);
     }
     t.ok(!page.errors.length, `${tag}grow / heal: no page errors (${page.errors.join('; ')})`);
     await page.context().close();
