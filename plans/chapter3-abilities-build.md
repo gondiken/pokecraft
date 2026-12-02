@@ -976,3 +976,69 @@ Grow ideas, Root Shield is the first, the Beanstalk is still to come):
   1. Root Run (Bumpy Hills west, the terraced stone hill with green lines and red scribbles drawn through it): is reading the drawing from
      inside the narrow tunnel clear enough for your son, or should he first climb the steps and look at the map from the top?
   2. The stones grow back 2.6 s after the roots split them: about 1.7 s to choose at a fork. More time on Easy (wayshelp.js), or is it fine?
+
+*Owner 2026-12-02: the Beanstalk, the third of the three new Grow places* (`src/beanstalk.js`; built by wayland.js `waysLand` (`beanLand`, last
+of the places), stepped by `Trials` (`trials.bean`, `BeanRun`), drawn by wobblelive.js `Beanstalks`; the owner chose to test all three Grow
+ideas: Root Shield, Root Run and this):
+- **Grow's one rule, widened: "Grow makes plants grow fast."** Roots split a mossy seam (as before) and a **magic bean** shoots up into a
+  beanstalk. abilities.js' line is now "Plants grow fast: roots split stone, beans shoot up."; things.js has a kind `seed` ("A magic bean!
+  Only a growing creature can make it grow.", aimed at by its own ray like Lift's stones). A bean is a big green bean with two purple spots
+  and a little sprout, in a mound of soil. Grow! on it: roots spread (0.4 s, Grow's own time), then a thick stalk twists up with leaves
+  unfolding along it and a big round leaf on top, which carries whoever stands on the bean. At the top it stays a moment, then wilts
+  brown: the leaf droops and you slide off (a fall never hurts) and it shrinks back into a bean (the world heals). **The bean's size is its
+  stalk:** a giant bean grows slowly, very tall and stays 2.5 s; the smaller, the faster up and the sooner it wilts.
+- **Natural spots** (each with a chest at height 29, over the wings' 26; clouds and ice give a climber no grip, and the stalk is only drawn,
+  nothing to climb): a giant bean beside a **cloud island** (Bumpy Hills east, x 149, z 30, at the foot of the cave hill's slope) and one
+  beside a tall **ice pillar** (Slippy Lake's east shore, x 47, z 88). Grow it while you stand on it, ride up 18-20 blocks, step off.
+- **The Beanstalk** (just north of Puddle Meadow, x 71..96, z 123..137: flat ground, in view from the meadow): a big bean on the ground; over
+  it **two clouds go round one ring** (radius 4), one at 20, one at 29 (anticlockwise once in 11 s, clockwise once in 8 s), each a little
+  cloud with a smaller bean in its middle; east of the ring a **cloud bank at 36 with the chest** (gold sparkles over it while it is shut).
+  Grow your bean and its leaf pushes you up into the cloud above, **but only if that cloud is there when the stalk gets to the top**: the
+  stalk takes a while (a big bean 2.6 s, the middle one 2 s), so you grow it while the cloud is still coming round. On a cloud you stand
+  by its bean and do the same for the next cloud (growing it holds your cloud still: its roots dangle under it); from the last cloud you
+  grow its small bean when your cloud has come round close to the bank, ride up and hop up onto the bank (the last leaf stops 1.2 under
+  its lip). Missed: the stalk wilts and you slide off to the meadow by the big bean: try again. **The moment is shown:** your bean turns
+  gold and a ring of gold diamonds spins round it exactly while growing it now gets you there (`glowOf`, a drawing of the bots' window,
+  like the Sunflower Steps); the first miss says once "Missed! Grow it when your bean glows gold." Skill: lead a moving target by your
+  own stalk's growing time (different for each bean), and aim at a small bean on a moving cloud. A skilled run takes 11-21 s.
+- **Bots** (the real Player in Node, 60 · 20 fps, 8 tries from 8 moments of the clouds' clocks, a minute each; `WAYS_PLACES=bean node
+  tests/waysbots.mjs`, `runBean`; every old row unchanged):
+
+  | Place | skilled | naive with the ability | without it |
+  | --- | --- | --- | --- |
+  | Giant beans (cloud island, ice pillar) | Sproutle, Bloomora, a winged and a wingless Grow guardian | (no skill) | never (Snugbun, Twinklet, Tightropa, Scalewing, Rattlepup, Ampup, Blazehound, on foot) |
+  | The Beanstalk | growing so the cloud is there at the top 8/8 · 8/8 (11-21 s), Bloomora 8/8, a wingless Grow guardian 8/8, when it glows 8/8, a kid 0.35 s after the glow starts (and hopping 0.35 s late) 8/8 · 8/8 | when the cloud is right over you 0, mashing 0, growing at once and jumping at the cloud 0, after the glow 0, at a random moment 0/8 · 0/8 (Monte Carlo: 1-2 in 200 tries of a minute); a winged Grow guardian 0 (it sinks over the clouds and misses the bank) | Snugbun, Twinklet, Tightropa, Scalewing, Vroomlet, on foot 0 |
+
+  `bean.glowAgrees`: every grow of the skilled bots glowed, no grow with the cloud right over you did (328/328).
+- **Spec `ways`:** `beanstalk` (real keys: the Beanstalk from the meadow; its bean as Scalewing: no word, why, the card; Swap to Sproutle
+  "Grow!"; E when the cloud is right over the bean: up, the cloud has gone on, slid off, "Missed!"; E whenever the bean glows, with key events
+  through the game's loop: up into both clouds, a hop onto the bank, the chest +3; a giant bean up to its cloud island), `beanipad` (the why
+  with the action button, Swap, a tap on the action button as the bean glows: up into the cloud; a tap as the cloud's bean glows: up into the next; the
+  emulated iPad runs at a few frames a second, so the cloud above is held still while each tap travels: the timing is the desktop part's
+  and the bots'),
+  `bots` runs `runBean`, `data` lists `bean1`, `bean2`, `beanstalk`. Pictures in `plans/chapter3/grow-heal/`: `ways-bean-start.png` (from the
+  meadow), `-without.png`, `-glow.png`, `-ride.png`, `-cloud.png`, `-top.png`, `-spot.png`, `-ipad-without.png`, `-ipad.png`.
+- **Choices** (each with what I dropped):
+  - *Clouds go round one ring*, not to and fro along a line: a line passes over a spot twice a turn and a random presser got up 2 times in 8.
+    On one ring, wherever a cloud stops the next one comes round over it once a turn.
+  - *Clouds are soft (a jump goes through them) and a leaf up in the air is only ridden from its own cloud.* A creature hops almost 6 blocks:
+    with clouds to land on, hopping from the leaf to a passing cloud (or growing a passing cloud's bean and hopping onto its rising leaf)
+    made the timing pointless.
+  - *A wilting stalk drops you* (you slide off), it does not lower you back onto your cloud: with the gentle way a random presser just kept
+    trying each stage until it got lucky.
+  - *The last leaf stops under the bank*: from above, a hop reached the bank from half the ring (a random grow made it 1 time in 3).
+  - *Not the Sunflower Steps:* there you ride your flower and heal the NEXT one when level; here you time your OWN stalk to meet a moving
+    cloud (lead it), each bean grows at its own speed and the clouds go round opposite ways.
+  - *The stalks are drawn only*: nothing to climb or stand on but the top leaf; clouds and the bank are cloud blocks (nobody grips them).
+  - *The glow* (as on the Sunflower Steps) is the readable moment, plus one line on the first miss; dropped: the clouds' shadows (more to
+    draw, and a shadow says where it IS, not where it will be).
+  - *North of the meadow*, not in Bumpy Hills: the hills have no free 25 x 15 box left; this ground is flat and the chest at 36 is seen from
+    the meadow. Its own box, no FLATS entry (nothing round it moves).
+  - *A winged Grow guardian* gets past the first cloud by flying but cannot hop up from the last leaf (it sinks over the cloud layer): left so.
+  - *A growing leaf cups you into its middle* while you stand still (the glow is worked out from there): a child standing on the bean's
+    edge was otherwise 0.9 off the stalk, and the cloud above (radius 1.2) often did not cover him; the first browser run found it.
+  - *Not on Easy / Hard yet* (wayshelp.js), like Root Shield, Root Run and the Sunflower Steps.
+- Questions for the owner:
+  1. The Beanstalk (just north of Puddle Meadow: a big bean, two clouds going round over it, a cloud bank with a chest at the top): is "grow
+     it before the cloud gets there, when your bean glows" clear for your son, and is about a second to tap a bean on a moving cloud OK on the iPad?
+  2. Of the three new Grow places (Root Shield, Root Run, the Beanstalk), which should stay?

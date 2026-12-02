@@ -48,7 +48,11 @@
 //   rootrun (owner 2026-12-02, src/rootrun.js): growing the seam that leads on at each fork always (Bloomora, a winged and a wingless Grow
 //          guardian, a kid 0.35 s late too); growing once and walking on, always straight on, toward the chest, a random seam, 2 s at a
 //          fork, standing outside never; nobody without Grow gets in
-//   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind,charm,rootrun, WAYS_ROWS=...)
+//   bean (owner 2026-12-02, src/beanstalk.js): the giant beans up to the cloud island and the ice pillar only for growers; the Beanstalk:
+//          growing so the cloud above is there when the stalk gets to the top always (Bloomora, a wingless Grow guardian, when it glows, a kid
+//          0.35 s late too; a winged one never: it sinks over the clouds and misses the bank); when the cloud is right over you, mashing,
+//          jumping at a cloud, at random, after the glow never; nobody without Grow (BEAN_SECS: how long a try, 60)
+//   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind,charm,rootrun,bean, WAYS_ROWS=...)
 import { wobbleEnv } from './wobblenode.mjs';
 import { hutBrain, walkBrain, hushBrain } from './sneaksensebrains.mjs'; // (Sneak and Sense: shared with the spec, which plays them in the page)
 
@@ -1158,6 +1162,116 @@ export async function runRootRun({ fps = [60, 20], tries = 8 } = {}) {
   return { problems, out };
 }
 
+/* ---- the Beanstalk and magic beans (Grow, owner 2026-12-02, src/beanstalk.js) ---- */
+// kinds: skilled (grows when it gets there: inside the window by a margin), glow (when its bean glows), kid (0.35 s after it would, a bit
+// off), above (when the cloud above is right over it), mash (presses all the time), jump (grows at once, then hops at the cloud above),
+// random (a random moment), late (0.6 s after the glow ends), none (without Grow: tries the same; flies / jumps up)
+export function beanBrain(kind, i = 0) {
+  const hash = n => { let h = (Math.imul(n + 0x9e37 + i * 7919, 2654435761) >>> 0); h ^= h >>> 15; return (Math.imul(h, 2246822519) >>> 0) / 4294967296; };
+  return (E, tr, t, st) => {
+    const p = E.player, R = tr.bean, C = E.w.beans.climb, K = C.bank;
+    const press = () => R.use(p, p.be?.abilities ?? []);
+    const seat = R.seat;
+    const fly = p.ride?.kind === 'sky';
+    st.n = (st.n ?? 0) + 1;
+    // on a leaf: the last one (to the bank): to its edge toward the bank, hop when it is at the top
+    if (seat?.on.bean) {
+      const b = seat.on.bean;
+      const kz = Math.min(K.z1 + 0.5, Math.max(K.z0 + 0.5, p.pos.z)), c = seat.centre(), dx = K.x0 + 1.5 - c.x, dz = kz - c.z, d = Math.hypot(dx, dz) || 1, along = (seat.off[0] * dx + seat.off[1] * dz) / d;
+      if (b.target?.bank && R.stateOf(b) === 'top') { st.topT ??= tr.t; steer(p, K.x0 + 1.5, kz); const ready = kind !== 'kid' || tr.t - st.topT >= 0.35; return { KeyW: along < 0.9 || ready, Space: along > 0.9 && ready }; } // (a kid hops 0.35 s late)
+      if (b.target?.bank && R.stateOf(b) === 'rising') { steer(p, K.x0 + 1.5, kz); return { KeyW: along < 0.9 }; }
+      if (kind === 'jump' && b.target?.cloud && R.stateOf(b) === 'top') { const c = R.cloudPos(b.target.cloud); steer(p, c.x, c.z); return { KeyW: true, Space: true }; } // (hops at the cloud: soft, it goes through)
+      return {};
+    }
+    // in the air (hopped to the bank): on toward it
+    if (!seat && p.pos.y > C.g + 3) { steer(p, K.x0 + 2.5, (K.z0 + K.z1 + 1) / 2); return { KeyW: true, Space: fly && p.pos.y < K.stand + 0.4 }; }
+    // where my bean is: on the ground (walk onto it), or my cloud's (walk to its middle)
+    let b;
+    if (seat?.on.cloud) {
+      b = seat.on.cloud.bean;
+      if (Math.hypot(seat.off[0], seat.off[1]) > 0.3) { const c = R.cloudPos(seat.on.cloud); steer(p, c.x, c.z); return { KeyW: true }; }
+    } else {
+      b = R.beans.find(q => q.id === 'climb0');
+      const k = walkTo(p, b.base.x + ((i % 3) - 1) * 0.4, b.base.z + 0.9, 0.2); // (on the bean's edge, as a child stands: the leaf cups you into its middle)
+      if (k) return k;
+      if (kind === 'none') { // without Grow: presses (nothing), then tries to fly or jump up to the bank
+        const bp = R.beanPos(b); p.lookAt({ x: bp.x, y: bp.y + 0.4, z: bp.z }); press();
+        if (t > 3) { steer(p, K.x0 + 2, (K.z0 + K.z1 + 1) / 2); return { KeyW: true, Space: true }; }
+        return {};
+      }
+    }
+    if (b.grown != null) return {}; // (rooting: it carries me)
+    const bp = R.beanPos(b), off = seat ? seat.off : [p.pos.x - bp.x, p.pos.z - bp.z];
+    p.lookAt({ x: bp.x + (kind === 'kid' ? Math.sin(t * 9) * 0.12 : 0), y: bp.y + b.r * 0.85 + (kind === 'kid' ? Math.cos(t * 7) * 0.1 : 0), z: bp.z });
+    const T = b.target, tc = T?.cloud;
+    let go = false;
+    if (kind === 'skilled') go = R.reaches(b, 0.6);
+    else if (kind === 'glow') go = R.glowOf(b, p);
+    else if (kind === 'kid' || kind === 'late') {
+      const on = R.glowOf(b, p); // (a kid: 0.35 s after its bean starts to glow)
+      if (kind === 'late') { if (on) st.seen = true; if (st.seen && !on) { st.endT ??= tr.t; } }
+      else if (on) st.firstT ??= tr.t;
+      go = kind === 'kid' ? st.firstT != null && tr.t - st.firstT >= 0.35 : st.endT != null && tr.t - st.endT >= 0.6;
+    }
+    else if (kind === 'above') go = tc ? Math.hypot(R.cloudPos(tc).x - bp.x, R.cloudPos(tc).z - bp.z) < 0.6 : bp.x > K.x0 - 4.6; // (the bank: when your cloud is closest to it)
+    else if (kind === 'mash' || kind === 'jump') go = true;
+    else if (kind === 'random') { st.at ??= tr.t + hash(st.n >> 4) * 8; go = tr.t >= st.at; }
+    if (go) { const g = R.glowOf(b, p); if (press()) { beanGlows.push([kind, g]); st.firstT = null; st.endT = null; st.seen = false; st.at = null; } }
+    return {};
+  };
+}
+export const beanGlows = []; // ([kind, did its bean glow when it was grown]: the glow agrees with "it gets you there")
+export async function runBean({ fps = [60, 20], tries = 8 } = {}) {
+  const E = await growSetup(), problems = [], out = {}, B = E.B, Bn = E.w.beans, C = Bn.climb, K = C.bank;
+  B.wingless = B.wingless ?? { ...B.walker, abilities: ['grow'], fly: false };
+  // the natural spots: a grower walks onto the bean, grows it, rides up and steps off onto the goal
+  for (const q of Bn.spots) {
+    const bean = Bn.beans.find(b => b.id === q.id), g = bean.base.y - 1, gx = (q.box.x0 + q.box.x1 + 1) / 2, gz = (q.box.z0 + q.box.z1 + 1) / 2;
+    const won = E2 => { const P = E2.player.pos; return E2.player.onGround && !E2.player.carry && P.y >= q.stand - 0.05 && P.x >= q.box.x0 && P.x < q.box.x1 + 1 && P.z >= q.box.z0 && P.z < q.box.z1 + 1; };
+    const brain = (E2, tr, t, st) => {
+      const p = E2.player, R = tr.bean, b = R.beans.find(x => x.id === q.id);
+      if (R.seat?.on.bean === b) { if (R.stateOf(b) === 'top') { steer(p, gx, gz); return { KeyW: true }; } return {}; }
+      if (p.pos.y > g + 3) { steer(p, gx, gz); return { KeyW: true, Space: p.ride?.kind === 'sky' }; }
+      const k = walkTo(p, b.base.x, b.base.z, 0.2); if (k) return k;
+      p.lookAt({ x: b.base.x, y: b.base.y + b.r * 0.85, z: b.base.z }); R.use(p, p.be?.abilities ?? []);
+      if (t > 3 && b.grown == null) { steer(p, gx, gz); return { KeyW: true, Space: true }; } // (anyone else: fly / jump / walk at it)
+      return {};
+    };
+    const rows = { grower: [B.grower, true], bloomora: [B.grower2, true], flyGrow: [B.flyGrow, true], wingless: [B.wingless, true], healer: [B.healer, false], pixie: [B.pixie, false], climber: [B.parkour, false], flier: [B.flier, false], digger: [B.digger, false], zapper: [B.zapper, false], burner: [B.burner, false], onFoot: [null, false] };
+    for (const [name, [body, want]] of Object.entries(rows)) for (const f of fps) {
+      const res = play(E, { body, start: [bean.base.x - 3, bean.base.y, bean.base.z], yaw: -Math.PI / 2, phase: 0, fps: f, secs: 16, brain, won });
+      out[`${q.id}.${name}@${f}`] = res.won;
+      if (want !== res.won) problems.push(`${q.id}: ${name} at ${f} fps ${res.won ? 'got up' : 'did not get up'}`);
+    }
+  }
+  // the Beanstalk
+  const onBank = E2 => { const P = E2.player.pos; return E2.player.onGround && !E2.player.carry && P.y >= K.stand - 0.05 && P.x >= K.x0 && P.x < K.x1 + 1 && P.z >= K.z0 && P.z < K.z1 + 1; };
+  const rows = {
+    skilled: [B.grower, 'skilled', 'always'], bloomora: [B.grower2, 'skilled', 'always'], wingless: [B.wingless, 'skilled', 'always'], flyGrow: [B.flyGrow, 'skilled', 'any'],
+    glow: [B.grower, 'glow', 'always'], kid: [B.grower, 'kid', 'always'],
+    above: [B.grower, 'above', 'never'], mash: [B.grower, 'mash', 'never'], jump: [B.grower, 'jump', 'never'], random: [B.grower, 'random', 'never'], late: [B.grower, 'late', 'never'],
+    healer: [B.healer, 'none', 'never'], pixie: [B.pixie, 'none', 'never'], climber: [B.parkour, 'none', 'never'], flier: [B.flier, 'none', 'never'], sprinter: [B.sprinter, 'none', 'never'], onFoot: [null, 'none', 'never'],
+  };
+  const secs = +(process.env.BEAN_SECS || 60);
+  for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
+    let wins = 0; const times = [], far = {};
+    for (let i = 0; i < tries; i++) {
+      const res = play(E, { body, start: [C.start[0] + ((i % 3) - 1) * 0.5, C.g + 1, C.start[1]], yaw: Math.PI, phase: 0, fps: f, secs, brain: beanBrain(kind, i),
+        won: (E2, tr) => { if (i === 0 && !tr.__set) { tr.__set = 1; } if (!tr.__init) { tr.__init = 1; tr.bean.reset(); for (const c of tr.bean.clouds) c.clock = i * 1.37 + (f === 20 ? 0.5 : 0); } const r = tr.bean.seat?.on; const k = r?.cloud ? 'c' + r.cloud.k : null; if (k) far[k] = (far[k] ?? 0) + 0; return onBank(E2); } });
+      if (res.won) { wins++; times.push(res.t); }
+    }
+    out[`bean.${name}@${f}`] = { wins, of: tries, times: times.join(' ') };
+    if (want === 'always' && wins < tries) problems.push(`the Beanstalk: ${name} at ${f} fps got up only ${wins}/${tries}`);
+    if (want === 'never' && wins) problems.push(`the Beanstalk: ${name} at ${f} fps got up ${wins}/${tries}`);
+  }
+  { // the glow: every grow of the skilled ones glowed, no grow when the cloud was right over you did
+    const bad = beanGlows.filter(([k, g]) => (['skilled', 'glow'].includes(k) ? !g : k === 'above' ? g : false));
+    out['bean.glowAgrees'] = `${beanGlows.filter(([k]) => ['skilled', 'glow', 'above'].includes(k)).length - bad.length}/${beanGlows.filter(([k]) => ['skilled', 'glow', 'above'].includes(k)).length}`;
+    if (bad.length) problems.push(`the Beanstalk: the glow disagreed ${bad.length} times`);
+  }
+  return { problems, out };
+}
+
 /* ---- Sneak and Sense (step D, night 2026-11-29/30, pair 3, src/sneaksense.js; the brains: tests/sneaksensebrains.mjs) ---- */
 export { walkBrain as __walkBrain, hushBrain as __hushBrain };
 export async function sneakSetup() {
@@ -1513,8 +1627,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { WAYS_HELP } = await import('../src/wayshelp.js');
   if (process.env.PC_DIFFICULTY) console.log(`level: ${(await import('../src/difficulty.js')).setDifficulty(process.env.PC_DIFFICULTY).label}`);
   if (process.env.WAYS_KIND === 'max') { WAYS_HELP.misses = true; WAYS_HELP.start = 6; console.log('kind help: the most from the first try'); } else WAYS_HELP.misses = false;
-  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind,charm,rootrun').split(',');
-  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, grow: runGrow, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm, rootrun: runRootRun }, problems = [];
+  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,grow,heal,sneak,sense,lift,rewind,charm,rootrun,bean').split(',');
+  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, grow: runGrow, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm, rootrun: runRootRun, bean: runBean }, problems = [];
   for (const w of which) { const a = await runs[w](); for (const [k, v] of Object.entries(a.out)) console.log(k.padEnd(24), JSON.stringify(v)); problems.push(...a.problems); }
   if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
   console.log('ok');

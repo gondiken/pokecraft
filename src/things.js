@@ -25,6 +25,7 @@ export const THINGS = {
   crack: { needs: 'squeeze', how: 'walk', why: 'Too narrow! Only a squishy creature fits in a crack.' },                  // slipthrough.js
   faded: { needs: 'pass', how: 'walk', why: 'A faded pencil wall! Only a ghostly creature can pass through it.' },
   seam: { needs: 'grow', how: 'aim', word: 'Grow!', why: 'A mossy seam! Only a growing creature can split it.' },                  // growheal.js (geodes, slabs, Root Shield's stones); rootrun.js (Root Run's seams: `run: 'rootrun'`)
+  seed: { needs: 'grow', how: 'aim', word: 'Grow!', why: 'A magic bean! Only a growing creature can make it grow.' },          // beanstalk.js (aimed at by its own ray: a bean on the ground or on a drifting cloud)
   wilted: { needs: 'heal', how: 'aim', word: 'Heal!', why: 'A wilted flower! Only a healer can bring it back.' },
   float: { needs: 'lift', how: 'aim', word: 'Lift!', why: 'A float stone! Only a creature that can lift things can float it.' },        // liftrewind.js (not blocks: the stones and clockwork are aimed at by their own ray)
   clock: { needs: 'rewind', how: 'aim', word: 'Rewind!', why: 'Clockwork! Only a time creature can turn it back.' },

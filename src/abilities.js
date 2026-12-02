@@ -25,7 +25,7 @@ export const ABILITIES = {
   lift: { icon: '✨', name: 'Lift', line: 'Lifts out what you can never reach.' },
   charm: { icon: '💖', name: 'Charm', line: 'Wins over someone grumpy.' },
   sense: { icon: '🔊', name: 'Sense', line: 'An echo shows a hidden path for a moment.' },
-  grow: { icon: '🌱', name: 'Grow', line: 'Roots split cracked stone.' },
+  grow: { icon: '🌱', name: 'Grow', line: 'Plants grow fast: roots split stone, beans shoot up.' },
   heal: { icon: '💚', name: 'Heal', line: 'Brings grey, scribbled things back to colour.' },
 };
 for (const [id, a] of Object.entries(ABILITIES)) a.id = id;

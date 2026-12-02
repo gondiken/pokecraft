@@ -24,6 +24,7 @@ import { B } from './blocks.js';
 import { ECHO, HUSH, WALK, TOP } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense
 import { FLOAT, REWIND, shutterBox } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
 import { CHARM, KINDS } from './charm.js'; // step D (night 2026-11-29/30): Charm
+import { BEAN, CLIMB as BEAN_CLIMB } from './beanstalk.js'; // step D (owner 2026-12-02): magic beans and the Beanstalk (Grow)
 import { ABILITIES } from './abilities.js';
 import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
@@ -1270,6 +1271,108 @@ class RootRunLook extends Piece {
   info() { return this.run ? { rootrun: this.run.info(), rootXray: this.xray.visible ? this.xray.count : 0, rootSolid: this.solid.visible ? this.solid.count : 0, rootWord: this.game.player ? this.near(this.game.player) : null } : {}; }
 }
 
+// Owner 2026-12-02 (beanstalk.js): magic beans and the Beanstalk, Grow's third deeper place. The rules are wayland.js Trials' BeanRun;
+// this draws every bean (a big green bean with a sprout, in a little mound of soil; gold with a ring of gold diamonds while growing it now
+// gets you there), the drifting clouds (puffs of white round each cloud's bean), every beanstalk as it shoots up (a thick stalk twisting
+// up, leaves unfolding along it, a big round leaf on top; brown as it wilts), roots (spreading on the ground as a bean roots, dangling
+// under a cloud its stalk holds still) and gold sparkles over every chest not opened yet. Three instanced meshes, each place hidden when far.
+const BN_GREEN = new THREE.Color(0x4cc83a), BN_DARK = new THREE.Color(0x2e8a2a), BN_GOLD = new THREE.Color(0xffd84a), BN_SOIL = new THREE.Color(0x7a5230), BN_STALK = new THREE.Color(0x3aa83a), BN_LEAF = new THREE.Color(0x5ad84a), BN_BROWN = new THREE.Color(0x9a7a3a), BN_CLOUD = new THREE.Color(0xffffff), BN_ROOT = new THREE.Color(0xc8a070), BN_SPOT = new THREE.Color(0x8a3ae0);
+class Beanstalks extends Piece {
+  constructor(scene) {
+    super(scene);
+    this.run = this.s.world.trials?.bean ?? null;
+    if (!this.run) return;
+    this.d = new THREE.Object3D(); this.clock = 0; this.tc = new THREE.Color();
+    const lam = () => new THREE.MeshLambertMaterial({ color: 0xffffff });
+    this.box = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lam(), 520);
+    this.ball = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), lam(), 120);
+    this.pad = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 20), lam(), 8);
+    for (const m of [this.box, this.ball, this.pad]) { m.frustumCulled = false; m.count = 0; m.setColorAt(0, BN_GREEN); this.group.add(m); }
+    const Bn = this.s.world.beans;
+    this.places = [{ id: BEAN_CLIMB.id, x: BEAN_CLIMB.ring[0], z: BEAN_CLIMB.ring[1], chest: [BEAN_CLIMB.chest[0], Bn.climb.bank.stand, BEAN_CLIMB.chest[1]] },
+      ...Bn.spots.map(q => ({ id: q.id, x: q.x + 0.5, z: q.z + 0.5, chest: [q.chest[0], q.stand, q.chest[1]] }))];
+  }
+  near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
+  use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
+  hit() { const p = this.game.player; return !!this.run && !!p && this.run.why(p.eyePos, p.forward, p.be?.abilities ?? []); } // (E at a bean without Grow: why, once)
+  tap(origin, dir) { // a tap on a bean (from the camera: a bit more reach)
+    const p = this.game.player;
+    if (!this.run || !p) return false;
+    const ab = p.be?.abilities ?? [], reach = BEAN.reach + origin.distanceTo(p.eyePos);
+    return this.run.useRay(origin, dir, ab, reach) || this.run.why(origin, dir, ab, reach);
+  }
+  tapsOnDown() { const p = this.game.player, A = BEAN_CLIMB.area; return !!this.run && !!p && (p.be?.abilities ?? []).includes('grow') && p.pos.x >= A.x0 && p.pos.x <= A.x1 && p.pos.z >= A.z0 && p.pos.z <= A.z1; } // (the Beanstalk: a tap grows the moment the finger touches)
+  update(dt, p) {
+    if (!this.run) return;
+    this.clock += dt;
+    const R = this.run, me = this.game.player?.pos, d = this.d, W = this.s.world;
+    for (const e of R.log.splice(0)) this.event(e);
+    const near = new Set(this.places.filter(q => me && Math.hypot(me.x - q.x, me.z - q.z) < FAR).map(q => q.id));
+    let bi = 0, ki = 0, pi = 0;
+    const put = (m, i, x, y, z, sx, sy, sz, c, ry = 0, rx = 0, rz = 0) => { d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, c); };
+    const B_ = (...a) => { if (bi < 516) put(this.box, bi++, ...a); }, K_ = (...a) => { if (ki < 118) put(this.ball, ki++, ...a); };
+    if (near.size) {
+      const pl = this.game.player;
+      // the clouds: puffs round the middle
+      if (near.has(BEAN_CLIMB.id)) for (const c of R.clouds) {
+        const q = R.cloudPos(c), rr = BEAN.cloud;
+        for (let j = 0; j < 7; j++) { const a = j / 7 * Math.PI * 2 + c.k, rj = j === 6 ? 0 : rr * 0.72; K_(q.x + Math.cos(a) * rj, c.y - 0.45 + (j % 2) * 0.12, q.z + Math.sin(a) * rj, j === 6 ? 1.05 : 0.75, j === 6 ? 0.55 : 0.45, j === 6 ? 1.05 : 0.75, BN_CLOUD); }
+        if (c.anchored) for (let j = 0; j < 3; j++) { const a = j * 2.1 + c.k, sw = Math.sin(this.clock * 1.5 + j) * 0.05; B_(q.x + Math.cos(a) * 0.45, c.y - 2.2, q.z + Math.sin(a) * 0.45, 0.09, 2.6, 0.09, BN_ROOT, a, sw, -sw); } // (roots dangling: the stalk holds it still)
+      }
+      for (const b of R.beans) {
+        if (!near.has(b.place)) continue;
+        const st = R.stateOf(b), bp = R.beanPos(b), r = b.r;
+        // the mound and the bean (gone while it is a stalk)
+        if (!b.cloud) K_(bp.x, bp.y - 0.02, bp.z, r * 1.6, r * 0.42, r * 1.6, BN_SOIL);
+        else K_(bp.x, bp.y - 0.02, bp.z, r * 1.3, r * 0.35, r * 1.3, BN_SOIL);
+        if (st === 'bean') {
+          const glow = R.glowOf(b, pl), pulse = glow ? 0.5 + 0.5 * Math.sin(this.clock * 10) : 0, col = glow ? this.tc.copy(BN_GREEN).lerp(BN_GOLD, 0.6 + 0.4 * pulse) : BN_GREEN, s = 1 + pulse * 0.12;
+          K_(bp.x, bp.y + r * 0.8, bp.z, r * 1.25 * s, r * 0.9 * s, r * s, col, 0.4);
+          for (const [ox, oz] of [[0.35, 0.3], [-0.3, -0.2]]) K_(bp.x + ox * r, bp.y + r * 1.2, bp.z + oz * r, r * 0.18, r * 0.12, r * 0.18, BN_SPOT); // (magic spots)
+          const sw = Math.sin(this.clock * 2 + b.r * 9) * 0.15;
+          B_(bp.x, bp.y + r * 1.75, bp.z, 0.07, r * 0.7, 0.07, BN_DARK, 0, sw, 0); // (its sprout)
+          B_(bp.x + 0.12, bp.y + r * 2.05, bp.z, 0.24, 0.04, 0.13, BN_LEAF, 0.3, 0, 0.4 + sw);
+          if (glow) for (let j = 0; j < 8; j++) { // (a ring of gold diamonds round it, and gold sparkles rising over it: seen over the creature standing on it)
+            const a = j / 8 * Math.PI * 2 + this.clock * 2.5, R0 = 1.25, u = (this.clock * 1.2 + j / 8) % 1;
+            B_(bp.x + Math.cos(a) * R0, bp.y + 0.35 + Math.sin(this.clock * 6 + j) * 0.1, bp.z + Math.sin(a) * R0, 0.2, 0.2, 0.2, BN_GOLD, a, Math.PI / 4, Math.PI / 4);
+            B_(bp.x + Math.cos(-a * 1.3) * 0.6, bp.y + 0.5 + u * 2.8, bp.z + Math.sin(-a * 1.3) * 0.6, 0.14, 0.14, 0.14, BN_GOLD, a, Math.PI / 4, Math.PI / 4);
+          }
+          continue;
+        }
+        // a stalk: twisting up from where it was grown, leaves along it, the big leaf on top
+        const a = R.axisOf(b), y0 = R.baseY(b), h = R.padAt(b), s = this.clock - 0, wilt = st === 'wilting' ? Math.min(1, (b.top - h) / Math.max(0.5, b.top - y0) * 3) : 0;
+        const stalk = wilt ? this.tc.copy(BN_STALK).lerp(BN_BROWN, wilt) : BN_STALK;
+        if (st === 'rooting') { const k = Math.min(1, (R.t - b.grown) / BEAN.root); for (let j = 0; j < 5; j++) { const an = j * 1.26; B_(a.x + Math.cos(an) * 0.45 * k, y0 + 0.03, a.z + Math.sin(an) * 0.45 * k, 0.9 * k + 0.05, 0.06, 0.07, BN_ROOT, -an); } }
+        const thick = 0.26 + b.r * 0.25;
+        for (let y = y0 + 0.25; y < h - 0.05; y += 0.5) { const an = y * 1.7 + b.r * 7; B_(a.x + Math.cos(an) * 0.12, y, a.z + Math.sin(an) * 0.12, thick, 0.56, thick, stalk, an); }
+        let k = 0;
+        for (let y = y0 + 1.1; y < h - 0.5; y += 1.3, k++) { const an = k * 2.4 + b.r * 5, u = Math.min(1, (h - y) / 1.6); B_(a.x + Math.cos(an) * 0.5 * u, y, a.z + Math.sin(an) * 0.5 * u, 0.9 * u + 0.05, 0.05, 0.42 * u + 0.05, wilt ? stalk : BN_LEAF, -an, 0, 0.35 - wilt * 0.9); }
+        if (pi < 8) { // the big leaf you stand on (drooping as it wilts)
+          const lc = wilt ? this.tc.copy(BN_LEAF).lerp(BN_BROWN, wilt) : BN_LEAF;
+          put(this.pad, pi++, a.x, h - 0.08, a.z, BEAN.pad, 0.14, BEAN.pad, lc, 0, wilt * 0.5, 0);
+          B_(a.x, h + 0.005, a.z, BEAN.pad * 1.8, 0.03, 0.08, BN_DARK, b.r * 3, wilt * 0.5, 0); // (its middle vein)
+        }
+      }
+      // gold sparkles over each chest not opened yet (the goal: in view from the start)
+      for (const q of this.places) {
+        if (!near.has(q.id) || W.get(q.chest[0], q.chest[1], q.chest[2]) !== B.CHEST) continue;
+        for (let j = 0; j < 8; j++) { const an = j / 8 * Math.PI * 2 + this.clock * 0.9, u = (this.clock * 0.5 + j / 8) % 1, sz = 0.2 * Math.sin(u * Math.PI) + 0.03; B_(q.chest[0] + 0.5 + Math.cos(an) * 1.1, q.chest[1] + 0.3 + u * 1.8, q.chest[2] + 0.5 + Math.sin(an) * 1.1, sz, sz, 0.06, BN_GOLD, this.clock * 3 + j, 0.6); }
+      }
+    }
+    this.box.count = bi; this.ball.count = ki; this.pad.count = pi;
+    for (const m of [this.box, this.ball, this.pad]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
+  event(e) {
+    const snd = n => { try { sound.play(n); } catch { /* optional */ } };
+    if (e.kind === 'rooting') snd('springsquish');
+    else if (e.kind === 'rise') snd('flowerpop');
+    else if (e.kind === 'step') { snd('springboing'); const c = this.run.centreOf({ cloud: this.run.clouds.find(q => q.id === e.on) }); this.s.puff({ x: c.x, y: c.y, z: c.z, colour: 0xffffff }); }
+    else if (e.kind === 'slid') { snd('boing'); if (e.on?.startsWith('climb')) whyOnce(this.game, 'beanmiss', 'Missed! Grow it when your bean glows gold.'); }
+    else if (e.kind === 'heavy') whyOnce(this.game, e.what);
+  }
+  info() { return this.run ? { bean: this.run.info(), beanDrawn: { box: this.box.count, ball: this.ball.count, pad: this.pad.count }, beanWord: this.game.player ? this.near(this.game.player) : null, beanGlow: this.run.beans.filter(b => this.run.glowOf(b, this.game.player)).map(b => b.id) } : {}; }
+}
+
 // Step D, night 2026-11-29/30, pair 3 (sneaksense.js): Sneak and Sense. The rules are wayland.js Trials' SneakSenseRun; this draws the
 // watchers (grey scribble guards with one big eye and a lantern; Snoozle a bit bigger, with a nightcap), their light lying on the ground
 // as a yellow cone (exactly where you are seen), a "!" when one sees you, a "?" when one squints at a sneaker that walks, "z" while
@@ -1852,7 +1955,7 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, RootRunLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Beanstalks, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, RootRunLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; Beanstalks before Earthworks: a press at a bean on the ground is about the bean, not the grass under it)
 
 export class WobbleLive {
   constructor(game, part) {

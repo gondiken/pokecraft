@@ -115,7 +115,17 @@
 //           through the back door, shut behind you (ways-rootrun-follow.png, -fork.png, -chest.png)
 //   rootipad: an emulated iPad: the entrance's why with the action button, Swap, a tap on the entrance's seam starts the roots, the
 //           joystick in to the first fork, a tap on the seam that leads on (ways-rootrun-ipad.png)
-//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|grow|heal|growipad|rootrun|rootipad|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
+//   owner 2026-12-02: magic beans and the Beanstalk (beanstalk.js), Grow's third deeper place ("Grow makes plants grow fast")
+//   bots:   + runBean (the giant beans' cloud island and ice pillar only for growers; the Beanstalk: growing so the cloud above is there
+//           when the stalk gets to the top always (Bloomora, a wingless Grow guardian, when it glows, a kid 0.35 s late too); when the cloud
+//           is right over you, mashing, jumping at a cloud, after the glow never; at random about 1 in 100 a minute; nobody without Grow)
+//   beanstalk: real keys: the Beanstalk from the meadow (ways-bean-start.png); its bean as Scalewing (no word, why, the card), Swap to
+//           Sproutle ("Grow!"); E when the cloud is right over the bean: up, the cloud gone, the leaf droops, slid off ("Missed!");
+//           E when the bean glows (key events through the game): up into each cloud, a hop onto the bank, the chest (ways-bean-glow.png,
+//           -ride.png, -cloud.png, -top.png); a giant bean beside its cloud island: up and onto it (ways-bean-spot.png)
+//   beanipad: an emulated iPad: the why with the action button, Swap, a tap on the action button as the bean glows, up into the cloud, a tap as the
+//           cloud's bean glows, up into the next (ways-bean-ipad.png)
+//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|grow|heal|growipad|rootrun|rootipad|beanstalk|beanipad|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
 import path from 'node:path';
 import { devices } from 'playwright';
 import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
@@ -161,7 +171,7 @@ export default async function ({ browser, base, t }) {
     t.ok(seen.join() === 'false,false,true' && h2.tries(place.id) === 2 && !h3.shown(place.id), `the hint only after trying: walking in 3 times (${seen}), or staying ${P.HINT.every} s counts one more (${h2.tries(place.id)} after 10 s), never while you can (${h3.tries(place.id)})`);
     const E = await (await import('../wobblenode.mjs')).wobbleEnv(), ids = E.w.needPlaces.map(q => `${q.id}:${q.needs}`).join();
     const ceil = E.w.flyCeiling, tops = E.w.spots.map(q => `${q.id} ${q.top}`).join(', ');
-    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,geode1:grow,geode2:grow,grotto:grow,bud1:heal,bud2:heal,hollowtree:heal,rootshield:grow,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,burrow:charm,leafhut:charm,goatshed:charm,goatlane:charm,rootrun:grow,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
+    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,geode1:grow,geode2:grow,grotto:grow,bud1:heal,bud2:heal,hollowtree:heal,rootshield:grow,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,burrow:charm,leafhut:charm,goatshed:charm,goatlane:charm,rootrun:grow,bean1:grow,bean2:grow,beanstalk:grow,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
       `places: ${ids}; one cloud ceiling for wings at ${ceil} (owner 2026-11-14): the crags' tops and the tower's roof (${W.SHAFT.roof + 1}) above it, the clouds under it and over a jump (${tops})`);
     const TH = await import('../../src/things.js'), K = await import('../../src/earthworks.js'), A = await import('../../src/abilities.js');
     const kinds = Object.entries(TH.THINGS).map(([k, v]) => `${k}:${v.needs}/${v.how}`).join(' ');
@@ -207,7 +217,11 @@ export default async function ({ browser, base, t }) {
   }
 
   if (want('bots')) {
-    const { runTower, runSluice, runSpots, runCurrents, runDig, runPush, runBurn, runFreeze, runSqueeze, runPass, runZap, runSprint, runGrow, runHeal, runSneak, runSense, runLift, runRewind, runCharm, runRootRun } = await import('../waysbots.mjs');
+    const { runTower, runSluice, runSpots, runCurrents, runDig, runPush, runBurn, runFreeze, runSqueeze, runPass, runZap, runSprint, runGrow, runHeal, runSneak, runSense, runLift, runRewind, runCharm, runRootRun, runBean } = await import('../waysbots.mjs');
+    { const bb = await runBean(), o = bb.out, g11 = k => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
+      const sp = [...new Set(Object.entries(o).filter(([k, v]) => /^bean[12]\./.test(k) && v === true).map(([k]) => k.split('.')[1].split('@')[0]))].join(', ');
+      t.ok(!bb.problems.length, `Magic beans (Grow), 60 · 20 fps: up the giant beans to the cloud island and the ice pillar: ${sp} only; the Beanstalk: growing so the cloud is there at the top ${g11('bean.skilled')} (${o['bean.skilled@60'].times.split(' ')[0]} s), Bloomora ${g11('bean.bloomora')}, a wingless Grow guardian ${g11('bean.wingless')}, when it glows ${g11('bean.glow')}, a kid 0.35 s late ${g11('bean.kid')}; a winged one ${g11('bean.flyGrow')} (it sinks over the clouds); when the cloud is right over you ${g11('bean.above')}, mashing ${g11('bean.mash')}, jumping at the cloud ${g11('bean.jump')}, at random ${g11('bean.random')}, after the glow ${g11('bean.late')}; nobody without Grow (${['healer', 'pixie', 'climber', 'flier', 'sprinter', 'onFoot'].map(k => `${k} ${g11('bean.' + k)}`).join(', ')}); the glow agrees ${o['bean.glowAgrees']} ${bb.problems.slice(0, 4).join('; ')}`);
+    }
     { const rr = await runRootRun(), o = rr.out, g10 = k => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
       t.ok(!rr.problems.length, `Root Run (Grow), 60 · 20 fps (forks ${o['root.forks']}): growing the seam that leads on at each fork ${g10('root.skilled')} (${o['root.skilled@60'].times.split(' ')[0]} s), Bloomora ${g10('root.bloomora')}, a winged Grow guardian ${g10('root.flyGrow')}, a wingless one ${g10('root.wingless')}, a kid 0.35 s late and a bit off ${g10('root.kid')}; growing once and walking on ${g10('root.once')}, always straight on ${g10('root.mash')}, toward the chest ${g10('root.toward')}, a random seam ${g10('root.random')}, 2 s at each fork ${g10('root.slow')}, standing outside ${g10('root.stand')}; without Grow (Snugbun, Tightropa, Scalewing, Rattlepup, Ampup, on foot) ${['healer', 'climber', 'flier', 'digger', 'zapper', 'onFoot'].map(k => g10('root.' + k)).join(', ')} ${rr.problems.join('; ')}`); }
     { const ch = await runCharm(), g9 = (o, k) => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
@@ -1244,6 +1258,150 @@ export default async function ({ browser, base, t }) {
       t.ok(down && r1 > r0 && across, `iPad: Root Shield acts on the finger's touch (${down}); a tap on the middle stone roots it (rooting ${r0} -> ${r1}), its roots go across the lane`);
     }
     t.ok(!page.errors.length, `${tag}grow / heal: no page errors (${page.errors.join('; ')})`);
+    await page.context().close();
+  }
+
+  if (want('beanstalk') || want('beanipad')) for (const dev of [want('beanstalk') && null, want('beanipad') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
+    // Magic beans and the Beanstalk (owner 2026-12-02, beanstalk.js): Grow makes plants grow fast; a bean shoots up into a beanstalk.
+    // Clouds drift round over the Beanstalk's bean: grow it so the cloud above is there when your stalk gets to the top.
+    const ipad = !!dev, tag = ipad ? 'iPad: ' : '', dir = ipad ? 'ipad-' : '';
+    const page = await openGame(browser, base, { query: '?preview', ...(dev ? { contextOptions: devices[dev] } : {}) });
+    await newGame(page, 0);
+    await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = [S.makeCreature('scalewing', 30), S.makeCreature('sproutle', 30), S.makeCreature('snugbun', 30)]; });
+    await intoWobble(page, { creature: true });
+    const act = () => page.evaluate(() => window.pokecraft.touch?.cur?.().act.label ?? '');
+    const look = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.player.lookAt({ x, y, z }), [x, y, z]);
+    const bn = () => page.evaluate(() => { const i = window.pokecraft.gymLive.of('part:wobble').info(); return { ...i.bean, drawn: i.beanDrawn, word: i.beanWord, glow: i.beanGlow }; });
+    const C = await page.evaluate(() => { const B = window.pokecraft.world.beans, c = B.climb, b0 = B.beans.find(b => b.id === 'climb0'), s1 = B.beans.find(b => b.id === 'bean1'); return { g: c.g, start: c.start, bean: [b0.base.x, b0.base.y, b0.base.z, b0.r], bank: c.bank, chest: c.chest, ring: c.ring, spot: { bean: [s1.base.x, s1.base.y, s1.base.z, s1.r], q: B.spots[0] } }; });
+    const onBean = [C.bean[0], C.bean[1], C.bean[2] + 0.9, 0, -1.2], beanTop = [C.bean[0], C.bean[1] + C.bean[3] * 0.85, C.bean[2]];
+    const cubes = () => page.evaluate(() => window.pokecraft.cubes);
+    const xyOf = ([x, y, z]) => page.evaluate(async ([x, y, z]) => { const g = window.pokecraft, THREE = await import('three'); g.camera.updateMatrixWorld(); const v = new THREE.Vector3(x, y, z).project(g.camera); return [(v.x + 1) / 2 * window.innerWidth, (1 - v.y) / 2 * window.innerHeight]; }, [x, y, z]);
+    if (!ipad) {
+      // the Beanstalk from the meadow: the bean, the clouds going round over it, the bank with the chest sparkling at the top
+      await put(page, C.ring[0] + 6, C.g + 1, C.ring[1] + 14, Math.atan2(4, 14), 0.6); await frames(page, 4); // (from the meadow's edge, south-east: the bean, the clouds, the bank)
+      const far = await bn();
+      await shot(page, 'ways-bean-start.png');
+      t.ok(far.drawn.ball >= 16 && far.drawn.box >= 8 && far.beans.climb0 === 'bean', `the Beanstalk from the meadow: the bean in its mound, two clouds with beans going round over it, the chest's sparkles on the bank (${JSON.stringify(far.drawn)})`);
+    }
+    // the bean as Scalewing: no word, a press says why; after 3 tries the card (Needs Grow, Sproutle lit); Swap: "Grow!"
+    await tries(page, onBean, 3);
+    await put(page, ...onBean); await frames(page, 2); await look(...beanTop); await frames(page, 2);
+    const a0 = await act();
+    if (ipad) await page.tap('#btn-act'); else await page.keyboard.press('KeyE');
+    await frames(page, 3);
+    const why = await toasts(page), n0 = await need(page);
+    t.ok(a0 === '' && /magic bean/i.test(why) && n0.card && n0.text === 'Needs Grow' && n0.lit === 'Sproutle', `${tag}the Beanstalk's bean as Scalewing: no word ("${a0}"), a press says why ("${why}"), after 3 tries "${n0.text}" with ${n0.lit} lit`);
+    await shot(page, `ways-bean-${dir}without.png`);
+    if (ipad) await page.tap('#btn-place'); else await page.keyboard.press('KeyF');
+    await frames(page, 3); await put(page, ...onBean); await look(...beanTop); await frames(page, 2);
+    const a1 = await act(), who = (await be(page)).species;
+    t.ok(who === 'sproutle' && a1 === 'Grow!', `${tag}Swap goes straight to ${who}; at the bean the button says "${a1}"`);
+    if (!ipad) {
+      // naive, real keys: E when the cloud is right over the bean: the stalk shoots up, the cloud has drifted on, the leaf droops: you slide off
+      const s0 = await page.evaluate(() => window.pokecraft.world.trials.bean.counts.slid ?? 0);
+      await poll(page, `(() => { const R = g.world.trials.bean, c = R.cloudPos(R.clouds[0]), b = R.beans.find(q => q.id === 'climb0'); return Math.hypot(c.x - b.base.x, c.z - b.base.z) < 0.7 && !R.clouds[0].anchored; })()`);
+      await page.keyboard.press('KeyE');
+      const rose = await poll(page, `g.world.trials.bean.seat?.on.bean?.id === 'climb0' && g.player.pos.y > ${C.g + 3} && g.player.pos.y`);
+      const slid = await poll(page, `(g.world.trials.bean.counts.slid ?? 0) > ${s0} && 1`);
+      const landed = await poll(page, `g.player.onGround && !g.player.carry && g.player.pos.y < ${C.g + 3} && g.player.pos.y`); // (back down in the meadow)
+      const told = await toasts(page);
+      t.ok(rose > C.g + 1 && slid && landed < C.g + 2 && /missed/i.test(told), `${tag}E when the cloud is right over the bean: the stalk shoots up (${rose?.toFixed?.(1)}), the cloud has drifted on, the leaf droops and you slide off back to the meadow ("${told}")`);
+      // skilled, key events through the game's loop: E when your bean glows; on a cloud walk to its bean and E when it glows; on the last
+      // leaf W and Space to hop onto the bank
+      const run = (fresh, stopAt) => page.evaluate(async ([fresh, stopAt, onBean]) => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.bean, W = g.world.beans, K = W.climb.bank;
+        const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+        const st = window.__bn ??= {};
+        if (fresh) { R.reset(); p.carry = null; p.pos.set(onBean[0], onBean[1], onBean[2]); p.vel.set(0, 0, 0); Object.assign(st, { grows: 0, glowed: 0, s0: R.counts.slid ?? 0, steps: 0 }); }
+        return await new Promise(res => {
+          const t0 = performance.now(), keys = new Set();
+          const set = (code, on) => { if (on && !keys.has(code)) { keys.add(code); key(code, true); } if (!on && keys.has(code)) { keys.delete(code); key(code, false); } };
+          const done = r => { for (const k of [...keys]) set(k, false); res({ ...r, grows: st.grows, glowed: st.glowed, steps: R.counts.step ?? 0, slid: (R.counts.slid ?? 0) - st.s0 }); };
+          const go = () => {
+            const S = R.seat, b = S?.on.cloud ? S.on.cloud.bean : S?.on.bean ?? R.beans.find(q => q.id === 'climb0');
+            if (p.onGround && !p.carry && p.pos.y >= K.stand - 0.05 && p.pos.x >= K.x0) return done({ bank: true });
+            if ((R.counts.slid ?? 0) > st.s0) return done({ slid: true });
+            if (performance.now() - t0 > 1200000) return done({ timeout: true });
+            if (S?.on.bean) { // riding a stalk: the last one to the bank
+              set('KeyE', false);
+              if (stopAt === 'ride' && S.on.bean.id === 'climb0' && R.stateOf(S.on.bean) === 'rising' && p.pos.y > W.climb.g + 6) return done({ ride: true });
+              if (S.on.bean.target?.bank) {
+                const kz = Math.min(K.z1 + 0.5, Math.max(K.z0 + 0.5, p.pos.z)), c = S.centre(), dx = K.x0 + 1.5 - c.x, dz = kz - c.z, d = Math.hypot(dx, dz) || 1, along = (S.off[0] * dx + S.off[1] * dz) / d;
+                p.yaw = Math.atan2(-(K.x0 + 1.5 - p.pos.x), -(kz - p.pos.z));
+                const top = R.stateOf(S.on.bean) === 'top';
+                set('KeyW', along < 0.9 || top); set('Space', top && along > 0.9);
+              }
+              return requestAnimationFrame(go);
+            }
+            set('Space', false);
+            if (!S && p.pos.y > W.climb.g + 3) { p.yaw = Math.atan2(-(K.x0 + 2.5 - p.pos.x), -((K.z0 + K.z1 + 1) / 2 - p.pos.z)); set('KeyW', true); return requestAnimationFrame(go); } // (in the air: on to the bank)
+            if (S?.on.cloud) {
+              if (stopAt === 'cloud' && S.on.cloud.k === 0) { set('KeyW', false); return done({ cloud: 0 }); }
+              const c = R.cloudPos(S.on.cloud);
+              if (Math.hypot(S.off[0], S.off[1]) > 0.3) { p.yaw = Math.atan2(-(c.x - p.pos.x), -(c.z - p.pos.z)); set('KeyW', true); return requestAnimationFrame(go); }
+            }
+            set('KeyW', false);
+            if (b.grown != null) return requestAnimationFrame(go);
+            const bp = R.beanPos(b); p.lookAt({ x: bp.x, y: bp.y + b.r * 0.85, z: bp.z });
+            const glow = R.glowOf(b, p);
+            if (glow && stopAt === 'glow' && b.id === 'climb0') return done({ glow: true });
+            if (glow && g.touch?.cur?.().act.label === 'Grow!') { st.glowed++; key('KeyE', true); key('KeyE', false); if (b.grown != null) st.grows++; }
+            requestAnimationFrame(go);
+          };
+          go();
+        });
+      }, [fresh, stopAt, onBean]);
+      const g0 = await run(true, 'glow');
+      await page.evaluate(() => { window.pokecraft.world.trials.bean.clouds[0].anchored = true; }); // (the cloud held still for the picture: the glow stays)
+      const gi = await bn();
+      await shot(page, 'ways-bean-glow.png');
+      await page.evaluate(() => { window.pokecraft.world.trials.bean.clouds[0].anchored = false; });
+      const r1 = await run(false, 'ride');
+      await shot(page, 'ways-bean-ride.png');
+      const r2 = await run(false, 'cloud');
+      await shot(page, 'ways-bean-cloud.png');
+      const r3 = await run(false, null);
+      await frames(page, 3);
+      await look(C.chest[0] + 0.5, C.bank.stand + 0.4, C.chest[1] + 0.5); await frames(page, 3);
+      await shot(page, 'ways-bean-top.png');
+      const c0 = await cubes(); await page.keyboard.press('KeyE'); await frames(page, 3);
+      const opened = await page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), [C.chest[0], C.bank.stand, C.chest[1]]), c1 = await cubes();
+      t.ok(g0.glow && gi.glow.includes('climb0') && r1.ride && r2.cloud === 0 && r3.bank && !r3.slid && r3.steps >= 2 && opened === 48 && c1 === c0 + 3,
+        `${tag}the Beanstalk, key events through the game's loop: the bean glows gold (${gi.glow}); E then: the stalk carries you up into the cloud above; on each cloud E at its bean when it glows (${r3.steps} clouds stepped onto, none missed); from the last leaf a hop onto the bank; its chest (+${c1 - c0} cubes)`);
+      // a natural spot: a giant bean beside a cloud island too high for wings: grow it, ride up, step onto the island
+      const S1 = C.spot, q = S1.q;
+      await put(page, S1.bean[0], S1.bean[1], S1.bean[2] + 0.5, 0, -1.2); await frames(page, 2); await look(S1.bean[0], S1.bean[1] + S1.bean[3] * 0.85, S1.bean[2]); await frames(page, 2);
+      const a2 = await act(); await page.keyboard.press('KeyE');
+      await poll(page, `g.world.trials.bean.seat?.on.bean?.id === 'bean1' && g.world.trials.bean.stateOf(g.world.trials.bean.seat.on.bean) === 'top' && 1`);
+      await page.evaluate(([x, z]) => { const p = window.pokecraft.player; p.yaw = Math.atan2(-(x - p.pos.x), -(z - p.pos.z)); }, [(q.box.x0 + q.box.x1 + 1) / 2, (q.box.z0 + q.box.z1 + 1) / 2]);
+      await page.keyboard.down('w'); const up = await poll(page, `g.player.onGround && !g.player.carry && g.player.pos.y > ${q.stand - 0.1} && g.player.pos.y`); await page.keyboard.up('w'); await frames(page, 3);
+      await shot(page, 'ways-bean-spot.png');
+      t.ok(a2 === 'Grow!' && up >= q.stand - 0.05, `${tag}a giant bean beside a cloud island: "${a2}", E, the beanstalk carries you up, W steps you onto the island (y ${up?.toFixed?.(1)}, wings stop at 26)`);
+    }
+    if (ipad) {
+      // a tap on the bean when it glows grows it (the moment the finger touches); up into the cloud; on the cloud a tap on its bean when
+      // it glows: up into the next
+      await page.evaluate(() => { const g = window.pokecraft; g.world.trials.bean.reset(); g.player.carry = null; });
+      await put(page, ...onBean); await frames(page, 2);
+      const tapGlow = async id => {
+        // (wait in the page until the bean glows, looking at it; then a real tap on the action button, which says "Grow!"; the cloud above is
+        // held still while the tap travels: this emulated page runs at a few frames a second; the timing itself is the desktop part's and the bots')
+        const at = await page.evaluate(id => new Promise(res => { const t0 = performance.now(), g = window.pokecraft; const go = () => { const R = g.world.trials.bean, b = R.beans.find(q => q.id === id), p = g.player; const bp = R.beanPos(b); p.lookAt({ x: bp.x, y: bp.y + b.r * 0.85, z: bp.z }); if (R.glowOf(b, p)) { b.target.cloud.anchored = true; return res([bp.x, bp.y, bp.z]); } if (performance.now() - t0 > 600000) return res(null); requestAnimationFrame(go); }; go(); }), id); // (the iPad's page is slow: a cloud comes round once in 11 s of game time)
+        if (!at) console.log('    (no glow for ' + id + ': ' + await page.evaluate(() => { const g = window.pokecraft, R = g.world.trials.bean, p = g.player; return JSON.stringify({ t: R.t, pos: [p.pos.x, p.pos.y, p.pos.z], mine: R.mine(p)?.id, riding: R.info().riding, beans: R.info().beans }); }) + ')');
+        if (at) await page.tap('#btn-act');
+        await frames(page, 2);
+        await page.evaluate(id => { const R = window.pokecraft.world.trials.bean, b = R.beans.find(q => q.id === id); b.target.cloud.anchored = false; }, id);
+        return page.evaluate(id => window.pokecraft.world.trials.bean.beans.find(q => q.id === id).grown != null, id);
+      };
+      const tap1 = await tapGlow('climb0');
+      const cl0 = await poll(page, `g.world.trials.bean.seat?.on.cloud?.k === 0 && 1`);
+      await page.evaluate(() => { const S = window.pokecraft.world.trials.bean.seat; if (S) S.off = [0, 0]; }); // (standing on its bean: a child walks there with the joystick)
+      const tap2 = await tapGlow('climb1');
+      const cl1 = await poll(page, `g.world.trials.bean.seat?.on.cloud?.k === 1 && 1`);
+      await shot(page, 'ways-bean-ipad.png');
+      t.ok(tap1 && cl0 && tap2 && cl1, `iPad: a tap on the action button ("Grow!") as the bean glows grows it; up into the cloud above; on it a tap as its bean glows: up into the next (${tap1} ${cl0} ${tap2} ${cl1})`);
+    }
+    t.ok(!page.errors.length, `${tag}the Beanstalk: no page errors (${page.errors.join('; ')})`);
     await page.context().close();
   }
 
