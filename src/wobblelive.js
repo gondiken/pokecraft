@@ -1942,6 +1942,13 @@ class NeedPlaces extends Piece {
       if (n.who.includes(i)) d.insertAdjacentHTML('beforeend', `<i>${abilitySvg(n.needs, 18)}</i>`);
       who.appendChild(d);
     });
+    // owner 2026-12-05: "Find one" opens your team with the box filtered by this ability (P on a desktop: the mouse is locked); F still swaps
+    const find = document.createElement('button');
+    find.className = 'need-find'; find.dataset.ability = n.needs;
+    find.innerHTML = `🔍 Find one<span class="desktop-only"> · <b>P</b></span>`;
+    find.addEventListener('pointerdown', e => e.stopPropagation()); // a tap here is not a look-drag
+    find.addEventListener('click', e => { e.stopPropagation(); this.game.findInBox?.(n.needs); });
+    this.card.appendChild(find);
   }
   info() { const n = this.cur; return { needAt: n?.place.id ?? null, needs: n?.needs ?? null, needHas: !!n?.has, needWho: n?.who ?? [], needShown: !!n?.shown, needTries: n ? this.game.being?.hints?.tries(n.place.id) ?? 0 : 0, needCard: !!this.card && !this.card.classList.contains('hidden') }; }
   dispose() { this.card?.remove(); this.card = null; super.dispose(); }

@@ -539,6 +539,9 @@ function togglePanel(which = 'team') {
     game.player.keys = {};
     game.touch.reset();
     game.ui.openPanel(which);
+    // Owner 2026-12-05: while the "Needs ..." card shows, the team screen opens with the box filtered by that ability (P on a desktop)
+    const need = which === 'team' && !game.ui.tradeView ? game.being?.need?.() : null;
+    if (need?.shown && !need.has) game.ui.filterBox({ ability: need.needs });
     if (locked) document.exitPointerLock();
     pauseEl.classList.add('hidden');
   }
@@ -593,6 +596,13 @@ game.openPhoto = () => { if (game.started && !game.inBattle && !game.ui.panelOpe
 game.closePhoto = () => { if (game.ui.photoOpen) togglePanel(); };
 document.getElementById('photo-close').addEventListener('click', () => game.closePhoto());
 document.getElementById('photo-btn').addEventListener('click', e => { e.stopPropagation(); pauseEl.classList.add('hidden'); game.openPhoto(); });
+// Owner 2026-12-05: the team screen with the storage box filtered by an ability (the "Needs ..." card in chapter 3's lands)
+game.findInBox = ability => {
+  if (!game.started || game.inBattle || game.ui.asking) return;
+  if (game.ui.panelOpen && game.ui.partyPanel.classList.contains('hidden')) return; // another panel is open
+  if (!game.ui.panelOpen) togglePanel('team');
+  game.ui.filterBox({ ability }, true);
+};
 game.openTrade = () => {
   if (game.ui.panelOpen) game.ui.closePanel();
   game.ui.tradeView = game.swapUi.view;
@@ -680,6 +690,8 @@ document.addEventListener('keydown', e => {
     if (e.code === 'Enter' && !e.repeat) game.ui.confirmYes(); else if (e.code === 'Escape') game.ui.closeConfirm();
     return;
   }
+  // Owner 2026-12-05: Esc closes the box's Filter sheet first (the team screen stays open)
+  if (game.ui.filterOpen && e.code === 'Escape') { e.preventDefault(); game.ui.closeFilter(); return; }
   // "Continue exploring" after a battle: a key press works too (and lets the game take the mouse back).
   if (game.inBattle && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE')) {
     const btn = document.querySelector('#b-actions button.continue');

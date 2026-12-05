@@ -330,6 +330,21 @@ export default async function ({ browser, base, t }) {
       const n3 = await need(page);
       t.ok(n3.card && !n3.needHas && n3.lit === 'Sproutle', `as yourself (Be me) the same card: Sproutle lit (${n3.lit})`);
       await shot(page, 'ways-need-me.png');
+      // owner 2026-12-05: the card's "Find one" (P on a desktop) opens the team screen with the box filtered by Climb
+      const boxView = () => page.evaluate(() => ({ open: !document.getElementById('party').classList.contains('hidden'), on: document.querySelector('#box-tools .bf-on')?.dataset.filter ?? null,
+        f: window.pokecraft.ui.boxFilter?.ability ?? null, find: !!document.querySelector('#need .need-find[data-ability="climb"]') }));
+      await page.evaluate(() => { const g = window.pokecraft, mk = s => ({ ...g.party.find(c => c.species === 'sproutle'), uid: 'bx' + s, species: s });
+        g.box.push(mk('fluffin'), mk('sproutle'), mk('emberpup')); });
+      const f0 = await boxView();
+      await page.keyboard.press('KeyP'); await frames(page, 2);
+      const f1 = await boxView(), fc = await page.$$eval('#box-list .mon .nm', ns => ns.map(n => n.textContent).join());
+      t.ok(f0.find && f1.open && f1.f === 'climb' && f1.on === 'ability:climb' && fc === 'Sproutle', `the card has "Find one"; P opens the team screen with the box filtered by Climb (${fc})`);
+      await page.keyboard.press('KeyP'); await frames(page, 2);
+      await page.evaluate(() => { window.pokecraft.ui.filterBox(null); window.pokecraft.ui.closePanel(); document.querySelector('#need .need-find').click(); }); await frames(page, 2);
+      const f2 = await boxView();
+      t.ok(f2.open && f2.f === 'climb', 'a tap on "Find one" does the same');
+      await page.evaluate(() => { const g = window.pokecraft; for (let i = g.box.length - 1; i >= 0; i--) if (String(g.box[i].uid).startsWith('bx')) g.box.splice(i, 1); g.ui.filterBox(null); });
+      await page.keyboard.press('KeyP'); await frames(page, 3);
       await page.keyboard.press('KeyF'); await frames(page, 3);
       t.ok((await be(page)).species === 'sproutle', 'and Swap from yourself goes straight to Sproutle');
       await page.evaluate(() => window.pokecraft.being.setMe(false)); await frames(page, 2);
