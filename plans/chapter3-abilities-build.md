@@ -21,7 +21,7 @@ the page is the picture of it.
    are by id too). No save migration.
 7. Sound walks AND flies ("sound travels through the air"): Boomwing and Echobat stay exactly as they are.
 
-## 1. The 19 abilities (final, owner 2026-11-14; ids are saved: append-only, never renamed)
+## 1. The 19 abilities (owner 2026-11-14; 18 in use since 2026-12-05, Grow retired; ids are saved: append-only, never renamed)
 
 Section 7 led here: Bounce dropped, Dash -> Sprint, Hide -> Sneak, Rewind / Grow / Heal added. The guardian's chosen ability is the
 first id saved (in its design, `ab`), so from now on an id never changes. Built in step B as `src/abilities.js` (`ABILITIES`, `TYPE_ABILITIES`).
@@ -45,8 +45,8 @@ first id saved (in its design, `ab`), so from now on an id never changes. Built 
 | lift | ✨ Lift | something you see but can never reach (a cage, behind glass) | mind, alien |
 | charm | 💖 Charm | win over someone grumpy (a treat when it looks at you) | pixie, cozy, food, funfair, surprise |
 | sense | 🔊 Sense | an echo shows a hidden path; remember it | mind, sound |
-| grow | 🌱 Grow | cracked stone: roots split it | grass |
-| heal | 💚 Heal | grey scribbled things back to colour (a wilted vine bridge, a grumpy grey creature) | pixie, cozy, food |
+| grow | 🌱 Grow | **retired 2026-12-05** (no type has it; the id stays for saves; a guardian that chose it gets Heal). See section 10 | none |
+| heal | 💚 Heal | grey wilted things back (Sunflower Steps), a hurt giant (Mossback), your team in the Ink Marsh (HP drains all the time) | grass, pixie, cozy, food |
 
 No Bounce. Custom has none of its own: the guardian has **Fly when its kit parts fly** (wings or the cloud, guardiankit `flies`) plus
 **one ability chosen** on the drawing board (Fly is never chosen; saved in the design as `ab`, `cleanDesign` keeps it).
@@ -1183,3 +1183,58 @@ Questions for the owner:
 Questions for the owner:
 1. Is the Ink Marsh's minute of wading (sticky ink, 28 s of ink) too long for your son, or should Easy slow the ink down?
 2. Should Mossback stay a tortoise, or would he like a different hurt giant (a whale in the lake, a big bear)?
+
+## 10. Where the abilities stand (owner 2026-12-05, after playing every place)
+
+**Read this first** before building more ability places or the real chapter 3 world. Wobbleland's ability places are a **test
+area** (like the test chambers in Valve's Portal: a good warm-up that can stay in the game); the real chapter 3 world is built
+in other sessions (multiplayer, the world, eggs, crafting, flags) and should use what is learned here.
+
+### The owner's certainty per ability
+| Certainty | Abilities |
+| --- | --- |
+| Certain ("so obvious, so clear") | Swim, Climb, Fly, Glow, Burn, Freeze, Dig, Push, Zap, Sprint, Rewind, Charm |
+| About 75 % | Squeeze, Pass through |
+| Keep, needed a better use (now has three places) | Heal |
+| Positive ("the game is genuinely done well") | Sneak |
+| Liked the Mind version | Sense (Sound = green Echo!, Mind = pink Sense! / "Sixth sense") |
+| Not tested yet by the owner | Lift |
+| Retired | Grow |
+
+### What we learned (keep for every new place)
+1. **An ability must ask for skill, not one press.** Grow failed because "nothing unique about growing sth to split open a
+   treasure chest": one button, no timing, dexterity, strategy or puzzle. Every place needs timing, aim, movement or reading.
+2. **The game must match the ability's meaning.** Root Run was a good game, but "we're absolutely not growing": the same game
+   became a Dig game (the Burrow Run). A grey-colouring game was rejected as Heal ("it's just coloring... not HEAL").
+3. **Conditional, not everywhere.** A rule that applies in every fight (reviving a fainted creature) was rejected: an ability
+   should matter in a situation, not always. The Ink Marsh makes Heal matter by its place (HP drains even outside fights),
+   and leaving to rest is no shortcut because the chest is deep inside.
+4. **Show, don't map.** Root Run's map of seams through the stone was "confusing"; the Burrow Run's clue is a visible pink worm
+   in the right way and a grey scribble at dead ends.
+5. **One generic rule for the button** (aimrule.js): a thing in front of you beats an anywhere-action (Echo!, Sense!), the one
+   closest to your look wins. Lift "only showed Echo" before it; the real game will have many more things, so never fix it per place.
+6. **Finding the right creature:** the box's Filter ▾ sheet (abilities + types), the Needs card's "🔍 Find one", a badge tap on a card.
+   No new picker rows ("it's just gonna get more crowded"); the type wall was already too much.
+7. **Rejected ideas (don't propose again):** revive in fights, Grey Spread colouring, un-greying wild creatures, Grow as roots /
+   beans / seams.
+
+### The places now (all in Wobbleland, open for everyone since 2026-12-05 (the multiplayer session); each with natural spots + chests)
+| Ability | Skill place(s) |
+| --- | --- |
+| Fly / Swim | crags, clouds / the Sluice Gate, currents |
+| Climb | the Drip Tower |
+| Dig | Warm-or-Cold Dig, **the Burrow Run** (2026-12-05) |
+| Push | the Ball Garden, boulder caves |
+| Burn / Freeze | the Windy Bramble Tunnel / the Frozen Falls, rapids |
+| Squeeze / Pass | the Boulder Run / the Sliding Smudge |
+| Zap / Sprint | the Spark Gate / the Tumble Run |
+| Heal | the Sunflower Steps, **Mossback the Hurt Giant**, **the Ink Marsh** (2026-12-05) |
+| Sneak / Sense | the Lantern Walk / the Echo Path |
+| Lift / Rewind | the Glass Maze / the Clock Bridge |
+| Charm | the Goat Lane |
+| Glow | Glowcap Caves (the dark) |
+
+### Left
+- Easy / Normal / Hard (wayshelp.js) not yet on: the Burrow Run, Mossback, the Ink Marsh, the Sunflower Steps, Sneak / Sense / Lift /
+  Rewind / Charm places (see section 9's step E notes).
+- The owner's open questions: section 9's subsections "Grow taken out, the Burrow Run" and "Heal's two places".
