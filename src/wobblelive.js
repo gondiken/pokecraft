@@ -25,7 +25,7 @@ import { ECHO, HUSH, WALK, TOP } from './sneaksense.js'; // step D (night 2026-1
 import { FLOAT, REWIND, shutterBox } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
 import { CHARM, KINDS } from './charm.js'; // step D (night 2026-11-29/30): Charm
 import { BURROW, faceOf } from './burrowrun.js'; // owner 2026-12-05: the Burrow Run (Dig)
-import { GIANT, SORES, soreAt, healSpot } from './hurtgiant.js'; // owner 2026-12-05: Heal's two places: the Hurt Giant
+import { GIANT, SORES, soreAt, healSpot, THAW, STOPS, FAMILY_KEY, inFortAt } from './hurtgiant.js'; // owner 2026-12-05: Heal's two places: the Hurt Giant (and its ending, overnight 2026-12-05)
 import { INK, geyserAt, inMarsh } from './inkmarsh.js'; // and the Ink Marsh
 import { teamMax } from './teamsize.js'; // (Rubbit joins your team, or your box: three in Wobbleland)
 import { ABILITIES, senseLookOf, SENSE_LOOKS } from './abilities.js'; // (owner 2026-12-05: Sense's look by type)
@@ -1681,6 +1681,7 @@ function mergedParts(list) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
 }
+const BABY_SCALE = 0.26, HG_FIRE = new THREE.Color(0xff8a2a), HG_FIRE2 = new THREE.Color(0xffd84a), HG_FROST = new THREE.Color(0xd8f4ff), HG_FROST2 = new THREE.Color(0x8fd0ff), HG_BABY = new THREE.Color(0x8fa6bf);
 const HG_THORN = new THREE.Color(0x2a2a34), HG_HOT = new THREE.Color(0xff3f9a), HG_GOLD = new THREE.Color(0xffd84a), HG_HEAL = new THREE.Color(0x7dffb0), HG_WHITE = new THREE.Color(0xffffff), HG_BLACK = new THREE.Color(0x15151a), HG_PINK = new THREE.Color(0xff8fb8);
 // The Hurt Giant (hurtgiant.js; the rules are wayland.js Trials' GiantRun): Mossback, a giant old tortoise with a mossy stone shell (three
 // merged meshes: shell + legs, head, tail), the five scribble thorns (dark ink; the one you can heal now glows hot pink and pulses, with
@@ -1720,6 +1721,20 @@ class GiantLook extends Piece {
     this.ringFill = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     for (const m of [this.ringLine, this.ringFill]) { m.rotation.x = -Math.PI / 2; m.renderOrder = 2; this.group.add(m); }
     this.d = new THREE.Object3D(); this.clock = 0; this.wellAt = -99; this.slamT = -9; this.slamKind = 'foot'; this.m4 = new THREE.Matrix4(); this.v = new THREE.Vector3();
+    // the ending (overnight 2026-12-05): its little one, the same tortoise small (its own material: icy grey-blue while frozen, its colours
+    // back once free), the ice shells round it (one box each, see-through), the frost guard (scribbled shards circling, its gaps open), the
+    // flame (instanced flecks along the line from you), the steam and frost bursts (this.s.puff)
+    this.babyMat = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x8fa6bf });
+    this.baby = new THREE.Group(); this.babyHead = new THREE.Group(); this.babyTail = new THREE.Group();
+    this.babyHead.position.set(4.0, 1.0, 0); this.babyHead.add(new THREE.Mesh(this.head.geometry, this.babyMat));
+    this.babyTail.position.set(-4.1, 0.55, 0); this.babyTail.add(new THREE.Mesh(this.tail.geometry, this.babyMat));
+    this.baby.add(new THREE.Mesh(this.body.geometry, this.babyMat), this.babyHead, this.babyTail); this.baby.scale.setScalar(BABY_SCALE);
+    this.group.add(this.baby);
+    this.ice = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xcfeeff, emissive: 0x3a6a8a, transparent: true, opacity: 0.38, depthWrite: false }), THAW.shells.length);
+    this.shards = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }), 96);
+    this.flames = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 0.5, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }), 24);
+    for (const m of [this.ice, this.shards, this.flames]) { m.frustumCulled = false; m.count = 0; m.setColorAt(0, HG_WHITE); this.group.add(m); }
+    this.ice.renderOrder = 3; this.babyFreeT = null; this.frostT = -9;
   }
   ab() { return this.game.player?.be?.abilities ?? []; }
   near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
@@ -1730,10 +1745,17 @@ class GiantLook extends Piece {
   pressWhy(p) { return !!this.run && this.run.why(p.eyePos, p.forward, p.be?.abilities ?? [], 12); } // (E at the giant from further than a block's reach)
   // the guide arrow by Mossback: to the side of the glowing thorn (a healer close by), then to the gold glow once it is well
   aim(pos) { // (pos: where you are, as the realm guide hands it)
-    const R = this.run, G = GIANT, be = this.game.player?.be;
-    if (!R || !pos || Math.hypot(pos.x - R.gx, pos.z - G.z) > 16 || !(be?.abilities ?? []).includes('heal')) return null;
-    if (R.state === 'hurt' && R.cur >= 0) { const s = healSpot(R.cur, 2.6); return { x: s.x, z: s.z, text: (a, m) => (m < 2 ? '💚 Heal the glowing thorn!' : `💚 Glowing thorn ${a} ${m}m`) }; }
-    if (R.state === 'well') return { x: R.gx + G.pad, z: G.z, text: (a, m) => (m < 2 ? '🐢 Step on the gold glow!' : `🐢 Gold glow ${a} ${m}m`) };
+    const R = this.run, G = GIANT, be = this.game.player?.be, ab = be?.abilities ?? [];
+    if (!R || !pos) return null;
+    // the ending (overnight 2026-12-05): in the Ice Fort, to the frozen little one (a burner: through a gap); once it is free, out of the gate
+    if (inFortAt(pos) && R.state === 'docked') {
+      if (!R.reunited) return { x: THAW.x, z: THAW.z, text: (a, m) => (ab.includes('burn') ? (m < 3 ? '🔥 Burn the ice through a gap!' : `🔥 Frozen little one ${a} ${m}m`) : '🧊 Frozen solid! Fire could melt it.') };
+      return { x: G.gate.x - 1.5, z: G.z, text: (a, m) => `🐢 Out of the gate: ride on! ${a} ${m}m` };
+    }
+    if (Math.hypot(pos.x - R.gx, pos.z - R.gz) > 16) return null;
+    if (R.state === 'hurt' && R.cur >= 0 && ab.includes('heal')) { const s = healSpot(R.cur, 2.6); return { x: s.x, z: s.z, text: (a, m) => (m < 2 ? '💚 Heal the glowing thorn!' : `💚 Glowing thorn ${a} ${m}m`) }; }
+    const pad = R.pad();
+    if (pad && (R.reunited || ab.includes('heal'))) return { x: pad.x, z: pad.z, text: (a, m) => (m < 2 ? '🐢 Step on the gold glow!' : `🐢 ${R.reunited ? 'Ride Mossback' : 'Gold glow'} ${a} ${m}m`) };
     return null;
   }
   tap(origin, dir) {
@@ -1747,17 +1769,19 @@ class GiantLook extends Piece {
     this.clock += dt;
     const R = this.run, G = GIANT, T = this.clock, me = this.game.player?.pos, d = this.d;
     for (const e of R.log.splice(0)) this.event(e);
+    const fam = (this.game.beaten || []).includes(FAMILY_KEY);
+    if (fam !== R.reunited && R.freedAt == null) R.setReunited(fam); // (the saved key is the truth: a load, "Start this world over"; a fresh freeing saved it just above)
     const on = !!me && Math.hypot(me.x - (G.x + G.dock) / 2, me.z - G.z) < FAR + 12;
     this.group.visible = on;
     if (!on) return;
-    const n = R.nHealed, hurt = R.state === 'hurt', ring = R.ring(), swim = Math.min(1, Math.max(0, (R.gx - G.x) / 3));
+    const n = R.nHealed, hurt = R.state === 'hurt', ring = R.ring(), swim = Math.min(1, Math.max(0, Math.hypot(R.gx - G.x, R.gz - G.z) / 3));
     // the body: shakes while it hurts (less with each healed thorn), rears / lifts its tail while it winds up, drops on a slam; swims low
     const shake = hurt ? (1 - n / 5) : 0, sinceSlam = T - this.slamT;
     let rear = 0, tailUp = 0, turn = 0;
     if (ring) { const k = ring.phase === 'lock' ? 0.4 + 0.6 * ring.k : 0.4 * ring.k; if (ring.kind === 'tail') tailUp = k * 1.1; else rear = k * 0.22; turn = Math.max(-0.25, Math.min(0.25, Math.atan2(-(ring.z - G.z), ring.x - R.gx) * (ring.kind === 'tail' ? -0.08 : 0.12))); }
     if (sinceSlam < 0.25) { const k = 1 - sinceSlam / 0.25; if (this.slamKind === 'tail') tailUp = -0.25 * k; else rear = -0.05 * k; }
-    this.model.position.set(R.gx, G.y - 0.55 * swim + (sinceSlam < 0.25 ? -0.08 * (1 - sinceSlam / 0.25) : 0), G.z);
-    this.model.rotation.set(Math.sin(T * 9) * 0.035 * shake, turn + Math.sin(T * 2.3) * 0.03 * shake, rear + Math.sin(T * 7.3) * 0.02 * shake);
+    this.model.position.set(R.gx, G.y - 0.55 * swim + (sinceSlam < 0.25 ? -0.08 * (1 - sinceSlam / 0.25) : 0), R.gz);
+    this.model.rotation.set(Math.sin(T * 9) * 0.035 * shake, -R.h + turn + Math.sin(T * 2.3) * 0.03 * shake, rear + Math.sin(T * 7.3) * 0.02 * shake);
     this.tailPivot.rotation.set(0, Math.sin(T * (hurt ? 6 : 1.5)) * (hurt ? 0.25 : 0.12), tailUp);
     const well = !hurt, low = R.state === 'well' || R.state === 'docked' ? 0.35 + Math.sin(T * 1.6) * 0.05 : 0;
     this.headPivot.rotation.set(0, Math.sin(T * 1.1) * 0.1, -low + (hurt ? Math.sin(T * 5) * 0.06 * shake : 0));
@@ -1792,7 +1816,7 @@ class GiantLook extends Piece {
     // the ring: the slam's (red), or the gold pad by its head once it is well
     let rx = null, rz = 0, rr = 1, col = 0xff2a2a, aLine = 0, aFill = 0;
     if (ring) { rx = ring.x; rz = ring.z; rr = ring.r; aLine = ring.phase === 'lock' ? 0.95 : 0.35; aFill = ring.phase === 'lock' ? 0.15 + 0.3 * ring.k : 0.06; }
-    else if (R.state === 'well' || R.state === 'docked') { rx = R.gx + G.pad; rz = G.z; rr = 1.3; col = 0xffd84a; aLine = 0.7 + 0.3 * Math.sin(T * 4); aFill = 0.25; if (R.state === 'docked') rx = null; }
+    else if (R.pad()) { const q = R.pad(); rx = q.x; rz = q.z; rr = 1.3; col = 0xffd84a; aLine = 0.7 + 0.3 * Math.sin(T * 4); aFill = 0.25; }
     for (const [m, a] of [[this.ringLine, aLine], [this.ringFill, aFill]]) {
       m.visible = rx != null;
       if (rx == null) continue;
@@ -1803,16 +1827,77 @@ class GiantLook extends Piece {
     const cam = this.game.camera?.position ?? me, showH = hurt || T - this.wellAt < 4;
     this.hearts.visible = showH;
     if (showH) {
-      const face = cam ? Math.atan2(cam.x - R.gx, cam.z - G.z) : 0, hx = Math.cos(face), hz = -Math.sin(face);
+      const face = cam ? Math.atan2(cam.x - R.gx, cam.z - R.gz) : 0, hx = Math.cos(face), hz = -Math.sin(face);
       for (let h = 0; h < SORES.length; h++) {
         const full = !hurt || h < n, pop = full && h === n - 1 && hurt ? 1 + 0.5 * Math.max(0, 1 - (T - this.heartAt) / 0.35) : 1;
-        d.position.set(R.gx + hx * (h - 2) * 0.95, G.y + 4.1 + (hurt ? 0 : Math.sin(T * 4 + h) * 0.1), G.z + hz * (h - 2) * 0.95);
+        d.position.set(R.gx + hx * (h - 2) * 0.95, G.y + 4.1 + (hurt ? 0 : Math.sin(T * 4 + h) * 0.1), R.gz + hz * (h - 2) * 0.95);
         d.rotation.set(0, face, 0); d.scale.setScalar(2.4 * pop); d.updateMatrix();
         this.hearts.setMatrixAt(h, d.matrix); this.hearts.setColorAt(h, full ? CH_PINK : CH_EMPTY);
       }
       this.hearts.instanceMatrix.needsUpdate = true; if (this.hearts.instanceColor) this.hearts.instanceColor.needsUpdate = true;
     }
+    this.drawFamily(T, me);
     for (const m of [this.marks, this.fx]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
+  // the ending: the little one (frozen in its shells, hopping to Mossback once free, riding on its shell after), the frost guard, the flame
+  drawFamily(T, me) {
+    const R = this.run, G = GIANT, d = this.d, B0 = this.baby, put = (m, i, x, y, z, sx, sy, sz, c, rx = 0, ry = 0, rz = 0) => { d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, c); };
+    if (R.freedAt != null && this.babyFreeT == null) this.babyFreeT = this.clock;
+    if (R.freedAt == null && !R.reunited) this.babyFreeT = null;
+    const since = this.babyFreeT == null ? (R.reunited ? 99 : -1) : this.clock - this.babyFreeT;
+    // colour: icy grey-blue while frozen, its own colours back over 0.8 s
+    const k = since < 0 ? 0 : Math.min(1, since / 0.8);
+    this.babyMat.color.copy(HG_BABY).lerp(HG_WHITE, k);
+    // where it is: in the ice, hopping out of the gate to its parent (2.6 s), then on Mossback's shell
+    const home = { x: THAW.x, y: G.y + 0.05, z: THAW.z };
+    if (B0.parent !== this.group && since < 3.4) { this.model.remove(B0); this.group.add(B0); B0.scale.setScalar(BABY_SCALE); }
+    if (since < 0) { B0.position.set(home.x, home.y + 0.12, home.z); B0.rotation.set(0, Math.PI + Math.sin(T * 0.7) * 0.05, 0); this.babyHead.rotation.set(0, 0, 0.3); }
+    else if (since < 3.4) {
+      const u = Math.max(0, Math.min(1, (since - 0.8) / 2.6)), gate = { x: G.gate.x + 0.2, z: G.z }, shell = { x: R.gx, y: G.y + 2.2 - 0.55 * Math.min(1, Math.hypot(R.gx - G.x, R.gz - G.z) / 3), z: R.gz };
+      const a = u < 0.45 ? u / 0.45 : (u - 0.45) / 0.55, from = u < 0.45 ? home : { ...gate, y: G.y + 0.05 }, to = u < 0.45 ? { ...gate, y: G.y + 0.05 } : shell;
+      B0.position.set(from.x + (to.x - from.x) * a, from.y + (to.y - from.y) * a + Math.abs(Math.sin(a * Math.PI * (u < 0.45 ? 3 : 2))) * 0.6, from.z + (to.z - from.z) * a);
+      B0.rotation.set(0, Math.atan2(-(to.z - from.z), to.x - from.x) || 0, 0); this.babyHead.rotation.set(0, Math.sin(T * 6) * 0.3, -0.2);
+    } else if (B0.parent !== this.model) { this.group.remove(B0); this.model.add(B0); B0.position.set(-0.6, 2.05, 0); B0.rotation.set(0, 0, 0); B0.scale.setScalar(BABY_SCALE); }
+    if (B0.parent === this.model) { this.babyHead.rotation.set(0, Math.sin(T * 1.3) * 0.25, -0.1); this.babyTail.rotation.set(0, Math.sin(T * 3) * 0.3, 0); }
+    // the shells still frozen (biggest first), the one under the flame melting
+    const N = THAW.shells.length, G0 = R.guard(), fl = G0?.flame;
+    let ii = 0;
+    if (since < 0) for (let i = R.shells; i < N; i++) {
+      const sz = 1.95 - 0.22 * i, melt = fl && i === R.shells ? 1 - 0.18 * fl.k : 1;
+      put(this.ice, ii++, THAW.x + Math.sin(i * 1.7) * 0.03, THAW.y - 0.95 + sz * melt / 2, THAW.z, sz * melt, sz * melt, sz * melt, HG_WHITE, 0, i * 0.35, 0);
+    }
+    this.ice.count = ii;
+    // the frost guard: scribbled shards round the block, none in its gaps
+    let si = 0;
+    if (G0 && since < 0) {
+      const S = THAW.shells[G0.k], step = 0.2, r = THAW.guard + 0.55;
+      for (let a = 0; a < Math.PI * 2 - 1e-6 && si < 94; a += step) {
+        const ang = G0.gaps[0] + S.w / 2 + 0.06 + a;
+        if (G0.gaps.some(g => Math.abs(((ang - g) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI) < S.w / 2)) continue;
+        const wob = Math.sin(a * 7 + T * 3) * 0.08, tall = 0.55 + 0.25 * Math.abs(Math.sin(a * 5.3));
+        put(this.shards, si++, THAW.x + Math.cos(ang) * (r + wob), THAW.y - 0.2 + Math.sin(a * 3.1) * 0.25, THAW.z + Math.sin(ang) * (r + wob), 0.09, tall, 0.09, (si % 3) ? HG_FROST : HG_FROST2, 0.3 * Math.sin(a * 4), -ang, 0.35 * Math.cos(a * 3));
+      }
+    }
+    this.shards.count = si;
+    // the flame: flecks flowing from in front of you to the ice (orange to yellow)
+    let fi = 0;
+    if (fl && me) {
+      const sx = fl.x, sz2 = fl.z, ex = THAW.x, ez = THAW.z, y0 = G.y + 1.0;
+      for (let j = 0; j < 18; j++) {
+        const u = (T * 2.6 + j / 18) % 1, wob = Math.sin(T * 13 + j) * 0.12 * (1 - u);
+        put(this.flames, fi++, sx + (ex - sx) * (0.15 + 0.85 * u) + wob, y0 + (THAW.y - y0) * u + Math.cos(T * 11 + j) * 0.1, sz2 + (ez - sz2) * (0.15 + 0.85 * u) + wob, 1 - u * 0.5, 1 - u * 0.5, 1 - u * 0.5, j % 2 ? HG_FIRE : HG_FIRE2, Math.PI / 2, Math.atan2(-(ez - sz2), ex - sx) - Math.PI / 2, 0);
+      }
+    }
+    this.flames.count = fi;
+    for (const m of [this.ice, this.shards, this.flames]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
+  // freed: saved at once; the little one stays with its parent (it does not join your team)
+  freed() {
+    const g = this.game;
+    if ((g.beaten || []).includes(FAMILY_KEY)) return;
+    (g.beaten ??= []).push(FAMILY_KEY);
+    g.ui?.celebrate?.('The little one is free!', 'Mossback is well for good. Ride it round the lake!', 5000);
+    g.save?.(true);
   }
   event(e) {
     const snd = n => { try { sound.play(n); } catch { /* optional */ } };
@@ -1825,12 +1910,24 @@ class GiantLook extends Piece {
     else if (e.kind === 'healed') { snd('flowerpop'); this.heartAt = this.clock; this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0x7dffb0 }); }
     else if (e.kind === 'well') { snd('win'); this.wellAt = this.clock; whyOnce(this.game, 'giantwell', 'Mossback feels better! Step on the gold glow by its head.'); }
     else if (e.kind === 'board') snd('whoosh');
-    else if (e.kind === 'docked' || e.kind === 'home') snd('doorchime');
+    else if ((e.kind === 'docked' && this.run.reunited) || e.kind === 'home') snd('doorchime');
+    else if (e.kind === 'heavy' && e.what === 'frozen') whyOnce(this.game, 'frozen');
     else if (e.kind === 'heavy') whyOnce(this.game, 'giant', 'Mossback is hurt. A creature that can Heal could help it.');
+    // the ending (overnight 2026-12-05)
+    else if (e.kind === 'docked' && !this.run.reunited) whyOnce(this.game, 'giantbaby', "Mossback's little one is frozen in the ice! Melt it out.");
+    else if (e.kind === 'flame') snd('fx:fire');
+    else if (e.kind === 'frosted') { snd('fx:ice'); this.frostT = this.clock; this.s.puff({ x: THAW.x, y: THAW.y, z: THAW.z, colour: 0xd8f4ff }); whyOnce(this.game, 'giantfrost', 'Brr! The frost blew your fire out. Burn through a gap!'); }
+    else if (e.kind === 'flameout') whyOnce(this.game, 'giantkeepstill', 'Keep still while you burn!');
+    else if (e.kind === 'cold') whyOnce(this.game, 'giantcold', 'Your fire needs a moment to catch again.');
+    else if (e.kind === 'shell') { snd('flowerpop'); this.s.puff({ x: THAW.x, y: THAW.y + 0.6, z: THAW.z, colour: 0xffffff }); }
+    else if (e.kind === 'refroze') whyOnce(this.game, 'giantrefroze', 'The cold came back in. The ice froze again!');
+    else if (e.kind === 'freed') { snd('win'); this.s.puff({ x: THAW.x, y: THAW.y, z: THAW.z, colour: 0x7dffb0 }, 1); this.freed(); }
+    else if (e.kind === 'landed') { snd('doorchime'); whyOnce(this.game, 'giantlanding', 'The Marsh Landing! Step on the gold glow to ride home.'); }
   }
   info() {
     if (!this.run) return {};
-    return { giant: this.run.info(), giantShown: this.group.visible, giantThorns: this.marks.count, giantRing: this.ringLine.visible ? this.ringLine.material.opacity : 0, giantHearts: this.hearts.visible ? this.run.nHealed : null, giantWord: this.game.player ? this.near(this.game.player) : null };
+    return { giant: this.run.info(), giantShown: this.group.visible, giantThorns: this.marks.count, giantRing: this.ringLine.visible ? this.ringLine.material.opacity : 0, giantHearts: this.hearts.visible ? this.run.nHealed : null, giantWord: this.game.player ? this.near(this.game.player) : null,
+      baby: { shells: this.ice.count, shards: this.shards.count, flames: this.flames.count, onShell: this.baby.parent === this.model, colour: +this.babyMat.color.r.toFixed(2) } };
   }
 }
 
