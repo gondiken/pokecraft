@@ -29,14 +29,14 @@ export const SLIDE_N = SLIDE.z1 - SLIDE.z0 + 1;
 // (`phase` = where in the period each lane's first one comes: lane 2 is set so a player who pushes without stopping always meets a boulder
 // in it, measured with tests/hillsbots.mjs)
 export const CROSS = { x0: 290, x1: 291, y: BASE + 1, z0: 215, z1: 231, stone: 230, end: 213, speed: 8, period: 4.4, warn: 1.0, from: 299, to: 282,
-  lanes: [{ z: 224, phase: 0 }, { z: 217, phase: 2.2 }], start: [291, BASE + 1, 233.6] };
+  lanes: [{ z: 224, phase: 0 }, { z: 217, phase: 1.42 }], start: [291, BASE + 1, 233.6] };
 // 3 the Stone Fall: the bare cliff x0..x1 at z `face` (you climb it from z face + 1); waterfalls in the columns either side; a stone drops
 // down column `order[i]` at i * gap (then every order.length * gap), falling `speed` from y `drop` after wobbling `warn` at the top
-export const CLIMB = { x0: 305, x1: 311, face: 183, falls: [304, 312], drop: 30, speed: 9, gap: 0.55, order: [0, 3, 6, 2, 5, 1, 4], warn: 1.0, start: [308.5, BASE + 1, 186.5] };
+export const CLIMB = { x0: 305, x1: 311, face: 183, falls: [304, 312], drop: 30, speed: 8, gap: 0.6, order: [0, 2, 4, 6, 1, 3, 5], warn: 1.2, start: [308.5, BASE + 1, 186.5] };
 export const CLIMB_CYCLE = CLIMB.order.length * CLIMB.gap;
 // 4 the Swinging Fan: the coil on the plateau, the fan's grate z0..z1 at the summit's foot; its wind (2 * half wide) sweeps x +- amp at
 // `speed` (a triangle: steady, a sharp turn at each end) from y0 to y1 while charged (zapsprint.js FULL.fan s); done = straight up, always on
-export const FAN = { coil: [299, MASSIF.top + 1, 176], x: 299.5, amp: 2.5, half: 1.5, speed: 3, z0: 167, z1: 168, y0: MASSIF.top + 1, y1: SUMMIT.top + 3, start: [299.5, MASSIF.top + 1, 178.5] };
+export const FAN = { coil: [299, MASSIF.top + 1, 176], x: 299.5, amp: 3.5, half: 1.2, speed: 2.6, z0: 167, z1: 168, y0: MASSIF.top + 1, y1: SUMMIT.top + 3, start: [299.5, MASSIF.top + 1, 178.5] };
 // the patches (wobbleland.js PATCHES, append-only ids; `step` 3: three levels over a meadow patch of the same size)
 export const HILL_PATCHES = [
   { id: 21, x: 262, z: 292, size: 'tangle', region: 'hills', step: 3, species: ['pebblor', 'kiteling', 'hopsy'], pot: 0xc98a4a },

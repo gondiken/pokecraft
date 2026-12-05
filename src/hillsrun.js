@@ -21,6 +21,7 @@ import { SLIDE, SLIDE_N, slideZ, CROSS, CLIMB, CLIMB_CYCLE, FAN, MASSIF, SUMMIT,
 export const CRUMBLE = BURROW.crumble * 1.5; // a block of the landslide's packed earth crumbles away this long after "Dig!" (half again the Burrow Run's loose earth:
 // at its speed a child digging straight on got through the whole tunnel between two slides, tests/hillsbots.mjs)
 export const HILLS_RULES = { heavy: 0.5, liftMin: 2.5 }; // pushing this long without Push = "Too heavy!"; a fan ride counts as a fall once you rose this much
+export const EDGE_RATE = 0.94; // the Boulder Crossing's slowest clock (Easy's own, without the misses' extra)
 const HELP_ID = { dig: 'hillslide', push: 'hillcross', climb: 'hillclimb', zap: 'hillfan' };
 
 // the boulders on a lane at the crossing's clock tc: [centre x] of each one rolling now, and whether one rumbles in its hole
@@ -66,8 +67,16 @@ export class HillsRun {
     if (this.stone != null) for (const [x, y, z] of stoneCells(this.stone)) this.set(x, y, z, B.HOUSE_PROP);
     this.charge = 0; this.rose = 0;
   }
-  clock(step) { return this.help.clock(HELP_ID[step], this.t); }
-  rate(step) { return this.help.rate(HELP_ID[step]); }
+  // a step's clock: wayshelp.js' (Easy / Hard, the kind help after misses), but the crossing's never slower than EDGE_RATE (like wayshelp.js
+  // WAYS_EDGE: its lanes are set so a child who pushes without stopping always meets a boulder in the second; 16 % slower let that win
+  // 2 times in 12, tests/hillsbots.mjs PC_DIFFICULTY=easy HILLS_KIND=max), continuous when the rate changes
+  rate(step) { const r = this.help.rate(HELP_ID[step]); return step === 'push' ? Math.max(EDGE_RATE, r) : r; }
+  clock(step) {
+    if (step !== 'push') return this.help.clock(HELP_ID[step], this.t);
+    const q = this.edge ??= { rate: 1, off: 0 }, r = this.rate(step);
+    if (r !== q.rate) { q.off = this.t * q.rate + q.off - this.t * r; q.rate = r; }
+    return this.t * q.rate + q.off;
+  }
   // --- the Landslide
   slideNow() { const ts = this.clock('dig'), P = SLIDE.period; return { n: Math.floor(ts / P), rumble: !this.done.dig && ts % P > P - SLIDE.warn, k: (ts % P) / P }; }
   diggable(k) {

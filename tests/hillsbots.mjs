@@ -132,11 +132,153 @@ export async function runDigStep({ tries = 8 } = {}) {
   return { out, problems };
 }
 
+/* ---- 2 PUSH: the Boulder Crossing ---- */
+// lane L's place in its period now (0 = a boulder comes out of its hole; it is at the tunnel 0.75..1.25 later)
+const tauOf = (E, run, L) => { const P = E.H.CROSS.period; return ((run.clock('push') - L.phase) % P + P) % P; };
+// push the stone (hold W), but stop with it at 226 (before lane 1) and at 220 (between the lanes) until `go(...)` says so
+function crossBrain(go) {
+  return () => (E, run, t, st) => {
+    const p = E.player, { CROSS } = E.H;
+    if (st.puffed) { st.puffed = false; st.go = {}; }
+    st.go ??= {};
+    steer(p, CROSS.x0 + 1, p.pos.z - 4);
+    const waitAt = { 226: 0, 220: 1 }[run.stone];
+    if (waitAt != null && !st.go[run.stone] && run.from == null) {
+      if (!go(E, run, CROSS.lanes[waitAt], waitAt, st, t)) return {};
+      st.go[run.stone] = true;
+    }
+    return { KeyW: true };
+  };
+}
+// skilled: right after a boulder went by (lane 1: tau 1.3..1.9; lane 2, a push further away: 1.0..1.6)
+const skilledCross = (E, run, L, i) => { const tau = tauOf(E, run, L); return i === 0 ? tau > 1.3 && tau < 1.9 : tau > 1.0 && tau < 1.6; };
+// the kid: sees the boulder go by (tau 1.25) and goes 0.35 s later
+const kidCross = (E, run, L, i, st, t) => { const tau = tauOf(E, run, L); if (st.seenAt == null && tau > 1.25 && tau < 1.6) st.seenAt = t; if (st.seenAt != null && t >= st.seenAt + 0.35) { st.seenAt = null; return true; } return false; };
+const holdW = () => (E) => { steer(E.player, E.H.CROSS.x0 + 1, E.player.pos.z - 4); return { KeyW: true }; };
+
+export async function runPushStep({ tries = 12 } = {}) {
+  const E = await hillsSetup(), out = {}, problems = [], { CROSS } = E.H, B = E.body;
+  const won = (E2, run) => run.done.push;
+  rows(E, 'push', {
+    skilled: { body: B.pusher, brain: crossBrain(skilledCross), want: 'always' },
+    skilledMetal: { body: B.metal, brain: crossBrain(skilledCross), want: 'always' },
+    kid: { body: B.pusher, brain: crossBrain(kidCross), want: 'mostly' },
+    holdW: { body: B.pusher, brain: holdW, want: 'never' },
+    nonPusher: { body: B.climber, brain: holdW, want: 'never' },
+    zapper: { body: B.zapper, brain: crossBrain(skilledCross), want: 'never' },
+  }, { tries, secs: 30, start: CROSS.start, yaw: 0, won, keys: ['pw:wobble:hills:dig'], period: CROSS.period }, out, problems);
+  return { out, problems };
+}
+
+/* ---- 3 CLIMB: the Stone Fall ---- */
+// the cliff's column the player is in (0..6) and how soon a stone meets it there (the stones' closed form, the way a child sees them
+// wobble and fall): the first time within `ahead` s that the stone of column c is level with you (you keep climbing at 3 b/s)
+const colOf = (E, p) => Math.floor(p.pos.x) - E.H.CLIMB.x0;
+function hitIn(E, run, c, p, ahead = 2.5, climbing = true) {
+  const tk = run.clock('climb'), r = run.rate('climb');
+  for (let s = 0; s <= ahead; s += 0.05) {
+    const st = E.R.stoneOf(c, tk + s * r), y = p.pos.y + (climbing ? 3 * s : 0);
+    if (st.y != null && st.y < y + p.height + 0.25 && st.y + 0.9 > y - 0.25) return s;
+  }
+  return Infinity;
+}
+// climb the cliff (walk into it); when the stone of your column will meet you within `warn` s, slide to the neighbour column that stays
+// clear longest (W + A or W + D); `late` = the decision is carried out that much later (a kid)
+export function climbBrainForTest(o) { return climbBrain(o); }
+function climbBrain({ warn = 0.9, late = 0 } = {}) {
+  return () => (E, run, t, st) => {
+    const p = E.player, { CLIMB } = E.H, n = CLIMB.x1 - CLIMB.x0;
+    p.yaw = 0;
+    if (st.puffed) { st.puffed = false; st.target = null; st.q = []; }
+    st.q ??= [];
+    if (p.pos.z > CLIMB.face + 1.5 && p.onGround) { // (at the foot: walk up to the cliff in the middle column, when it is clear)
+      if (hitIn(E, run, colOf(E, p), p, 1.6) < 1.6) return {};
+      return { KeyW: true };
+    }
+    const c = colOf(E, p);
+    if (st.target == null && !st.q.length && hitIn(E, run, c, p) < warn) {
+      let best = null;
+      // a neighbour (or the one past it) that stays clear while you slide over (0.5 s a column) and long after; the longest clear wins
+      for (const d of [-1, 1, -2, 2]) {
+        const k = c + d, move = Math.abs(d) * 0.5 + late;
+        if (k < 0 || k > n || hitIn(E, run, c + Math.sign(d), p, move) < move) continue;
+        const h = hitIn(E, run, k, p, 4);
+        if (h > move + 0.4 && (!best || h - move > best.h)) best = { k, h: h - move };
+      }
+      if (best) st.q.push({ at: t + late, k: best.k });
+    }
+    while (st.q.length && st.q[0].at <= t) st.target = st.q.shift().k;
+    if (st.target != null) {
+      const x = CLIMB.x0 + st.target + 0.5;
+      if (Math.abs(p.pos.x - x) < 0.12) st.target = null;
+      else return { KeyW: true, [p.pos.x < x ? 'KeyD' : 'KeyA']: true };
+    }
+    return { KeyW: true };
+  };
+}
+const straightUp = () => (E) => { E.player.yaw = 0; return { KeyW: true }; };
+const flyUp = () => (E) => { E.player.yaw = 0; return { KeyW: true, Space: true }; };
+
+export async function runClimbStep({ tries = 12 } = {}) {
+  const E = await hillsSetup(), out = {}, problems = [], { CLIMB } = E.H, B = E.body;
+  const won = (E2, run) => run.done.climb;
+  rows(E, 'climb', {
+    skilled: { body: B.climber, brain: climbBrain(), want: 'always' },
+    kid: { body: B.climber, brain: climbBrain({ late: 0.35, warn: 1.25 }), want: 'mostly' },
+    straightUp: { body: B.climber, brain: straightUp, want: 'never' },
+    flier: { body: B.flier, brain: flyUp, want: 'never' },
+    walker: { body: B.walker, brain: straightUp, want: 'never' },
+    pusher: { body: B.pusher, brain: climbBrain(), want: 'never' },
+  }, { tries, secs: 30, start: CLIMB.start, yaw: 0, won, keys: ['pw:wobble:hills:dig', 'pw:wobble:hills:push'], period: E.H.CLIMB_CYCLE }, out, problems);
+  return { out, problems };
+}
+
+/* ---- 4 ZAP: the Swinging Fan ---- */
+// zap the coil (look at it, press), walk onto the grate, keep under the wind (A / D toward where it is `late` s ago), and once you are over
+// the summit's top, W onto it. `follow: false` = zap and stand in the middle.
+export function fanBrainForTest(o) { return fanBrain(o); }
+function fanBrain({ late = 0, follow = true, zap = true } = {}) {
+  return () => (E, run, t, st) => {
+    const p = E.player, { FAN, SUMMIT } = E.H;
+    if (!run.blowing() && p.onGround && p.pos.z > FAN.coil[2]) { // (behind the coil: look at it and zap)
+      if (!zap) { st.zapped = true; }
+      else { lookAt(p, FAN.coil[0] + 0.5, FAN.coil[1] + 0.6, FAN.coil[2] + 0.5); tap(st, 4); return {}; }
+    }
+    p.pitch = 0;
+    if (p.pos.z > FAN.coil[2] - 1.2) { steer(p, FAN.coil[0] + 2.5, FAN.coil[2] - 2); return { KeyW: true }; } // (round the coil)
+    if (p.pos.z > FAN.z0 + 0.9) { steer(p, FAN.x, FAN.z0 + 0.6); return { KeyW: true }; }
+    p.yaw = 0;
+    if (p.pos.y > SUMMIT.top + 1.3) return { KeyW: true };
+    if (follow !== true) { const at = typeof follow === 'number' ? follow : null; return at == null || Math.abs(p.pos.x - at) < 0.15 ? {} : { [at > p.pos.x ? 'KeyD' : 'KeyA']: true }; }
+    st.seen ??= [];
+    st.seen.push([t, run.windNow()]);
+    while (st.seen.length > 1 && st.seen[1][0] <= t - late) st.seen.shift();
+    const x = st.seen[0][1], d = x - p.pos.x;
+    return Math.abs(d) < 0.15 ? {} : { [d > 0 ? 'KeyD' : 'KeyA']: true };
+  };
+}
+const flyAtSummit = () => (E) => { const p = E.player, { FAN } = E.H; steer(p, FAN.x, FAN.z0 - 3); return { KeyW: true, Space: true }; };
+
+export async function runZapStep({ tries = 12 } = {}) {
+  const E = await hillsSetup(), out = {}, problems = [], { FAN } = E.H, B = E.body;
+  const won = (E2, run) => run.done.zap;
+  rows(E, 'zap', {
+    skilled: { body: B.zapper, brain: fanBrain(), want: 'always' },
+    skilledMetal: { body: B.metal, brain: fanBrain(), want: 'always' },
+    kid: { body: B.zapper, brain: fanBrain({ late: 0.35 }), want: 'mostly' },
+    standStill: { body: B.zapper, brain: fanBrain({ follow: false }), want: 'never' },
+    standAtEnd: { body: B.zapper, brain: fanBrain({ follow: FAN.x + FAN.amp }), want: 'never' },
+    nonZapper: { body: B.climber, brain: fanBrain(), want: 'never' },
+    flier: { body: B.flier, brain: flyAtSummit, want: 'never' },
+  }, { tries, secs: 30, start: FAN.start, yaw: 0, won, keys: ['pw:wobble:hills:dig', 'pw:wobble:hills:push', 'pw:wobble:hills:climb'], period: 4 * FAN.amp / FAN.speed }, out, problems);
+  return { out, problems };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const { WAYS_HELP } = await import('../src/wayshelp.js');
   if (process.env.PC_DIFFICULTY) console.log(`level: ${(await import('../src/difficulty.js')).setDifficulty(process.env.PC_DIFFICULTY).label}`);
   if (process.env.HILLS_KIND === 'max') { WAYS_HELP.misses = true; WAYS_HELP.start = 6; console.log('kind help: the most from the first try'); } else WAYS_HELP.misses = false;
-  const which = (process.env.HILLS_STEPS || 'dig').split(','), runs = { dig: runDigStep }, problems = [];
+  const which = (process.env.HILLS_STEPS || 'dig,push,climb,zap').split(','), runs = { dig: runDigStep, push: runPushStep, climb: runClimbStep, zap: runZapStep }, problems = [];
   for (const w of which) { const a = await runs[w](); for (const [k, v] of Object.entries(a.out)) console.log(k.padEnd(26), JSON.stringify(v)); problems.push(...a.problems); }
   if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
   console.log('ok');
