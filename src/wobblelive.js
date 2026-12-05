@@ -26,7 +26,7 @@ import { FLOAT, REWIND, shutterBox } from './liftrewind.js'; // step D (night 20
 import { CHARM, KINDS } from './charm.js'; // step D (night 2026-11-29/30): Charm
 import { BURROW, faceOf } from './burrowrun.js'; // owner 2026-12-05: the Burrow Run (Dig)
 import { GIANT, SORES, soreAt, healSpot } from './hurtgiant.js'; // owner 2026-12-05: Heal's two places: the Hurt Giant
-import { INK, geyserAt, inMarsh, inLane } from './inkmarsh.js'; // and the Ink Marsh
+import { INK, geyserAt, inMarsh } from './inkmarsh.js'; // and the Ink Marsh
 import { ABILITIES, senseLookOf, SENSE_LOOKS } from './abilities.js'; // (owner 2026-12-05: Sense's look by type)
 import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big button's one aim rule
 import { abilitySvg } from './abilityicons.js';
@@ -1835,8 +1835,8 @@ class GiantLook extends Piece {
 
 // The Ink Marsh (inkmarsh.js; the rules are wayland.js Trials' MarshRun): the frozen-ink walls' dark skin, scribble reeds, ink puddles and
 // the geysers' vents (static, instanced), each geyser's bubbles while it warns and its splash column (instanced), the healing ring round
-// you; and the marsh meter on the HUD (`#ink-meter`, DOM): your three creatures' portraits with the ink rising over them, a dashed line at
-// their eyes, your healer's badge filling up while it rests. "Heal!" is an anywhere offer in the marsh (a healer that can heal now).
+// you. Owner 2026-12-05: the ink takes your three creatures' real HP, shown where it always is (the HUD's team list, redrawn 4 times a
+// second while it drops); no marsh meter of its own. "Heal!" is an anywhere offer in the marsh (a healer that can heal now).
 class MarshLook extends Piece {
   constructor(scene) {
     super(scene);
@@ -1869,7 +1869,7 @@ class MarshLook extends Piece {
     for (const m of [this.reeds, this.puddles, this.bubbles, this.splash, this.fx]) { m.frustumCulled = false; if (m.instanceColor == null) m.setColorAt(0, HG_WHITE); }
     this.bubbles.count = 0; this.splash.count = 0; this.fx.count = 0;
     this.group.add(this.walls, this.reeds, this.puddles, this.bubbles, this.splash, this.fx);
-    this.d = d; this.clock = 0; this.washT = -9; this.meterKey = null; this.meter = null;
+    this.d = d; this.clock = 0; this.washT = -9;
     // owner 2026-12-05: the ink takes your three creatures' real HP (inkmarsh.js); the run sees each through a small stable wrapper
     const g = this.game, wraps = new WeakMap(), wrap = c => {
       if (!wraps.has(c)) wraps.set(c, { get hp() { return c.hp; }, set hp(v) { c.hp = v; }, maxHp: () => statsFor(c).maxHp, c });
@@ -1893,9 +1893,9 @@ class MarshLook extends Piece {
     this.clock += dt;
     const R = this.run, I = INK, T = this.clock, me = this.game.player?.pos, d = this.d;
     for (const e of R.log.splice(0)) this.event(e);
+    if (me && inMarsh(me) && (this.hudT = (this.hudT ?? 0) + dt) > 0.25) { this.hudT = 0; this.game.ui?.renderHud?.(); } // (the HP bars in the team list follow the ink)
     const cz = me ? Math.max(I.z0, Math.min(I.z1, me.z)) : 0, on = !!me && Math.hypot(me.x - (I.x0 + I.x1) / 2, me.z - cz) < FAR;
     this.group.visible = on;
-    this.showMeter(on && this.s.playing() && (inLane(me) || R.meter < 0.999) ? R : null);
     if (!on) return;
     let bi = 0, si = 0, fi = 0;
     const put = (m, i, x, y, z, sx, sy, sz, c) => { d.position.set(x, y, z); d.rotation.set(0, 0, 0); d.scale.set(sx, sy, sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); if (c) m.setColorAt(i, c); };
@@ -1913,55 +1913,23 @@ class MarshLook extends Piece {
     this.bubbles.count = bi; this.splash.count = si; this.fx.count = fi;
     for (const m of [this.bubbles, this.splash, this.fx]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
-  // the marsh meter (DOM, browser only): redrawn only when what it shows changes (in steps of 2 %)
-  showMeter(R) {
-    if (typeof document === 'undefined') return;
-    const squad = this.game.being?.squad?.() ?? (this.game.party || []).slice(0, 3);
-    const ab = this.game.player?.be?.abilities ?? [], healer = ab.includes('heal');
-    const fr = squad.map(c => Math.max(0, Math.min(1, c.hp / Math.max(1, statsFor(c).maxHp))));
-    const key = R ? `${fr.map(f => Math.round(f * 50)).join(',')}|${R.casting ? 'c' : Math.ceil(R.restLeft() * 4)}|${healer}|${squad.map(c => c.uid ?? c.species).join()}` : '';
-    if (key === this.meterKey) return;
-    const build = !this.meter || (this.meterSquad !== squad.map(c => c.uid ?? c.species).join());
-    this.meterKey = key;
-    if (!this.meter) { this.meter = document.createElement('div'); this.meter.id = 'ink-meter'; document.body.appendChild(this.meter); }
-    this.meter.classList.toggle('hidden', !R);
-    if (!R) return;
-    if (build) {
-      this.meterSquad = squad.map(c => c.uid ?? c.species).join();
-      this.meter.innerHTML = `<div class="ink-mons">${squad.map(c => `<div class="ink-mon"><img src="${portrait(c.species, 64, 54, false, c.paint)}" width="52" height="44" alt=""><div class="ink-fill"></div><div class="ink-hp"><b></b></div></div>`).join('')}</div><div class="ink-heal">${abilitySvg('heal', 30)}<i></i></div>`;
-    }
-    // each portrait: the ink rises as it loses HP (its real HP bar under it); a fainted one goes grey
-    const low = fr.some(f => f > 0 && f < 0.25);
-    this.meter.querySelectorAll('.ink-mon').forEach((el, i) => {
-      const f = fr[i] ?? 0;
-      el.querySelector('.ink-fill').style.height = Math.round((1 - f) * 100) + '%';
-      const b = el.querySelector('.ink-hp b'); b.style.width = Math.round(f * 100) + '%'; b.className = f < 0.25 ? 'red' : f < 0.5 ? 'amber' : '';
-      el.classList.toggle('out', f <= 0); el.classList.toggle('low', f > 0 && f < 0.25);
-    });
-    this.meter.classList.toggle('low', low);
-    const hb = this.meter.querySelector('.ink-heal'), rest = R.casting ? 1 : R.restLeft() / INK.rest;
-    hb.classList.toggle('none', !healer); hb.classList.toggle('ready', healer && R.ready());
-    hb.querySelector('i').style.height = Math.round(rest * 100) + '%';
-  }
   event(e) {
     const snd = n => { try { sound.play(n); } catch { /* optional */ } };
     const me = this.game.player?.pos;
     if (e.kind === 'enter') whyOnce(this.game, 'marsh', 'Ink! It hurts your team as you wade. Heal them in time!');
     else if (e.kind === 'casting') snd('heal');
-    else if (e.kind === 'washed') { this.washT = this.clock; snd('flowerpop'); }
+    else if (e.kind === 'washed') { this.washT = this.clock; snd('flowerpop'); this.game.ui?.renderHud?.(); }
     else if (e.kind === 'swap') { snd('twinbonk'); this.game.ui?.renderHud?.(); whyOnce(this.game, 'inkswap', 'Fainted in the ink! Your next creature takes over.'); }
-    else if (e.kind === 'resting') whyOnce(this.game, 'inkrest', 'Your healer needs a rest. Watch its badge fill up!');
+    else if (e.kind === 'resting') whyOnce(this.game, 'inkrest', 'Your healer needs a little rest before it can heal again.');
     else if (e.kind === 'splashed') { snd('piesplat'); if (me) this.s.puff({ x: me.x, y: me.y + 1, z: me.z, colour: 0x2a1840 }); }
     else if (e.kind === 'fainted') { snd('boing'); whyOnce(this.game, 'inkfaint', 'All fainted in the ink! Back to the edge, rested.'); }
     else if (e.kind === 'heavy') whyOnce(this.game, 'marshheal', 'Only a creature that can Heal can wash the ink off.');
   }
   info() {
     if (!this.run) return {};
-    const m = this.meter, shown = !!m && !m.classList.contains('hidden');
-    return { marsh: this.run.info(), marshShown: this.group.visible, marshSplash: this.splash.count, marshBubbles: this.bubbles.count, marshWord: this.game.player ? this.near(this.game.player) : null,
-      inkMeter: shown ? { fill: m.querySelector('.ink-fill')?.style.height ?? '', fills: [...m.querySelectorAll('.ink-fill')].map(f => f.style.height), out: m.querySelectorAll('.ink-mon.out').length, mons: m.querySelectorAll('.ink-mon').length, low: m.classList.contains('low'), ready: !!m.querySelector('.ink-heal.ready') } : null };
+    return { marsh: this.run.info(), marshShown: this.group.visible, marshSplash: this.splash.count, marshBubbles: this.bubbles.count, marshWord: this.game.player ? this.near(this.game.player) : null };
   }
-  dispose() { this.meter?.remove(); this.meter = null; super.dispose(); }
+
 }
 
 class NeedPlaces extends Piece {

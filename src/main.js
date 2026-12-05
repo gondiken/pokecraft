@@ -6,7 +6,7 @@ import { Player } from './player.js';
 import { CreatureManager } from './creatures.js';
 import { TRAITS, fixTraits } from './traits.js';
 import { fixPaint } from './custom.js'; // the Custom guardians' paint
-import { SPECIES, STARTERS, TYPE_COLORS, makeCreature, statsFor, animateModel } from './species.js';
+import { SPECIES, STARTERS, TYPE_COLORS, makeCreature, statsFor, animateModel, nameOf } from './species.js';
 import { Battle } from './battle.js';
 import { Book } from './book.js';
 import { NpcManager } from './npc.js';
@@ -58,6 +58,7 @@ import { createSwirlSky } from './swirlsky.js'; // T38d
 import { loadStars, PICTURE_WORLDS } from './pictureworlds.js'; // T38a
 import { runWorldResets, createWorldReset } from './worldreset.js'; // owner 2026-10-29: one-time resets of a redesigned preview world; ?preview "Start this world over"
 import { DIFFICULTY, setDifficulty, difficultyOf, nextDifficulty } from './difficulty.js'; // owner 2026-11-08: Easy / Normal / Hard
+import { syncTeam, fullParty } from './teamsize.js'; // owner 2026-12-05: three creatures in Wobbleland
 import { Resolution } from './resolution.js'; // owner 2026-11-23: fewer pixels in a heavy look (the Sketchbook lagged on the tablet)
 
 const randomId = () => Math.random().toString(36).slice(2, 10);
@@ -217,7 +218,7 @@ function snapshot() {
     homes: game.homes.toSave(), // T22
   });
   return {
-    ...home, ...away, realmEdits: game.realms ? game.realms.edits() : game.realmEdits, realmVersions: game.realms?.versions() /* T35 */, /* T31 */ playerId: game.playerId, toldHomes: true, party: game.party, box: game.box, cubes: game.cubes, badges: game.badges, beaten: game.beaten,
+    ...home, ...away, realmEdits: game.realms ? game.realms.edits() : game.realmEdits, realmVersions: game.realms?.versions() /* T35 */, /* T31 */ playerId: game.playerId, toldHomes: true, party: fullParty(game), box: game.box, cubes: game.cubes, badges: game.badges, beaten: game.beaten,
     hotbar: game.hotbar,
     champion: game.champion,
     stars: game.stars, // T38a
@@ -331,7 +332,7 @@ function showStarters() {
 }
 
 function startNew(starterId) {
-  game.party = [makeCreature(starterId, 6)];
+  game.party = [makeCreature(starterId, 6)]; game.awayTeam = null;
   game.box = [];
   game.book.reset(); game.book.syncTeam();
   game.swaps?.load(null); // wave 17
@@ -363,7 +364,7 @@ function startNew(starterId) {
 }
 
 function continueGame(saved) {
-  game.party = saved.party || [];
+  game.party = saved.party || []; game.awayTeam = null; // (teamsize.js splits it again inside Wobbleland)
   game.box = saved.box || [];
   const drawn = fixTraits(game.party, 'party') + fixTraits(game.box, 'box'); // T26: old saves get a uid + traits
   fixPaint(game.party, SPECIES); fixPaint(game.box, SPECIES); // junk paint -> the design's colours; paint on any other creature is dropped
@@ -1337,6 +1338,8 @@ function frame(now) {
     camera.lookAt(MID_X, 14, MID_Z);
     game.creatures.update(dt, new THREE.Vector3(MID_X, 0, MID_Z), game.spawnPoint, false, false);
   } else {
+    const team = syncTeam(game); // owner 2026-12-05: a world that takes fewer creatures along (Wobbleland: three)
+    if (team) { game.ui.renderHud(); if (team === 'split' && !game.toldOnce?.has('team3')) { game.toldOnce?.add('team3'); game.ui.toast(`🐾 Three come along here: ${game.party.map(c => nameOf(c)).join(', ')}.`); } }
     p.joy = game.touch.joy;
     const before = p.pos.clone(); // T30
     if (playing() && !game.scribble.holdsPlayer()) p.update(dt); // chapter 3: behind your creature in a scribble fight you stand still

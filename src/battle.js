@@ -15,6 +15,7 @@ import { lookOf } from './guardiankit.js'; // owner 2026-11-09: a guardian's att
 import { RUSH } from './movekinds.js';
 import { exitFor } from './battleexit.js'; // owner 2026-11-07: Run or Give up, one object per battle
 import { battleLevel } from './difficulty.js'; // owner 2026-11-08: Easy / Normal / Hard (duels and co-op always Normal)
+import { teamMax } from './teamsize.js'; // owner 2026-12-05: three in Wobbleland
 
 const PARTY_MAX = 6;
 const WAKE_HIT = 3; // the 3rd hit of a multi-hit move wakes a sleeper
@@ -1341,7 +1342,7 @@ export class Battle {
       tintModel(target, null);
       await this.say(`Gotcha! ${nameOf(this.foe)} was caught!`, 1600);
       const c = this.foe;
-      if (g.party.length < PARTY_MAX) {
+      if (g.party.length < Math.min(PARTY_MAX, teamMax(g))) { // (owner 2026-12-05: Wobbleland's team is three, teamsize.js)
         g.party.push(c);
       } else {
         g.box.push(c);

@@ -11,6 +11,7 @@ import { typeLink } from './book.js';
 import { creatureChips, abilityIcon } from './abilitychips.js'; // chapter 3 step B: ability chips on every card
 import { ABILITIES, ABILITY_IDS, abilitiesOf } from './abilities.js'; // owner 2026-12-05: the box's Filter sheet
 import { Glint } from './glint.js';
+import { teamMax } from './teamsize.js'; // owner 2026-12-05: three in Wobbleland
 
 const BOX_SORT_KEY = 'pokecraft-box-sort';
 const BOX_SORTS = [['newest', 'Newest'], ['level', 'Level'], ['name', 'Name'], ['type', 'Type']];
@@ -390,7 +391,7 @@ export class UI {
       if (g.party.length > 1) btns.push(el('button', { onclick: () => { g.box.push(...g.party.splice(i, 1)); this.refreshPanel(); } }, 'To box'));
     } else {
       // i is the real index in game.box (the box view may be sorted or filtered).
-      if (g.party.length < 6) btns.push(el('button', { onclick: () => { g.party.push(...g.box.splice(i, 1)); this.refreshPanel(); } }, 'To team'));
+      if (g.party.length < teamMax(g)) btns.push(el('button', { onclick: () => { g.party.push(...g.box.splice(i, 1)); this.refreshPanel(); } }, 'To team'));
       btns.push(sp.designed ? el('button', { class: 'letgo dim', title: 'Your guardian is one of a kind' }, 'Stays with you') // a designed guardian never goes (the Wizard's Tower)
         : el('button', { class: 'letgo', onclick: () => this.askLetGo(c) }, 'Let go'));
     }
@@ -416,6 +417,8 @@ export class UI {
     const g = this.game;
     this.partyPanel.classList.toggle('trading', !!this.tradeView); // wave 17: the trade bar on top, the title hidden
     document.getElementById('trade-bar')?.replaceChildren(...(this.tradeView ? [this.tradeView.bar()] : []));
+    const title = this.partyPanel.querySelector('h2'), few = teamMax(g) < 6; // owner 2026-12-05: Wobbleland's team is three (teamsize.js)
+    if (title) title.textContent = few ? `Your Team (${teamMax(g)} come along here)` : 'Your Team';
     document.getElementById('party-list').replaceChildren(...g.party.map((c, i) => this.monCard(c, i, true)));
     this.renderBox();
     this.renderHud();

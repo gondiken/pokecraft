@@ -19,6 +19,7 @@ import { abilityIcon } from './abilitychips.js';
 import { wizardCrew } from './wizardcrew.js'; // owner 2026-11-28: his team is painted anew for every battle
 import { floorKey, WORDS, wizardTeam, DEFAULT_GROUPS, starCount, towerStand } from './wizardtower.js';
 import { bridgeDone } from './pictureworlds.js';
+import { teamMax } from './teamsize.js'; // owner 2026-12-05: three in Wobbleland
 
 export const STUDIO = { cubes: 20, xpBoost: 1.5, askTime: 20, askRange: 8, maxWins: 999, celebrateMs: 10000, board: { retry: 0.5, tries: 20 } };
 
@@ -453,7 +454,7 @@ export function createStudio(game, { startBattle, save }) {
       if (S.ally) return this.restyle(d);
       S.design = KIT_SPECIES; S.look = d; S.ally = true; S.wins = 0; S.redesign = false;
       const c = this.makeGuardian();
-      const full = game.party.length >= 6;
+      const full = game.party.length >= teamMax(game);
       (full ? game.box : game.party).push(c);
       game.book.markCaught(KIT_SPECIES);
       game.cubes += STUDIO.cubes;
@@ -493,7 +494,7 @@ export function createStudio(game, { startBattle, save }) {
     redraw() {
       if (!S.ally || !S.design || hasGuardian()) return false;
       const c = this.makeGuardian();
-      (game.party.length >= 6 ? game.box : game.party).push(c);
+      (game.party.length >= teamMax(game) ? game.box : game.party).push(c);
       game.book.markCaught(S.design);
       toast(`The Wizard: ${TALK.redrawn}`);
       save(true);
