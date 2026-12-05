@@ -347,8 +347,8 @@ export class Player {
     if (this.speedCap != null) speed = Math.min(speed, this.speedCap); // off a race track: a walk at most
     if (this.squashed) speed *= SQUASH.crawl; // (chapter 3: squashed flat in a crack you crawl)
     if (this.be?.pass && this.inFaded()) speed *= FADE.wade; // (chapter 3: wading through a faded pencil wall)
-    const sticky = this.world.stickyAt?.(this.pos); if (sticky != null) speed = Math.min(speed, sticky); // (chapter 3: the Ink Marsh's sticky ink, inkmarsh.js; null everywhere else)
     if (this.be) speed *= (this.hideK ?? 1) * (r && r.kind === 'land' && !water ? (this.speedK ?? 1) : 1); // (chapter 3, selfpieces.js: hidden (Hide!) you only creep; tag's IT pace also as your creature)
+    const sticky = this.world.stickyAt?.(this.pos); if (sticky != null) speed = Math.min(speed, sticky); // (chapter 3: the Ink Marsh's sticky ink, inkmarsh.js; null everywhere else)
     this.vel.x = wx * speed;
     this.vel.z = wz * speed;
     // chapter 3 (Slippy Lake): the ground's own rule (groundrules.js; world.groundAt is undefined in every other world): on ice you
