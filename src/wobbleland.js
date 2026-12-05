@@ -15,6 +15,7 @@ import { sluiceFlow, sluiceDrag } from './sluice.js';
 import { rapidsFlow, fallsFlow } from './fireice.js'; // step D: Freeze's rapids and falls
 import { fadedAt } from './slipthrough.js'; // step D: Pass through's faded walls // step D: the Swim place // chapter 3: the first way places (the Drip Tower, a Climb place; step C) in Bumpy Hills
 import { fanLift } from './zapsprint.js'; // step D: Zap's fan (world.liftAt)
+import { HILL_PATCHES, HILLS, hillsHeight, hillsLand, hillsFlow, hillsLift, hillsRoute, hillsSpot } from './bumpyhills.js'; // A2 overnight 2026-12-05: Bumpy Hills, the first mixed journey
 import { kit, buildWayBack } from './picturelands.js';
 import { GROUND } from './groundrules.js'; // Slippy Lake: the ice's rule (the player and the fight both ask world.groundAt)
 
@@ -40,7 +41,7 @@ export const REGIONS = {
   meadow: { name: 'Puddle Meadow', biome: 'wobble' },
   lake: { name: 'Slippy Lake', biome: 'wobbleLake' },
   cave: { name: 'Glowcap Caves', biome: 'wobbleCave' },
-  hills: { name: 'Bumpy Hills', biome: 'wobbleHills', soon: true }, // (not drawn yet: its place is on the new land, plans/chapter3-main.md)
+  hills: { name: 'Bumpy Hills', biome: 'wobbleHills' }, // A2 2026-12-05: drawn on the new land south-east of the caves (bumpyhills.js)
   // Owner 2026-12-05: the ability places are the Practice Pages, a fenced corner (the north band and the middle of the first page), like
   // the test chambers of a puzzle game: in colour (the Scribble never got there), no patches; the main game is round it.
   lab: { name: 'Practice Pages', biome: 'wobbleLab', practice: true },
@@ -48,7 +49,7 @@ export const REGIONS = {
 };
 export const LAKE_Z0 = 72; // Slippy Lake: x 0..61 from z 72 to the page's south edge (as big as the meadow); Bumpy Hills north of it
 export const CAVE_Z0 = 72; // Glowcap Caves: x 164..223 from z 72 to the page's south edge (the lake's mirror image); Bumpy Hills north of both
-export const regionAt = (x, z) => (isNewLand(x, z) ? 'blank' : inMeadow(x, z) ? 'meadow' : x < MEADOW.x0 && z >= LAKE_Z0 ? 'lake' : x > MEADOW.x1 + 1 && z >= CAVE_Z0 ? 'cave' : 'lab');
+export const regionAt = (x, z) => (isNewLand(x, z) ? (x >= HILLS.x0 && x <= HILLS.x1 && z >= HILLS.z0 && z <= HILLS.z1 ? 'hills' : 'blank') : inMeadow(x, z) ? 'meadow' : x < MEADOW.x0 && z >= LAKE_Z0 ? 'lake' : x > MEADOW.x1 + 1 && z >= CAVE_Z0 ? 'cave' : 'lab');
 export const inLab = (x, z) => regionAt(x, z) === 'lab';
 export const KNOT = { x: 112, z: 62 };                          // the Big Knot (the end of the chapter) in the middle of the closed page
 export const RING = 10;                                         // the fight's ring (scribblefight.js FIGHT.R): patches are checked with it
@@ -88,6 +89,7 @@ export const PATCHES = [
   { id: 18, x: 185, z: 128, size: 'tangle', region: 'cave', step: 2, species: ['glowbug', 'mossloth', 'flarehawk'], pot: 0x7fe0a0 },
   { id: 19, x: 210, z: 128, size: 'tangle', region: 'cave', step: 2, species: ['shadeling', 'peekaw', 'voltwing'], pot: 0xb04ad8 },
   { id: 20, x: 197, z: 100, size: 'knot', region: 'cave', species: ['phantomaw', 'shadecoon', 'sparkitten'], grumble: 'duskmare', last: true, pot: 0x1b1340 },
+  ...HILL_PATCHES, // A2: Bumpy Hills (ids 21-27, bumpyhills.js): one outside, two in each valley, one on the plateau, the knot on the summit
 ];
 export const CAMP_POT = { x: 120, z: 207, colour: 0xff8a1c };    // A3: the Camp's own paint pot (a hop back home)
 export const patchKey = id => `pw:wobble:patch${id}`;
@@ -95,7 +97,7 @@ export const patchKey = id => `pw:wobble:patch${id}`;
 // Owner 2026-11-11: they stay near their own patch ('near:patch<id>'), and some live up on the floating hills ('near:float').
 // (Patch 11, the lake's knot, sits at the lake's far north end: you meet the tangles on the way.)
 // One table per region (realms.js spawns by the region's biome): the lake's creatures also live on its islands ('near:isle').
-const HOMES = { lake: 'isle', cave: 'skylight' }; // where a region's freed creatures also live (wobbleSpot)
+const HOMES = { lake: 'isle', cave: 'skylight', hills: 'hills' }; // where a region's freed creatures also live (wobbleSpot)
 export const freedSpawns = region => PATCHES.filter(p => p.region === region).flatMap(p => [...p.species, ...(p.grumble ? [p.grumble] : [])].flatMap(sp => [
   [sp, p.grumble === sp ? 0.25 : 1, `near:patch${p.id}`, `wobble:${p.id}`],
   [sp, p.grumble === sp ? 0.15 : 0.5, `near:${HOMES[region] ?? 'float'}`, `wobble:${p.id}`],
@@ -255,6 +257,7 @@ export const CRAYONS = [{ x: 71, z: 203, h: 13, c: 'fire' }, { x: 158, z: 191, h
 const smooth = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 // The ground's height at (x, z) (pure: the checks and the look use it too). Patch rings are flat (a gentle edge outside them), the Camp is flat.
 export function heightAt(x, z) {
+  if (x >= HILLS.x0 && x <= HILLS.x1 && z >= HILLS.z0 && z <= HILLS.z1) return hillsHeight(x, z); // A2: Bumpy Hills
   if (isNewLand(x, z)) return BASE; // the blank page (flat paper until a region is drawn there)
   if (inLakeBox(x, z)) return lakeHeight(x, z);
   if (inCaveBox(x, z)) return caveHeight(x, z); // Glowcap Caves: the hill and the cave in it
@@ -379,6 +382,7 @@ export function wobbleLand(world) {
     }
   }
   practiceFence(world, put);
+  hillsLand(world, put); // A2: Bumpy Hills (rewrites its own box: the massif, its ice, the four steps' blocks; world.hills, its need places)
   // where the Scribble is: the patches (scribble.js draws them; their keys say which are cleared), the regions, the wall
   world.wobble = { patches: PATCHES.map(p => ({ ...p, y: heightAt(p.x, p.z) + 1 })), camp: { ...CAMP, y: BASE + 1 }, regions: REGIONS, knot: KNOT };
   // B (owner 2026-11-11: "why can't I ride or fly my creature here?"): the page keeps out building, never riders (`rideIn`). A rider who reaches a patch hops off as the fight starts (scribble.js).
@@ -386,12 +390,13 @@ export function wobbleLand(world) {
   world.people ??= []; // the Wizard at the Camp (step 6): his words follow your progress (WIZARD_LINES; scribble.js says them on a win)
   world.people.push({ name: 'The Wizard', title: 'The Wizard · Inkpot Camp', colors: { skin: 0xf2c9a0, hair: 0xf4f0ea, shirt: 0x6a3ab8, pants: 0x4a2a90 }, look: 'wizard',
     line: "The Scribble is in my very first drawing. Let's colour it back in! Grey means the Scribble.", pos: [WIZARD_SPOT.x, BASE + 1, WIZARD_SPOT.z], heading: Math.PI });
-  world.flowAt = p => riverFlow(p) ?? lakeFlow(p) ?? caveFlow(p) ?? sluiceFlow(p) ?? rapidsFlow(world, p) ?? fallsFlow(world, p); // (step D: the Sluice Gate's bubble jets; Freeze's rapids and falls)
+  world.flowAt = p => riverFlow(p) ?? lakeFlow(p) ?? caveFlow(p) ?? sluiceFlow(p) ?? rapidsFlow(world, p) ?? fallsFlow(world, p) ?? hillsFlow(p); // (step D: the Sluice Gate's bubble jets; Freeze's rapids and falls)
   world.pushAt = p => rapidsFlow(world, p);
   world.fadedAt = (x, y, z) => fadedAt(world, x, y, z, world.slipT ?? 0); // (step D: a ghostly creature walks through these solid cells; slipthrough.js SlipRun keeps world.slipT) // (step D: the rapids' spray pushes a flier back too, and nobody grips the wet walls there)
   world.dragAt = p => sluiceDrag(p);
   world.stickyAt = p => (world.marsh?.clean ? null : inkSticky(p)); // (owner 2026-12-05, inkmarsh.js: the Ink Marsh's sticky ink caps everyone's speed; player.js reads it)
-  world.liftAt = p => fanLift(world, p); // (step D, Zap: a running fan's wind carries you up; player.js reads world.liftAt)
+  world.liftAt = p => fanLift(world, p) ?? hillsLift(world, p); // (A2: Bumpy Hills' Swinging Fan)
+  // (step D, Zap: a running fan's wind carries you up; player.js reads world.liftAt)
   world.flyCeiling = FLY_CEILING; // owner 2026-11-14: wings go up to the cloud layer, the same height everywhere (player.js fly; never 6 over whatever is under you here) // step D: the Sluice Gate's kelp slows a swimmer (player.js; undefined in every other world)
   world.skyDim = (x, y, z) => (y < CAVE.roof && inCave(x, z) ? CAVE.dim : 1); // Glowcap Caves: no daylight inside (world.skyAt: the blocks' baked light; main.js: underground) // the floating river's current, the lake's chutes and leads (player.js)
   world.groundAt = p => iceUnder(world, p) ?? darkIn(p); // Slippy Lake: on ice you slide; Glowcap Caves: inside it is dark (groundrules.js; the player and the fight ask it)
@@ -589,6 +594,7 @@ export function wobbleSpot(world, arg, near) {
     const a = rnd() * Math.PI * 2, r = 1.2 + rnd() * (i.r - 1.4), x = Math.floor(i.x + 0.5 + Math.cos(a) * r), z = Math.floor(i.z + 0.5 + Math.sin(a) * r);
     return world.get(x, LAKE.y + 2, z) === B.AIR && world.get(x, LAKE.y + 1, z) === B.SNOW ? { x, y: LAKE.y + 2, z } : null;
   }
+  if (arg === 'hills') return hillsSpot(world, near); // A2: Bumpy Hills' plateau
   if (arg === 'skylight') { // Glowcap Caves: in a skylight's shaft of sun
     const c = SKYLIGHTS[Math.floor(rnd() * SKYLIGHTS.length)];
     if (!ok(c.x, c.z)) return null;
@@ -678,6 +684,7 @@ export function wobbleAim(world, p, game) {
     const v = aroundLab(p, to.x, to.z, world);
     return { x: v.x, z: v.z, text: (a, d) => (going ? `🕳️ ${word} down in the cave ${a} ${d}m` : `🕳️ Way up ${a} ${d}m`) };
   }
+  if (q?.region === 'hills') { const r = hillsRoute(p, q), v = aroundLab(p, r.x, r.z, world); return { x: v.x, z: v.z, text: (a, m) => `${r.label ?? `✏️ ${word}`} ${a} ${m}m` }; } // A2: Bumpy Hills' way goes through its steps
   if (q) { const v = aroundLab(p, q.x + 0.5, q.z + 0.5, world); return { x: v.x, z: v.z, text: (a, m) => `✏️ ${word} ${a} ${m}m` }; }
   const d = world.doors?.[0]?.stand;
   return d ? { x: d[0], z: d[2], text: (a, m) => `🖼️ Way back ${a} ${m}m` } : null;
@@ -693,9 +700,9 @@ export function paperDoor(world) {
   return { cells, stand: [wz.x + 0.5, y0, z + 2.5, Math.PI] };
 }
 // The Wizard's words after a patch is cleared (n = patches cleared in the region, of = how many it has).
-const NEXT_WORDS = { meadow: 'Next: Slippy Lake, west of the meadow!', lake: 'Next: Glowcap Caves, east of the meadow.', cave: "I'm drawing more land east and south. Come and see soon!" };
-const KNOT_WORDS = { meadow: 'Be careful: something grumbles in there!', lake: 'Be careful: something big and icy waits in there!', cave: 'Be careful: something big hides in the dark there!' };
-const FIRST_WORDS = { lake: '🧙 You did it! Ice is slippy, but you kept your feet!', cave: '🧙 You did it! Even in the dark, you found the way!' };
+const NEXT_WORDS = { meadow: 'Next: Slippy Lake, west of the meadow!', lake: 'Next: Glowcap Caves, east of the meadow.', cave: 'Next: Bumpy Hills, south-east of the caves!', hills: "I'm drawing more land. Come and see soon!" }; // (A2: Bumpy Hills)
+const KNOT_WORDS = { meadow: 'Be careful: something grumbles in there!', lake: 'Be careful: something big and icy waits in there!', cave: 'Be careful: something big hides in the dark there!', hills: 'Be careful: something big stomps on the summit!' };
+const FIRST_WORDS = { lake: '🧙 You did it! Ice is slippy, but you kept your feet!', cave: '🧙 You did it! Even in the dark, you found the way!', hills: '🧙 You did it! Up and up, one creature after another!' };
 export function wizardLine(n, of, region = 'meadow') {
   const name = REGIONS[region]?.name ?? 'Puddle Meadow';
   if (n >= of) return `🧙 ${name} is bright again! ${NEXT_WORDS[region] ?? ''}`.trim();
