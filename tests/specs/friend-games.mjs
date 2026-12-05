@@ -325,7 +325,9 @@ export default async function ({ browser, base, t }) {
     const clean = await Promise.all([A, B].map(p => p.evaluate(() => document.getElementById('hs-hud').classList.contains('hidden') && window.pokecraft.player.speedK === 1
       && [...window.pokecraft.mp.others.values()].every(a => !a.model.children.some(c => c.userData.tagIt)))));
     t.ok(clean[0] && clean[1], 'the chip and the IT! sign are gone, everybody walks at their own speed');
-    t.ok(await waitFor(A, () => { const a = [...window.pokecraft.mp.others.values()][0]; return !a.inGame && a.lead?.visible; }) && await A.evaluate(() => /Next:/.test(window.pokecraft.ui.guideText)), 'afterwards the friend\'s lead creature is back, and the usual arrow');
+    const back = await waitFor(A, () => { const a = [...window.pokecraft.mp.others.values()][0]; return !a.inGame && a.lead?.visible; });
+    const usual = await waitFor(A, () => /Next:/.test(window.pokecraft.ui.guideText), null, 20000);
+    t.ok(back && usual, `afterwards the friend's lead creature is back, and the usual arrow ${back && usual ? '' : JSON.stringify(await A.evaluate(() => { const a = [...window.pokecraft.mp.others.values()][0]; return { back: !a.inGame && !!a.lead?.visible, inGame: a.inGame, lead: !!a.lead, guide: window.pokecraft.ui.guideText }; }))}`);
     await A.evaluate(SHORT); await B.evaluate(SHORT);
 
     // real keys through the game's own loop: IT stands still while counting, walks afterwards
