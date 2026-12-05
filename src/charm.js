@@ -22,6 +22,7 @@ import { B } from './blocks.js';
 import { rayBox } from './liftrewind.js';
 import { aimBall, bestAim } from './aimrule.js'; // owner 2026-12-05: the one aim rule
 
+import { placed } from './practicebook.js'; // (overnight 2026-12-05: the places are in the Practice Book; each keeps its layout round its own anchor)
 export const PROP = B.HOUSE_PROP;
 // how many more hearts it can come to need (each cross press makes it grumpier: one more heart, up to this many more), reach of a charm (from your eye), how far a grumpy one sees you, how far round from where it faces (radians), the look that counts as
 // "on you" (0..1 of its head's turn), the double-tap guard (s), how far away you must be for it to be grumpy again (huts, the lane's mouth)
@@ -42,18 +43,12 @@ export const GOAT_SIZE = { little: 0.82, middle: 1.0, big: 1.2, spot: 0.95 };
 
 // The places. A hut: 5 x 5 (x, z = its north-west corner), walls 3 high, the door 1 x 2 in the middle of its south wall, the grumpy one in
 // the door, the chest in the middle of the back. The lane: east-west, the mouth at x1 (east), the chest at x0 (west), the goats at gx.
+// `k` / `k0`: each grumpy one's number for its own random looks (overnight 2026-12-05: the leaf hut and the goat shed went with the old
+// Practice Pages; the burrow's mole and the lane's goats keep the numbers they had, so they look about exactly as before)
 export const HUTS = [
-  { id: 'burrow', kind: 'mole', x: 55, z: 14, wall: B.DIRT, roof: B.GRASS },          // Bumpy Hills' north (a mound of earth)
-  { id: 'leafhut', kind: 'hedgehog', x: 127, z: 68, wall: B.PLANKS, roof: B.LEAVES },  // east of the Big Knot
-  { id: 'goatshed', kind: 'goat', x: 65, z: 118, wall: B.STONE_BRICKS, roof: B.PLANKS }, // the hills' strip west of the test area
+  placed('burrow', [55, 14], { id: 'burrow', kind: 'mole', x: 55, z: 14, wall: B.DIRT, roof: B.GRASS, k: 0 }),          // a mound of earth
 ];
-export const LANE = { id: 'goatlane', x0: 78, x1: 102, z: 76, goats: [{ x: 98, mood: 'little' }, { x: 91, mood: 'middle' }, { x: 84, mood: 'big' }] };
-// The flat ground under the places (wayland.js areaFlat)
-export const FLATS8 = [
-  ...HUTS.map(h => ({ x0: h.x - 2, x1: h.x + 6, z0: h.z - 2, z1: h.z + 9, edge: 3 })),
-  { x0: LANE.x0 - 2, x1: LANE.x1 + 6, z0: LANE.z - 3, z1: LANE.z + 3, edge: 3 },
-];
-
+export const LANE = placed('goatlane', [78, 76], { id: 'goatlane', x0: 78, x1: 102, z: 76, k0: 3, goats: [{ x: 98, mood: 'little' }, { x: 91, mood: 'middle' }, { x: 84, mood: 'big' }] });
 const rand = seed => { let a = seed | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const yawOf = (fx, fz) => Math.atan2(-fx, -fz); // (the game's rule: forward is (-sin yaw, -cos yaw))
@@ -77,7 +72,7 @@ export function charmLand(world, put, heightAt) {
     for (const [x, y, z] of cells) put(x, y, z, PROP);
     put(h.x + 2, g + 1, h.z + 1, B.CHEST);
     const G = { id: h.id, kind: 'hut', inside: { x0: h.x + 1, x1: h.x + 3, z0: h.z + 1, z1: h.z + 3 }, anchor: { x: dx + 0.5, z: dz + 0.5 }, heal: CHARM.heal, g, chest: [h.x + 2, g + 1, h.z + 1], door: { x: dx + 0.5, z: dz + 0.5 }, face: [0, 1] };
-    const gr = { id: h.id, k: C.grumps.length, group: h.id, kind: h.kind, mood: 'spot', size: h.kind === 'goat' ? GOAT_SIZE.spot : 1,
+    const gr = { id: h.id, k: h.k ?? C.grumps.length, group: h.id, kind: h.kind, mood: 'spot', size: h.kind === 'goat' ? GOAT_SIZE.spot : 1,
       x: dx + 0.5, y: g + 1, z: dz + 0.5, yaw: yawOf(0, 1), cells, aside: { x: dx + 2.1, z: dz + 1.5, yaw: yawOf(-1, 0.4) } };
     C.grumps.push(gr); G.grumps = [gr]; C.groups.push(G);
     spots.push([h.x + 2.5, h.z + 4, 7]);
@@ -101,7 +96,7 @@ export function charmLand(world, put, heightAt) {
       put(q.x, g + 2, L.z + 1, B.GLASS); // (its window)
       const cells = [[q.x, g + 1, L.z], [q.x, g + 2, L.z], [q.x, g + 3, L.z]];
       for (const [x, y, z] of cells) put(x, y, z, PROP);
-      const gr = { id: `${L.id}-${q.mood}`, k: C.grumps.length, group: L.id, kind: 'goat', mood: q.mood, size: GOAT_SIZE[q.mood],
+      const gr = { id: `${L.id}-${q.mood}`, k: L.k0 != null ? L.k0 + L.goats.indexOf(q) : C.grumps.length, group: L.id, kind: 'goat', mood: q.mood, size: GOAT_SIZE[q.mood],
         x: q.x + 0.5, y: g + 1, z: L.z + 0.5, yaw: yawOf(1, 0), cells, aside: { x: q.x + 0.5, z: L.z - 0.5, yaw: yawOf(0, 1) } };
       C.grumps.push(gr); G.grumps.push(gr);
     }

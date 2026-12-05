@@ -8,8 +8,9 @@
 // The gate opens again for you while you are in the grotto (the way back out).
 import { B } from './blocks.js';
 import { WaysHelp } from './wayshelp.js'; // (step E: the gate's clock: Easy / Hard and the kind help)
+import { placed } from './practicebook.js'; // (overnight 2026-12-05: in the Practice Book; the layout below is relative to the pond's corner)
 
-export const SLUICE = {
+export const SLUICE = placed('sluice', [124, 82], {
   pond: { x0: 124, x1: 132, z0: 82, z1: 90, floor: 5, top: 9 },  // water y floor + 1 .. top (you float at top + 1)
   plate: { x: 128, z: 93, r: 0.9 },                              // on the bank south of the pond (stand on the ground at y 11)
   // the channel: boxes of water cells (x0..x1, z0..z1, y 6..8) under a glass roof (y 9 and 10)
@@ -23,7 +24,7 @@ export const SLUICE = {
   drag: 0.35,
   shut: 5.6,       // seconds from stepping off the plate until the bottom row is shut (bots: a skilled swimmer 3.5, straight through the kelp 7.2, no Swim 8.3+)
   rows: 0.7,       // the rows above shut this much earlier each (you see it lowering)
-};
+});
 const inBox = (b, x, z) => x >= b.x0 && x < b.x1 + 1 && z >= b.z0 && z < b.z1 + 1;
 const inY = y => y >= SLUICE.y0 - 0.5 && y < SLUICE.y1 + 1.2;
 // the channel's own rules for the player physics (world.flowAt / world.dragAt in Wobbleland): the jets' push and the kelp's drag

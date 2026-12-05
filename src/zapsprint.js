@@ -23,6 +23,7 @@
 //       sprint down the lane before the dark reaches the gate. The zapper alone, walking, or swapping late never makes it.
 import { B } from './blocks.js';
 import { WaysHelp } from './wayshelp.js';
+import { placed, shiftOf, moveBy } from './practicebook.js'; // (overnight 2026-12-05: the places are in the Practice Book; each keeps its layout round its own anchor)
 
 export const PROP = B.HOUSE_PROP; // (solid, never drawn: a model shows a door, a gate, a coil, a fan's grate)
 export const TOP = 31;            // the sky things' floor block: you stand at 32, over the wings' cloud ceiling (FLY_CEILING 26) and its puffs
@@ -32,28 +33,20 @@ export const FULL = { door: 8, fan: 8, bridge: 9, gate: 3.0 }; // a machine's ch
 export const TUMBLE = { speed: 13.5, delay: 0.25, heal: 2.5, drop: 4 }; // the collapse (blocks a second; starts `delay` s after you step on); back `heal` s after it reached the end; `drop` under its floor = puffed back
 export const SLAM = { shut: 1.35 };                        // a slam door slides shut this long after you leave its plate
 // The places (x, z: their corner or start; y from the ground there, `g`)
-export const SHED = { id: 'shed', x: 122, z: 17 };                          // a tin shed 5 x 5, the door in the south wall (x + 2), the coil in front
-export const FAN = { id: 'fan', x: 139, z: 60, w: 5, d: 4, top: 29 };       // an ice cliff (w x d) to block y `top` (you stand on it at 30), the fan in front of its south face
-export const SKY = { id: 'skytower', stairs: { x: 154, z: 31 }, plat: { x0: 175, x1: 179, z0: 30, z1: 34 } }; // the Cloud Stairs (21 steps east) and their top
-export const SKY_BRIDGE = { id: 'skybridge', x0: 176, x1: 178, z0: 35, z1: 48, islet: { x0: 175, x1: 179, z0: 49, z1: 53 }, coils: [[175, 34], [175, 49]] }; // (Zap) the gap south of the Cloud Stairs' top
+// Overnight 2026-12-05 (the Practice Book: one natural spot per ability): the tin shed, the fan cliff and the slam huts went with the old
+// Practice Pages (null / none: their code stays for a later place). Zap's and Sprint's natural spots are the sky bridge and the tumble
+// bridge on the Cloud Stairs; the whole Cloud Stairs group moves as one (its anchor: the stairs' foot).
+export const SHED = null;  // was { id: 'shed', x: 122, z: 17 }: a tin shed 5 x 5, the door in the south wall (x + 2), the coil in front
+export const FAN = null;   // was { id: 'fan', x: 139, z: 60, w: 5, d: 4, top: 29 }: an ice cliff (w x d) to block y `top`, the fan in front of its south face
+const SKY_AT = shiftOf('sky', [154, 31]), sky = (o, spec) => moveBy(o, SKY_AT[0], SKY_AT[1], spec);
+export const SKY = sky({ id: 'skytower', stairs: { x: 154, z: 31 }, plat: { x0: 175, x1: 179, z0: 30, z1: 34 } }); // the Cloud Stairs (21 steps east) and their top
+export const SKY_BRIDGE = sky({ id: 'skybridge', x0: 176, x1: 178, z0: 35, z1: 48, islet: { x0: 175, x1: 179, z0: 49, z1: 53 }, coils: [[175, 34], [175, 49]] }, { xz: ['coils'] }); // (Zap) the gap south of the Cloud Stairs' top
 export const TUMBLES = [ // { from: the first row's middle cell, dir, len, w (3 wide), hurdles (along), islet, back (where a fall puffs you: x, z, yaw) }
-  { id: 'tumble1', from: [177, 29], dir: [0, -1], len: 20, hurdles: [], islet: { x0: 175, x1: 179, z0: 5, z1: 9 }, back: [177.5, 32.5, 0] },
-  { id: 'tumblerun', from: [75, 26], dir: [1, 0], len: 60, hurdles: [7, 10, 25, 40, 55], islet: { x0: 135, x1: 143, z0: 24, z1: 28 }, back: [67.5, 26.5, -Math.PI / 2], run: { x0: 67, x1: 74 }, stairs: { x: 46, z: 25 } },
+  sky({ id: 'tumble1', from: [177, 29], dir: [0, -1], len: 20, hurdles: [], islet: { x0: 175, x1: 179, z0: 5, z1: 9 }, back: [177.5, 32.5, 0] }, { xz: ['from', 'back'] }),
+  placed('tumblerun', [75, 26], { id: 'tumblerun', from: [75, 26], dir: [1, 0], len: 60, hurdles: [7, 10, 25, 40, 55], islet: { x0: 135, x1: 143, z0: 24, z1: 28 }, back: [67.5, 26.5, -Math.PI / 2], run: { x0: 67, x1: 74 }, stairs: { x: 46, z: 25 } }, { xz: ['from', 'back'] }),
 ];
-export const SLAMS = [ // a plank hut 5 x 5; the door (1 wide, 2 tall) in the wall facing the plate; the plate 16 out
-  { id: 'slam1', x: 152, z: 44, door: [154, 48], plate: [154, 65], side: 's' },
-  { id: 'slam2', x: 89, z: 17, door: [93, 19], plate: [110, 19], side: 'e' },
-];
-export const GATE = { id: 'sparkgate', x0: 40, x1: 73, z: 39, room: 34, coil: [76, 42], lamps: 17 }; // the lane (x0..x1, 3 wide round z), the gate at x0 - 1, the room x room..x0 - 1, the coil outside the mouth
-// The flat ground under the places on the ground (wayland.js areaFlat)
-export const FLATS4 = [
-  { x0: SHED.x - 3, x1: SHED.x + 7, z0: SHED.z - 3, z1: SHED.z + 9 },
-  { x0: FAN.x - 3, x1: FAN.x + FAN.w + 3, z0: FAN.z - 3, z1: FAN.z + FAN.d + 5 },
-  { x0: 149, x1: 159, z0: 41, z1: 71 },
-  { x0: 86, x1: 118, z0: 14, z1: 24 }, // (the slam huts: the plate and a flat run-up behind it)
-  { x0: GATE.room - 3, x1: GATE.coil[0] + 3, z0: GATE.z - 5, z1: GATE.z + 5 },
-];
-
+export const SLAMS = []; // (was slam1 and slam2: plank huts 5 x 5, the door facing a gold plate 16 out)
+export const GATE = placed('spark', [40, 39], { id: 'sparkgate', x0: 40, x1: 73, z: 39, room: 34, coil: [76, 42], lamps: 17 }, { xs: ['room'], xz: ['coil'] }); // the lane (x0..x1, 3 wide round z), the gate at x0 - 1, the room x room..x0 - 1, the coil outside the mouth
 const at = (w, x, y, z) => w.index(x, y, z);
 const inBox = (b, p, pad = 0) => p.x >= b.x0 - pad && p.x < b.x1 + 1 + pad && p.z >= b.z0 - pad && p.z < b.z1 + 1 + pad;
 
@@ -73,7 +66,7 @@ export function zapSprintLand(world, put, heightAt) {
   const coil = (x, y, z, m) => { put(x, y, z, PROP); things.set(at(world, x, y, z), { kind: 'coil', machine: m.id }); m.coils.push([x, y, z]); };
   const machine = (o) => { const m = { coils: [], cells: [], lamps: [], room: null, lift: null, ...o, full: FULL[o.kind] }; Z.machines.push(m); return m; };
   // the shed: tin walls (stone bricks), a roof, a sliding door (PROP: shut) in the south wall, the coil 2 in front of its south-east corner
-  { const s = SHED, g = heightAt(s.x + 2.5, s.z + 2.5);
+  if (SHED) { const s = SHED, g = heightAt(s.x + 2.5, s.z + 2.5);
     for (let x = s.x; x < s.x + 5; x++) for (let z = s.z; z < s.z + 5; z++) {
       put(x, g, z, B.STONE);
       for (let y = g + 1; y <= g + 4; y++) put(x, y, z, x === s.x || x === s.x + 4 || z === s.z || z === s.z + 4 || y === g + 4 ? B.STONE_BRICKS : 0);
@@ -88,7 +81,7 @@ export function zapSprintLand(world, put, heightAt) {
   }
   // the fan: an ice cliff (nobody grips ice; its top is over the wings' cloud ceiling), a fan's grate in the ground before its south face
   // (2 x 2), the coil beside it; while it runs its wind carries anyone standing over it up to the cliff's top (world.liftAt)
-  { const f = FAN, g = heightAt(f.x + 2.5, f.z + 3);
+  if (FAN) { const f = FAN, g = heightAt(f.x + 2.5, f.z + 3);
     for (let x = f.x; x < f.x + f.w; x++) for (let z = f.z; z < f.z + f.d; z++) for (let y = g + 1; y <= f.top; y++) put(x, y, z, B.ICE);
     const m = machine({ id: f.id, kind: 'fan', g });
     const fx0 = f.x + 1, fz0 = f.z + f.d;

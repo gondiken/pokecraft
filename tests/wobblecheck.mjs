@@ -84,14 +84,29 @@ export async function checkWobble() {
   for (const r of Object.keys(L.REGIONS).filter(k => drawn.has(k))) if (!(out.regions[r] > 1000)) problems.push(`region ${r}: only ${out.regions[r] || 0} cells can be walked from the Camp`);
   if (out.regions.lake < out.regions.meadow * 0.8) problems.push(`Slippy Lake (${out.regions.lake} cells) is much smaller than Puddle Meadow (${out.regions.meadow})`);
   if (out.regions.cave < out.regions.meadow * 0.8) problems.push(`Glowcap Caves (${out.regions.cave} cells) is much smaller than Puddle Meadow (${out.regions.meadow})`);
-  // Owner 2026-12-05 (plans/chapter3-main.md): the page grew east and south; the first 224 x 224 is block for block what it was, but for
-  // the Practice Pages' fence and gates (hash of the old page measured with the generator before the growth, those cells left out)
-  { let h = 2166136261; for (let x = 0; x < L.SIZE; x++) for (let z = 0; z < L.SIZE; z++) { if (L.onFence(x, z) || L.GATES.some(G => Math.abs(G.x - x) <= 2 && Math.abs(G.z - z) <= 2)) continue; for (let y = 0; y < H; y++) h = Math.imul(h ^ w.get(x, y, z), 16777619) >>> 0; }
-    out.oldHash = h; if (h !== 3695211169) problems.push(`the first page changed (hash ${h}): only the Practice Pages' fence may differ`); }
+  // Owner 2026-12-05 (plans/chapter3-main.md): the page grew east and south. Overnight 2026-12-05 (A1): the ability places moved into the
+  // Practice Book; Puddle Meadow, Slippy Lake and Glowcap Caves are block for block what they were (hash of their cells measured with the
+  // generator before the move; the old Clock Bridge's islet in the sky over the cave hill left out: it moved with its bridge)
+  { const kept = (x, z) => x < L.SIZE && z < L.SIZE && (L.inMeadow(x, z) || (x < L.MEADOW.x0 && z >= L.LAKE_Z0) || (x > L.MEADOW.x1 + 1 && z >= L.CAVE_Z0));
+    const S = L.OLD_PLACE_SKY; let h = 2166136261;
+    for (let x = 0; x < L.SIZE; x++) for (let z = 0; z < L.SIZE; z++) { if (!kept(x, z)) continue; for (let y = 0; y < H; y++) { if (x >= S.x0 && x <= S.x1 && z >= S.z0 && z <= S.z1 && y >= S.y0) continue; h = Math.imul(h ^ w.get(x, y, z), 16777619) >>> 0; } }
+    out.oldHash = h; if (h !== 3387562564) problems.push(`Puddle Meadow, Slippy Lake or Glowcap Caves changed (hash ${h})`); }
+  // the Practice Book: every place in it can be walked to from the Camp (a cell in or right beside its box), and so can its entrance
+  { const { BOOK, inBook } = await import('../src/practicebook.js');
+    const e = BOOK.entry; if (!from.has(`${Math.floor(e[0])},${Math.floor(e[2])}`)) problems.push(`the Practice Book's entrance ${e[0]}, ${e[2]} cannot be walked from the Camp`);
+    out.bookPlaces = 0;
+    for (const q of w.needPlaces.filter(r => inBook(Math.floor((r.box.x0 + r.box.x1) / 2), Math.floor((r.box.z0 + r.box.z1) / 2)))) {
+      out.bookPlaces++;
+      const b = q.box; let ok = false;
+      for (let x = Math.floor(b.x0) - 1; x <= Math.ceil(b.x1) + 1 && !ok; x++) for (let z = Math.floor(b.z0) - 1; z <= Math.ceil(b.z1) + 1 && !ok; z++) if (from.has(`${x},${z}`) && from.get(`${x},${z}`) <= L.BASE + 2) ok = true;
+      if (!ok) problems.push(`the Practice Book's ${q.id} cannot be walked to from the Camp`);
+    }
+    out.bookArea = (BOOK.x1 - BOOK.x0 + 1) * (BOOK.z1 - BOOK.z0 + 1);
+  }
   // every gate is a way through: walkable on both sides from the Camp
   for (const G of L.GATES) for (const s of [-2, 2]) { const k = `${G.x + G.out[0] * s},${G.z + G.out[1] * s}`; if (!from.has(k)) problems.push(`gate ${G.id}: ${k} cannot be walked from the Camp`); }
-  // and a straight walk through it: 4 in from outside, then 12 into the Practice Pages, across its whole width (no place's wall behind it)
-  for (const G of L.GATES) for (const d of [-1, 0, 1]) {
+  // and a straight walk through it: 4 in from outside, then 12 into the Practice Book, across its whole width (no place's wall behind it)
+  for (const G of L.GATES) for (let d = -(G.half ?? 1); d <= (G.half ?? 1); d++) {
     const [dx, dz] = G.out, x0 = G.x + (dx ? 0 : d), z0 = G.z + (dz ? 0 : d);
     let y = w.ground[(x0 + dx * 4) + (z0 + dz * 4) * W] + 1;
     for (let s = -4; s <= 12; s++) { const ny = G0.stand(x0 - dx * s + 0.5, z0 - dz * s + 0.5, y); if (ny == null) { problems.push(`gate ${G.id}: a straight walk in stops ${s} blocks in`); break; } y = ny; }
@@ -154,11 +169,11 @@ export async function checkWobble() {
     out.kid = { order, steps, stuck, at: [x, z, y].map(v => +v.toFixed(1)) };
     if (order.length < L.PATCHES.length) problems.push(`the arrow-following kid reached only patches ${order.join(', ')} (${stuck} stuck steps)`);
   }
-  // owner 2026-12-05: the same kid starting deep in the Practice Pages (anywhere a place left room) follows the arrow out through a gate
+  // owner 2026-12-05: the same kid starting deep in the Practice Book (anywhere a place left room) follows the arrow out through a gate
   out.labKids = [];
-  for (const [sx, sz] of [[112, 60], [30, 40], [200, 20], [100, 110], [150, 85], [210, 66]]) {
+  for (const [sx, sz] of [[40, 236], [70, 256], [102, 292], [150, 240], [185, 300], [140, 278]]) {
     const y0 = from.get(`${sx},${sz}`);
-    if (y0 == null) { problems.push(`the Practice Pages' start ${sx}, ${sz} cannot be walked from the Camp`); continue; }
+    if (y0 == null) { problems.push(`the Practice Book's start ${sx}, ${sz} cannot be walked from the Camp`); continue; }
     let x = sx + 0.5, z = sz + 0.5, y = y0, steps = 0;
     while (L.inLab(Math.floor(x), Math.floor(z)) && steps < 4000) {
       const aim = L.wobbleAim(w, { x, y, z }, { beaten: [] }), dx = aim.x - x, dz = aim.z - z, d = Math.hypot(dx, dz) || 1;
@@ -169,7 +184,7 @@ export async function checkWobble() {
       steps++;
     }
     out.labKids.push(`${sx},${sz}: ${steps}`);
-    if (L.inLab(Math.floor(x), Math.floor(z))) problems.push(`the kid starting at ${sx}, ${sz} in the Practice Pages never got out (ends at ${x.toFixed(1)}, ${z.toFixed(1)})`);
+    if (L.inLab(Math.floor(x), Math.floor(z))) problems.push(`the kid starting at ${sx}, ${sz} in the Practice Book never got out (ends at ${x.toFixed(1)}, ${z.toFixed(1)})`);
   }
   return { problems, out, w };
 }
@@ -177,7 +192,7 @@ export async function checkWobble() {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const r = await checkWobble();
   console.log(`the arrow-following kid: patches in the order ${r.out.kid.order.join(', ')} in ${r.out.kid.steps} steps of 0.3 (${r.out.kid.stuck} stuck, ends at ${r.out.kid.at})`);
-  console.log(`out of the Practice Pages by the arrow (steps): ${r.out.labKids.join('; ')}`);
+  console.log(`out of the Practice Book by the arrow (steps): ${r.out.labKids.join('; ')}; its places all walkable: ${r.out.bookPlaces} places in ${r.out.bookArea} cells`);
   console.log(`reachable from the Camp: ${r.out.reach} cells (${Object.entries(r.out.regions).map(([k, v]) => `${k} ${v}`).join(', ')})`);
   for (const q of r.out.rings) console.log(`patch ${q.id}: ring ${q.walk} % walkable, ${q.wet} wet cells${q.ice != null ? `, ${q.ice} % ice` : ''}${q.dark != null ? `, ${q.dark} % dark` : ''}`);
   for (const p of r.problems) console.log('PROBLEM', p);

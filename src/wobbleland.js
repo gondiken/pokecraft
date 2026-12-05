@@ -4,12 +4,13 @@
 //
 // The first slice (section 4): Inkpot Camp at the south edge (the way back up to the Wizard's island, the healer), Puddle Meadow (soft bulgy
 // hills, leaning and corkscrew trees, big puddles, a right-angle river, a giant flower, a cloud stuck on a hill, a house drawn too small
-// with a huge door, stairs to nowhere) with its five scribbled patches and its knot; Slippy Lake west of it, Glowcap Caves east; north of them the
-// Practice Pages (the ability places in a fenced corner, `GATES`); east and south of the first page the Blank Page (new land, its regions
-// to come: plans/chapter3-main.md). The whole map is a keep (nothing can be built: the Wizard's drawing).
+// with a huge door, stairs to nowhere) with its five scribbled patches and its knot; Slippy Lake west of it, Glowcap Caves east; north of them
+// Doodle Downs (grey hills, the old Practice Pages' land); south of the Camp the Practice Book (the ability places in a fenced, coloured book,
+// practicebook.js, `GATES`); east and south of the first page the Blank Page (new land, its regions to come: plans/chapter3-main.md). The whole map is a keep (nothing can be built: the Wizard's drawing).
 // The look (the curling page, the first-draft colours, grey where the Scribble is) is drawn by wobblelook.js; nothing here is a look.
 import { B, WOOL } from './blocks.js';
-import { areaFlat, waysLand, Trials } from './wayland.js';
+import { waysLand, Trials } from './wayland.js';
+import { BOOK, BOOK_GATES, inBook } from './practicebook.js'; // overnight 2026-12-05: the ability places' fenced book
 import { stickyAt as inkSticky } from './inkmarsh.js';
 import { sluiceFlow, sluiceDrag } from './sluice.js';
 import { rapidsFlow, fallsFlow } from './fireice.js'; // step D: Freeze's rapids and falls
@@ -41,15 +42,21 @@ export const REGIONS = {
   lake: { name: 'Slippy Lake', biome: 'wobbleLake' },
   cave: { name: 'Glowcap Caves', biome: 'wobbleCave' },
   hills: { name: 'Bumpy Hills', biome: 'wobbleHills', soon: true }, // (not drawn yet: its place is on the new land, plans/chapter3-main.md)
-  // Owner 2026-12-05: the ability places are the Practice Pages, a fenced corner (the north band and the middle of the first page), like
-  // the test chambers of a puzzle game: in colour (the Scribble never got there), no patches; the main game is round it.
-  lab: { name: 'Practice Pages', biome: 'wobbleLab', practice: true },
+  // Owner 2026-12-05: the ability places are fenced off like the test chambers of a puzzle game: in colour (the Scribble never got
+  // there), no patches; the main game is round it. Overnight 2026-12-05 (A1): ONE compact Practice Book on the south strip of the new
+  // land (practicebook.js BOOK); its old place (the first page's north band and middle) is Doodle Downs, plain grey main-game hills.
+  lab: { name: 'Practice Book', biome: 'wobbleLab', practice: true },
+  downs: { name: 'Doodle Downs', biome: 'wobbleDowns', soon: true }, // (the old Practice Pages' land: wobbly grey hills, no patches yet; Smudge Shore could go on its north band)
   blank: { name: 'Blank Page', biome: 'wobbleBlank', soon: true }, // the new land, until its regions are drawn
 };
 export const LAKE_Z0 = 72; // Slippy Lake: x 0..61 from z 72 to the page's south edge (as big as the meadow); Bumpy Hills north of it
 export const CAVE_Z0 = 72; // Glowcap Caves: x 164..223 from z 72 to the page's south edge (the lake's mirror image); Bumpy Hills north of both
-export const regionAt = (x, z) => (isNewLand(x, z) ? 'blank' : inMeadow(x, z) ? 'meadow' : x < MEADOW.x0 && z >= LAKE_Z0 ? 'lake' : x > MEADOW.x1 + 1 && z >= CAVE_Z0 ? 'cave' : 'lab');
+export const regionAt = (x, z) => (inBook(x, z) ? 'lab' : isNewLand(x, z) ? 'blank' : inMeadow(x, z) ? 'meadow' : x < MEADOW.x0 && z >= LAKE_Z0 ? 'lake' : x > MEADOW.x1 + 1 && z >= CAVE_Z0 ? 'cave' : 'downs');
 export const inLab = (x, z) => regionAt(x, z) === 'lab';
+// Overnight 2026-12-05 (realm version 3): where the old Practice Pages' places stood (their region, now Doodle Downs, and the Clock Bridge's
+// islet that hung over the cave hill). A save of version 2 or older drops its edits there (opened chests) and a spot there (realms.js).
+export const OLD_PLACE_SKY = { x0: 151, x1: 179, z0: 89, z1: 95, y0: 28 };
+export const inOldPlaces = (x, y, z) => regionAt(x, z) === 'downs' || (x >= OLD_PLACE_SKY.x0 && x <= OLD_PLACE_SKY.x1 && z >= OLD_PLACE_SKY.z0 && z <= OLD_PLACE_SKY.z1 && y >= OLD_PLACE_SKY.y0);
 export const KNOT = { x: 112, z: 62 };                          // the Big Knot (the end of the chapter) in the middle of the closed page
 export const RING = 10;                                         // the fight's ring (scribblefight.js FIGHT.R): patches are checked with it
 // The patches (append-only ids: a cleared patch saves `pw:wobble:patch<id>`). size: smudge 3 monsters (2 were always mashable, tests/wobblebots.mjs), tangle 3-4, knot 4 + a Grumble.
@@ -255,14 +262,13 @@ export const CRAYONS = [{ x: 71, z: 203, h: 13, c: 'fire' }, { x: 158, z: 191, h
 const smooth = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 // The ground's height at (x, z) (pure: the checks and the look use it too). Patch rings are flat (a gentle edge outside them), the Camp is flat.
 export function heightAt(x, z) {
-  if (isNewLand(x, z)) return BASE; // the blank page (flat paper until a region is drawn there)
+  if (isNewLand(x, z)) return BASE; // the blank page (flat paper until a region is drawn there; the Practice Book is flat grass)
   if (inLakeBox(x, z)) return lakeHeight(x, z);
   if (inCaveBox(x, z)) return caveHeight(x, z); // Glowcap Caves: the hill and the cave in it
   let h = 0;
   for (const [bx, bz, a, w] of BULGES) { const d2 = ((x - bx) ** 2 + (z - bz) ** 2) / (w * w); if (d2 < 9) h += a * Math.exp(-d2); }
   let flat = 1 - smooth(CAMP.r, CAMP.r + 8, Math.hypot(x - CAMP.x, z - CAMP.z));
   for (const p of PATCHES) flat = Math.max(flat, 1 - smooth(RING + 1, RING + 7, Math.hypot(x - p.x, z - p.z)));
-  if (!inMeadow(x, z)) flat = Math.max(flat, areaFlat(x, z)); // (the ways' test area is flat; the meadow is untouched)
   return BASE + Math.round(h * (1 - flat));
 }
 const inPuddle = (x, z) => PUDDLES.some(([px, pz, r]) => Math.hypot(x + 0.5 - px, z + 0.5 - pz) <= r);
@@ -282,7 +288,7 @@ export function wobbleLand(world) {
   // the ground
   for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) {
     const y = heightAt(x, z), wet = inPuddle(x, z) || onRiver(x, z);
-    for (let k = 0; k <= y; k++) put(x, k, z, k === y ? (wet ? B.WATER : isNewLand(x, z) ? B.DO_PAPER : B.GRASS) : k >= y - 3 ? (k === y - 1 && wet ? B.SAND : B.DIRT) : B.STONE);
+    for (let k = 0; k <= y; k++) put(x, k, z, k === y ? (wet ? B.WATER : isNewLand(x, z) && !inBook(x, z) ? B.DO_PAPER : B.GRASS) : k >= y - 3 ? (k === y - 1 && wet ? B.SAND : B.DIRT) : B.STONE);
     world.ground[x + z * W] = y;
   }
   // the water twist: a puddle in each wet patch's ring, off its middle (where the fight starts you stand dry)
@@ -304,6 +310,7 @@ export function wobbleLand(world) {
   buildWayBack(world, 'wobble', { x: STAIR.x, y: STAIR.top, z: STAIR.z, facing: [0, -1] });
   world.arrivals.wobble = [CAMP.x + 0.5, BASE + 1, CAMP.z + 2.5, 0]; // you arrive in the Camp, looking north at Puddle Meadow (yaw 0)
   world.rests.length = 0; world.rests.push(world.arrivals.wobble);      // a lost fight rests you at the Camp (realms.lost: the nearest rest)
+  world.book = { ...BOOK, gates: BOOK_GATES }; // the Practice Book (a first-timer arrives at BOOK.entry: realms.js REALMS.wobble `arrival`)
   world.healer = [HEALER.x, BASE + 1, HEALER.z, 0]; // (npc.js: Healer Stella, as in the Dream and the Portal House)
   slippyLake(world, put);
   caveLand(world, put);
@@ -402,38 +409,31 @@ export function wobbleLand(world) {
   return world;
 }
 
-// The Practice Pages' fence (owner 2026-12-05: "a fenced corner"): white paper pickets two high round the lab, a log post three high every
-// six, and gates (a 3-wide opening under a rainbow arch) where the ways in are. Built last, only into air (a place standing on the line
-// keeps its blocks), on the lab's side of the line. Every gate has a clear walk 12 in and 4 out (tests/wobblecheck.mjs). Each gate: where its middle is and which way it faces out of the lab (dx, dz).
-export const GATES = [
-  { id: 'meadow', x: 129, z: 133, out: [0, 1] },   // north out of the meadow (x 112 is the Sliding Smudge's back wall)
-  { id: 'meadowW', x: 80, z: 133, out: [0, 1] },
-  { id: 'meadowE', x: 146, z: 133, out: [0, 1] },
-  { id: 'lake', x: 62, z: 106, out: [-1, 0] },     // to Slippy Lake's north lobe
-  { id: 'lakeN', x: 39, z: 71, out: [0, 1] },      // to the lake's north shore
-  { id: 'cave', x: 163, z: 127, out: [1, 0] },     // up the Glowcap hill's slope
-  { id: 'caveN', x: 196, z: 71, out: [0, 1] },     // beside the cave's north tunnel
-  { id: 'blank', x: 223, z: 36, out: [1, 0] },     // to the new land east
-];
-const gateAt = (x, z) => GATES.find(g => (g.out[0] ? x === g.x && Math.abs(z - g.z) <= 1 : z === g.z && Math.abs(x - g.x) <= 1)) ?? null;
-// a lab cell on the line: in the lab, with a neighbour that is not (the new land counts as not)
-export const onFence = (x, z) => inLab(x, z) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !inLab(x + dx, z + dz) && x + dx >= 0 && z + dz >= 0);
+// The Practice Book's fence (owner 2026-12-05: "a fenced corner"; overnight 2026-12-05: round the book, practicebook.js BOOK): white paper
+// pickets two high on its border cells, a log post three high every six, and gates (a gap under a rainbow arch) where the ways in are.
+// Built last, only into air (a place standing on the line keeps its blocks). Every gate has a clear walk 12 in and 4 out
+// (tests/wobblecheck.mjs). Each gate: where its middle is, which way it faces out of the book (dx, dz), `half` its gap's half width.
+// `camp` is the big gate north toward Inkpot Camp: a first-timer walks out of it (that saves practicebook.js PRACTICED).
+export const GATES = BOOK_GATES;
+const gateAt = (x, z) => GATES.find(g => (g.out[0] ? x === g.x && Math.abs(z - g.z) <= (g.half ?? 1) : z === g.z && Math.abs(x - g.x) <= (g.half ?? 1))) ?? null;
+// a book cell on the line: in the book, with a neighbour that is not
+export const onFence = (x, z) => inLab(x, z) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !inLab(x + dx, z + dz));
 export function practiceFence(world, put) {
   const free = (x, y, z) => world.get(x, y, z) === B.AIR;
-  for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) {
+  for (let x = BOOK.x0; x <= BOOK.x1; x++) for (let z = BOOK.z0; z <= BOOK.z1; z++) {
     if (!onFence(x, z) || gateAt(x, z)) continue;
     const g = world.ground[x + z * world.W], post = (x + z) % 6 === 0;
     if (world.get(x, g, z) === B.WATER || !free(x, g + 1, z)) continue; // (water, or a place on the line)
     for (let k = 1; k <= (post ? 3 : 2); k++) if (free(x, g + k, z)) put(x, g + k, z, post ? B.LOG : WOOL.paper);
   }
-  const arch = [WOOL.fire, WOOL.electric, WOOL.grass, WOOL.water, WOOL.pixie];
+  const arch = [WOOL.fire, WOOL.electric, WOOL.grass, WOOL.water, WOOL.pixie, WOOL.light, WOOL.fire];
   world.colourSpots ??= [];
   for (const G of GATES) world.colourSpots.push([G.x + 0.5 + G.out[0] * 2, G.z + 0.5 + G.out[1] * 2, 5]); // (each gate's arch in colour from outside too: wobblelook.js paints these circles)
   for (const G of GATES) {
-    const along = G.out[0] ? [0, 1] : [1, 0], g = world.ground[G.x + G.z * world.W];
+    const along = G.out[0] ? [0, 1] : [1, 0], g = world.ground[G.x + G.z * world.W], h = (G.half ?? 1) + 1, tall = h > 2 ? 6 : 4;
     const at = (s, k, id) => { const x = G.x + along[0] * s, z = G.z + along[1] * s; if (free(x, g + k, z)) put(x, g + k, z, id); }; // (only into air: never a place's block)
-    for (const s of [-2, 2]) for (let k = 1; k <= 4; k++) at(s, k, B.LOG);
-    for (let s = -2; s <= 2; s++) at(s, 5, arch[s + 2]); // (the way through is the fence's gap: nothing is cleared)
+    for (const s of [-h, h]) for (let k = 1; k <= tall; k++) at(s, k, B.LOG);
+    for (let s = -h; s <= h; s++) at(s, tall + 1, arch[(s + h) % arch.length]); // (the way through is the fence's gap: nothing is cleared)
   }
 }
 
@@ -608,39 +608,39 @@ export function caveMouth(p, q) {
   const len = e => Math.hypot(e.out.x - p.x, e.out.z - p.z) + Math.hypot(q.x - e.in.x, q.z - e.in.z);
   return CAVE.tunnels.map(ends).sort((a, b) => len(a) - len(b))[0];
 }
-// Owner 2026-12-05: the Practice Pages' fence stands between some places; the arrow never points into it. Inside the Practice Pages it
-// leads out through the nearest gate first; outside, if the straight way crosses them, round one of their outer corners (pure).
-const LAB_CORNERS = [{ x: 59.5, z: 136.5 }, { x: 166.5, z: 136.5 }, { x: 226.5, z: 74.5 }];
+// Owner 2026-12-05: the Practice Book's fence stands between some places; the arrow never points into it. Inside the book it leads out
+// through the nearest gate first; outside, if the straight way crosses it, round one of its outer corners (pure).
+const LAB_CORNERS = [{ x: BOOK.x0 - 1.5, z: BOOK.z0 - 1.5 }, { x: BOOK.x1 + 1.5, z: BOOK.z0 - 1.5 }];
 const crossesLab = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az)); for (let i = 1; i < n; i++) { const t = i / n; if (inLab(Math.floor(ax + (bx - ax) * t), Math.floor(az + (bz - az) * t))) return true; } return false; };
-// The way out of the Practice Pages (pure, built once per world): a search from every gate over the cells you can walk (a step of at most
+// The way out of the Practice Book (pure, built once per world): a search from every gate over the cells you can walk (a step of at most
 // one block up or down, two free blocks over it), so the arrow goes round the places' buildings, never into a wall.
 function labFlow(world) {
   if (world.labFlow) return world.labFlow;
-  const N = SIZE * SIZE, dist = new Int32Array(N).fill(-1), ys = new Int16Array(N), todo = [];
+  const W = world.W, D = world.D, N = W * D, dist = new Int32Array(N).fill(-1), ys = new Int16Array(N), todo = [];
   const get = (x, y, z) => (x < 0 || z < 0 || x >= world.W || z >= world.D || y < 0 ? B.STONE : world.get(x, y, z));
   const solid = (x, y, z) => { const b = get(x, y, z); return b !== B.AIR && b !== B.WATER; };
   const stand = (x, z, near) => { for (let y = near + 1; y >= near - 1; y--) { if (get(x, y - 1, z) === B.AIR) continue; return solid(x, y, z) || solid(x, y + 1, z) ? null : y; } return null; };
-  for (const G of GATES) for (let d = -1; d <= 1; d++) {
-    const x = G.x + (G.out[0] ? 0 : d), z = G.z + (G.out[1] ? 0 : d), i = x + z * SIZE;
-    if (dist[i] < 0) { dist[i] = 0; ys[i] = world.ground[x + z * world.W] + 1; todo.push(i); }
+  for (const G of GATES) for (let d = -(G.half ?? 1); d <= (G.half ?? 1); d++) {
+    const x = G.x + (G.out[0] ? 0 : d), z = G.z + (G.out[1] ? 0 : d), i = x + z * W;
+    if (x < W && z < D && dist[i] < 0) { dist[i] = 0; ys[i] = world.ground[x + z * world.W] + 1; todo.push(i); }
   }
   for (let h = 0; h < todo.length; h++) {
-    const i = todo[h], x = i % SIZE, z = (i - x) / SIZE;
+    const i = todo[h], x = i % W, z = (i - x) / W;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx, nz = z + dz, j = nx + nz * SIZE;
-      if (nx < 0 || nz < 0 || nx >= SIZE || nz >= SIZE || dist[j] >= 0 || !inLab(nx, nz)) continue;
+      const nx = x + dx, nz = z + dz, j = nx + nz * W;
+      if (nx < 0 || nz < 0 || nx >= W || nz >= D || dist[j] >= 0 || !inLab(nx, nz)) continue;
       const y = stand(nx, nz, ys[i]);
       if (y == null) continue;
       dist[j] = dist[i] + 1; ys[j] = y; todo.push(j);
     }
   }
-  return (world.labFlow = { dist });
+  return (world.labFlow = { dist, W, D });
 }
 export function aroundLab(p, x, z, world = null) {
   if (inLab(Math.floor(x), Math.floor(z))) return { x, z };
   if (inLab(Math.floor(p.x), Math.floor(p.z))) {
     const out = g => ({ x: g.x + 0.5 + g.out[0] * 3, z: g.z + 0.5 + g.out[1] * 3 });
-    const F = world?.get && world.ground ? labFlow(world) : null, at = (cx, cz) => (F && cx >= 0 && cz >= 0 && cx < SIZE && cz < SIZE ? F.dist[cx + cz * SIZE] : -1);
+    const F = world?.get && world.ground ? labFlow(world) : null, at = (cx, cz) => (F && cx >= 0 && cz >= 0 && cx < F.W && cz < F.D ? F.dist[cx + cz * F.W] : -1);
     let cx = Math.floor(p.x), cz = Math.floor(p.z);
     if (at(cx, cz) > 0) { // downhill on the flow for a few cells: the arrow points along the way out
       for (let k = 0; k < 4; k++) {

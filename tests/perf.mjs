@@ -190,7 +190,21 @@ async function measureDream(profile) {
       stop4 = true;
       fpsFair = Math.round(n4 / ((performance.now() - t3) / 1000) * 100) / 100;
     }
-    return { label, chunks, verts, gpuMB: Math.round((verts * 32 + idx * 4) / 1048576), calls, fps, fpsMist, fpsStadium, fpsFair };
+    let fpsPractice; // overnight 2026-12-05 (A1): Wobbleland's practice places (the Practice Book's entrance; before it, the old Practice Pages' middle)
+    if (w.wobble) {
+      const B = await import('/src/practicebook.js').catch(() => null);
+      const at = B ? B.BOOK.entry : [100.5, 11, 100.5];
+      const put5 = () => { p.pos.set(at[0], at[1], at[2]); p.vel.set(0, 0, 0); p.yaw = Math.PI; p.pitch = -0.15; };
+      put5();
+      await new Promise(r => setTimeout(r, 1500));
+      let n5 = 0, stop5 = false; const t4 = performance.now();
+      const tick5 = () => { put5(); n5++; if (!stop5) requestAnimationFrame(tick5); };
+      requestAnimationFrame(tick5);
+      await new Promise(r => setTimeout(r, 8000));
+      stop5 = true;
+      fpsPractice = Math.round(n5 / ((performance.now() - t4) / 1000) * 100) / 100;
+    }
+    return { label, chunks, verts, gpuMB: Math.round((verts * 32 + idx * 4) / 1048576), calls, fps, fpsMist, fpsStadium, fpsFair, fpsPractice };
   }, [label, setup]);
   const main = await page.evaluate(async () => {
     const g = window.pokecraft, { World } = await import('/src/world.js');
@@ -283,7 +297,7 @@ if (DREAM) {
     const m = (k, sub) => med(list.map(r => r[k][sub]));
     const calls = (k, sub) => med(list.map(r => r[k].calls[sub]));
     console.log(`MEDIAN ${profile} (${runs} runs) main: ` + JSON.stringify({ genMeshMs: m('main', 'genMs') + m('main', 'meshMs'), chunks: m('main', 'chunks'), verts: m('main', 'verts'), gpuMB: m('main', 'gpuMB'), callsN: calls('main', 'N'), callsE: calls('main', 'E'), callsS: calls('main', 'S'), callsW: calls('main', 'W'), fps: m('main', 'fps') }));
-    console.log(`MEDIAN ${profile} (${runs} runs) dream ${JSON.stringify(list[0].enter.size)}: ` + JSON.stringify({ enterMs: m('enter', 'enterMs'), genMeshMs: m('enter', 'genMs') + m('enter', 'meshMs'), chunks: m('dream', 'chunks'), verts: m('dream', 'verts'), gpuMB: m('dream', 'gpuMB'), callsN: calls('dream', 'N'), callsE: calls('dream', 'E'), callsS: calls('dream', 'S'), callsW: calls('dream', 'W'), callsTall: calls('dream', 'tall'), callsMist: calls('dream', 'mist'), callsInk: calls('dream', 'ink'), callsDawn: calls('dream', 'dawn'), fps: m('dream', 'fps'), fpsMist: m('dream', 'fpsMist'), callsStW: calls('dream', 'stW'), callsStE: calls('dream', 'stE'), callsStCourt: calls('dream', 'stCourt'), callsStTunnel: calls('dream', 'stTunnel'), fpsStadium: m('dream', 'fpsStadium'), callsFairArch: calls('dream', 'fairArch'), callsFairArena: calls('dream', 'fairArena'), callsFairCarousel: calls('dream', 'fairCarousel'), callsFairStage: calls('dream', 'fairStage'), fpsFair: m('dream', 'fpsFair') }));
+    console.log(`MEDIAN ${profile} (${runs} runs) dream ${JSON.stringify(list[0].enter.size)}: ` + JSON.stringify({ enterMs: m('enter', 'enterMs'), genMeshMs: m('enter', 'genMs') + m('enter', 'meshMs'), chunks: m('dream', 'chunks'), verts: m('dream', 'verts'), gpuMB: m('dream', 'gpuMB'), callsN: calls('dream', 'N'), callsE: calls('dream', 'E'), callsS: calls('dream', 'S'), callsW: calls('dream', 'W'), callsTall: calls('dream', 'tall'), callsMist: calls('dream', 'mist'), callsInk: calls('dream', 'ink'), callsDawn: calls('dream', 'dawn'), fps: m('dream', 'fps'), fpsMist: m('dream', 'fpsMist'), callsStW: calls('dream', 'stW'), callsStE: calls('dream', 'stE'), callsStCourt: calls('dream', 'stCourt'), callsStTunnel: calls('dream', 'stTunnel'), fpsStadium: m('dream', 'fpsStadium'), callsFairArch: calls('dream', 'fairArch'), callsFairArena: calls('dream', 'fairArena'), callsFairCarousel: calls('dream', 'fairCarousel'), callsFairStage: calls('dream', 'fairStage'), fpsFair: m('dream', 'fpsFair'), fpsPractice: m('dream', 'fpsPractice') }));
   }
   await browser.close();
   server.close();

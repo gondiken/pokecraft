@@ -16,37 +16,33 @@
 import { B } from './blocks.js';
 import { LiveCells } from './livecells.js';
 import { SLUICE, buildSluice, SluiceRun } from './sluice.js'; // step D: the Swim place
-import { FLATS, earthLand, EarthRun } from './earthworks.js'; // step D's second pair: Dig and Push
-import { FLATS2, fireIceLand, FireIceRun } from './fireice.js'; // step D's third pair: Burn and Freeze
-import { FLATS3, slipLand, SlipRun } from './slipthrough.js'; // step D's fourth pair: Squeeze and Pass through
-import { FLATS4, zapSprintLand, ZapSprintRun } from './zapsprint.js'; // step D (night 2026-11-29/30): Zap and Sprint
-import { FLATS5, growHealLand, GrowHealRun } from './growheal.js'; // step D (night 2026-11-29/30): Heal (Grow was taken out, owner 2026-12-05)
-import { FLATS6, sneakSenseLand, SneakSenseRun } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense
-import { FLATS7, liftRewindLand, LiftRewindRun } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
-import { FLATS8, charmLand, CharmRun } from './charm.js'; // step D (night 2026-11-29/30): Charm
+import { earthLand, EarthRun } from './earthworks.js'; // step D's second pair: Dig and Push
+import { fireIceLand, FireIceRun } from './fireice.js'; // step D's third pair: Burn and Freeze
+import { slipLand, SlipRun } from './slipthrough.js'; // step D's fourth pair: Squeeze and Pass through
+import { zapSprintLand, ZapSprintRun } from './zapsprint.js'; // step D (night 2026-11-29/30): Zap and Sprint
+import { growHealLand, GrowHealRun } from './growheal.js'; // step D (night 2026-11-29/30): Heal (Grow was taken out, owner 2026-12-05)
+import { sneakSenseLand, SneakSenseRun } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense
+import { liftRewindLand, LiftRewindRun } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
+import { charmLand, CharmRun } from './charm.js'; // step D (night 2026-11-29/30): Charm
 import { burrowLand, BurrowRun } from './burrowrun.js'; // owner 2026-12-05: the Burrow Run, Dig's deeper place in Root Run's place
 import { giantLand, GiantRun } from './hurtgiant.js'; // owner 2026-12-05: Heal's two places: the Hurt Giant
 import { marshLand, MarshRun } from './inkmarsh.js'; // and the Ink Marsh (both on Glowcap Caves' hilltop)
+import { placed } from './practicebook.js'; // overnight 2026-12-05: the ability places are in the Practice Book (one origin per place)
 
-export const SHAFT = {
+export const SHAFT = placed('driptower', [140, 112], {
   x: 140, z: 112,             // the shaft's cell; the tower is the 5 x 5 round it
   floor: 11, roof: 26,        // the shaft is air from `floor` to roof - 1; the roof block at `roof` (you stand on it at roof + 1)
   nooks: [15, 19, 23],        // each nook's floor height (you stand in it at that y), on the east side (x + 1)
   every: 3.4, fall: 8,        // a drip every `every` s, falling `fall` blocks a second
   r: 0.35,                    // a drip's half width
-};
+}, { skip: ['nooks'] });
 // The natural spots: crags (Climb) and clouds (Fly). x, z = the north-west corner (a crag: w x d, h tall over the ground there) or the
 // middle (a cloud: radius r, its top `lift` over the ground). Each gets a chest on top. Placed clear of every patch's ring.
-export const SPOTS = [
-  { id: 'crag1', kind: 'crag', needs: 'climb', x: 80, z: 112, w: 6, d: 6, h: 18 },
-  { id: 'crag2', kind: 'crag', needs: 'climb', x: 100, z: 86, w: 5, d: 5, h: 19 },
-  { id: 'crag3', kind: 'crag', needs: 'climb', x: 20, z: 30, w: 5, d: 5, h: 18 },    // (Bumpy Hills' far north-west)
-  { id: 'cloud1', kind: 'cloud', needs: 'fly', x: 104, z: 120, r: 2, lift: 5 },
-  { id: 'cloud2', kind: 'cloud', needs: 'fly', x: 88, z: 94, r: 2, lift: 5 },
-  { id: 'cloud3', kind: 'cloud', needs: 'fly', x: 200, z: 30, r: 2, lift: 5 },     // (Bumpy Hills' far north-east)
+export const SPOTS = [ // (overnight 2026-12-05: one crag and one cloud in the Practice Book; crags 2-3 and clouds 2-3 went with the old Practice Pages)
+  placed('crag1', [80, 112], { id: 'crag1', kind: 'crag', needs: 'climb', x: 80, z: 112, w: 6, d: 6, h: 18 }),
+  placed('cloud1', [104, 120], { id: 'cloud1', kind: 'cloud', needs: 'fly', x: 104, z: 120, r: 2, lift: 5 }),
   { id: 'cloud4', kind: 'cloud', needs: 'fly', x: 30, z: 140, r: 2, lift: 5 },     // (over Slippy Lake's ice, between its patches)
-];
-// a spot's cells: [[x, y, z, id]] on ground height `g` (the top block's y), and its top (where you stand on it)
+];// a spot's cells: [[x, y, z, id]] on ground height `g` (the top block's y), and its top (where you stand on it)
 export function spotCells(q, g) {
   const out = [];
   if (q.kind === 'crag') {
@@ -68,20 +64,6 @@ export const NEED_PLACES = [
   { id: 'sluice', needs: 'swim', box: { x0: SLUICE.pond.x0 - 3, x1: SLUICE.grotto.x1 + 1, y0: 4, y1: 16, z0: SLUICE.pond.z0 - 2, z1: SLUICE.grotto.z1 } },
   { id: 'driptower', needs: 'climb', box: { x0: SHAFT.x - 6, x1: SHAFT.x + 6, y0: SHAFT.floor - 2, y1: SHAFT.roof + 1, z0: SHAFT.z - 6, z1: SHAFT.z + 7 } },
 ];
-export const AREA = { x0: 72, x1: 150, z0: 80, z1: 133, edge: 6 }; // flattened to the plain ground (heightAt), the edge eases into the hills
-
-// How flat the area makes (x, z): 1 inside, easing to 0 over AREA.edge outside it (wobbleland.js heightAt).
-const BOXES = [AREA, ...FLATS, ...FLATS2, ...FLATS3, ...FLATS4, ...FLATS5, ...FLATS6, ...FLATS7, ...FLATS8]; // (the Dig and Push places' flat ground too, earthworks.js FLATS)
-export function areaFlat(x, z) {
-  let best = 0;
-  for (const A of BOXES) {
-    const dx = Math.max(A.x0 - x, 0, x - A.x1), dz = Math.max(A.z0 - z, 0, z - A.z1), d = Math.hypot(dx, dz);
-    if (d <= 0) return 1;
-    const k = Math.min(1, d / (A.edge ?? AREA.edge));
-    best = Math.max(best, 1 - k * k * (3 - 2 * k));
-  }
-  return best;
-}
 // The drips in the shaft at time t: their heights (bottom of the blob), newest first.
 export function dripsAt(t) {
   const S = SHAFT, out = [], top = S.roof - 0.4, len = (top - S.floor) / S.fall;

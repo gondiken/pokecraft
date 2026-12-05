@@ -20,15 +20,16 @@
 //   door that opens only from inside.
 import { B } from './blocks.js';
 import { aimAt, thingAt } from './things.js';
+import { placed } from './practicebook.js'; // (overnight 2026-12-05: in the Practice Book; the layout below is relative to the hill's corner)
 
 // x0..x1, z0..z1: the hill (its way on a lattice of nodes 2 apart from (lx, lz), node (i, j) at x lx + 2i, z lz + 2j; the cells are one wide
 // and two tall at the floor, ground + 1); crumble: how long a dig takes; fill: a dug block fills in again this long after it opened (it
 // trickles in the last `warn` s); spoil: a scribble's cave-in; the chest room x 65..71, z 45..47 (2 tall, a glass skylight over its middle),
 // its back door (north wall), where you start (and are puffed back to); reach: how far the big button digs
-export const BURROW = {
+export const BURROW = placed('burrowrun', [61, 44], {
   id: 'burrowrun', x0: 61, x1: 75, z0: 44, z1: 68, lx: 62, lz: 49, crumble: 0.3, fill: 2.6, warn: 0.9, spoil: 0.6, reach: 6,
   room: { x0: 65, x1: 71, z0: 45, z1: 47 }, chest: [68, 46], door: [68, 44], start: [68.5, 70.5],
-};
+}, { xs: ['lx'], zs: ['lz'], xz: ['chest', 'door', 'start'] });
 export const EARTH = B.DIRT; // (the way's soft earth; the hill round it is stone)
 // The way on as lattice nodes (from the node behind the entrance, (3, 9), to the node in front of the chest room, (3, 0)) and the dead ends:
 // one block of earth beside a fork node, toward `to` (a scribble curls out of it). Forks: (3, 8) three ways (straight on and right: dead),

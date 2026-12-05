@@ -18,34 +18,27 @@
 import { B } from './blocks.js';
 import { thingAt } from './things.js';
 import { WaysHelp } from './wayshelp.js';
+import { placed } from './practicebook.js'; // (overnight 2026-12-05: the places are in the Practice Book; each keeps its layout round its own anchor)
 
 export const PROP = B.HOUSE_PROP; // (a bramble or the frozen falls: solid, never drawn; models show them)
-export const THICKETS = [{ id: 'thicket1', x: 66, z: 76 }, { id: 'thicket2', x: 156, z: 74 }, { id: 'thicket3', x: 60, z: 2 }]; // hedge huts 5 x 5, the door south
+export const THICKETS = [placed('thicket1', [66, 76], { id: 'thicket1', x: 66, z: 76 })]; // hedge huts 5 x 5, the door south (overnight 2026-12-05: thickets 2-3 went with the old Practice Pages)
 export const ICE_HUTS = [{ id: 'icehut1', x: 4, z: 138 }, { id: 'icehut2', x: 24, z: 73 }]; // snow huts 5 x 5, the door east
 export const RAPIDS = [ // a stream in a stone tunnel running south (out of the mouth at z1) from its spring at z0; the chest on a ledge at the spring
-  { id: 'rapids1', x: 8, z0: 40, z1: 54 }, { id: 'rapids2', x: 196, z0: 46, z1: 60 },
+  placed('rapids1', [8, 40], { id: 'rapids1', x: 8, z0: 40, z1: 54 }), // (rapids2 went with the old Practice Pages)
 ];
 export const RAPID = { speed: 12, deep: 2, air: 2 }; // blocks a second (a Swim creature sprinting at the top makes 10.5, diving 10.5 with kicks: never)
-export const TUNNEL = { x0: 140, x1: 160, z: 16, plugs: [143, 146, 149, 152, 155] }; // the hedge tunnel runs east from its mouth at x0; plugs at those x; the chest room after x1
+export const TUNNEL = placed('tunnel', [140, 16], { x0: 140, x1: 160, z: 16, plugs: [143, 146, 149, 152, 155] }, { xs: ['plugs'] }); // the hedge tunnel runs east from its mouth at x0; plugs at those x; the chest room after x1
 export const WIND = { calm: 0.6, min: 2.8, max: 3.6, burn: 1.0 }; // a calm, then a blow of min..max s, the blows taking turns in and out; a plug takes `burn` s to burn through (a wind blowing at you meanwhile blows it back)
 // How the wind is SHOWN (owner 2026-11-29: "the thorns push me back on the third one", nobody saw the wind turn): `n` leaves + streaks
 // racing through the tunnel and `out` blocks beyond its mouth, `leaves` of them leaves; speeds; the sock flaps hard `warn` s before the
 // wind stops blowing in; a backfire is a ball of fire rolling back to the mouth for `roll` s, then the puff
 export const WIND_LOOK = { n: 52, leaves: 30, out: 6, leaf: 9, streak: 16, warn: 0.8, roll: 0.6 };
-export const FALLS = { x: 40, z: 4, w: 7, d: 5, h: 18, fx: 43, hold: 8, melt: 0.12 }; // the ice cliff (w x d, h tall), the falls down its south face at x fx; frozen for `hold` s, then a row melts every `melt` s from the top
+export const FALLS = placed('falls', [40, 4], { x: 40, z: 4, w: 7, d: 5, h: 18, fx: 43, hold: 8, melt: 0.12 }, { xs: ['fx'] }); // the ice cliff (w x d, h tall), the falls down its south face at x fx; frozen for `hold` s, then a row melts every `melt` s from the top
 export const FREEZE = { r: 2.2, thaw: 25, far: 22 }; // freezing water: the top within r of where you look; it thaws after `thaw` s or when you are `far` away
 export const BURN = { regrow: 18 };
 // owner 2026-11-29: fire melts any ice on water into a hole (`r` round where you aim), which freezes over again after `refreeze` s (never
 // round you); thick ice (no water under it: a cliff, a tower's shell, a chute) only steams
 export const MELT = { r: 1.2, refreeze: 8 }; // burnt brambles and melted ice grow back when you are this far away
-// The flat ground under the places (wayland.js areaFlat)
-export const FLATS2 = [
-  ...THICKETS.map(t => ({ x0: t.x - 3, x1: t.x + 7, z0: t.z - 3, z1: t.z + 8 })),
-  { x0: TUNNEL.x0 - 6, x1: TUNNEL.x1 + 6, z0: TUNNEL.z - 6, z1: TUNNEL.z + 6 },
-  ...RAPIDS.map(r => ({ x0: r.x - 5, x1: r.x + 7, z0: r.z0 - 3, z1: r.z1 + 7 })),
-  { x0: FALLS.x - 4, x1: FALLS.x + FALLS.w + 3, z0: FALLS.z - 3, z1: FALLS.z + FALLS.d + 8 },
-];
-
 const hash = n => { let h = (n * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return h >>> 0; };
 // The wind in the tunnel at time t: +1 = blowing in (east, away from you as you go in), -1 = out (at you), 0 = calm. A cycle: calm, blow,
 // calm, blow, each blow's way and length from the cycle's number (the same on every device).

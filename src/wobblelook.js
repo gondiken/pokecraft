@@ -15,6 +15,7 @@ import { GROUND } from './groundrules.js'; // Glowcap Caves: how far your light 
 import { SPECIES } from './species.js';
 import { B } from './blocks.js';
 import { createWobbleSky } from './wobblesky.js'; // C3: a child's sky
+import { PRACTICED } from './practicebook.js'; // overnight 2026-12-05: the first walk out of the Practice Book
 
 export const WOBBLE_LOOK = {
   curl: true,          // the curling horizon: the one on/off switch
@@ -38,7 +39,9 @@ export const WOBBLE_LOOK = {
 };
 export const curlLift = d => (WOBBLE_LOOK.curl ? WOBBLE_LOOK.curlK * Math.max(0, d - WOBBLE_LOOK.curlFrom) ** 2 : 0);
 
-export const LAB_WORDS = { in: "📓 The Practice Pages! Try your creatures' abilities here.", out: '🖍️ Back in Wobbleland.' };
+export const LAB_WORDS = { in: "📓 The Practice Book! Try your creatures' abilities here.", out: '🖍️ Back in Wobbleland.',
+  first: "📓 The Practice Book! Try your creatures' abilities, then out the big gate to Inkpot Camp.", // (overnight 2026-12-05: a first-timer arrives here)
+  done: '🖍️ Off you go! Inkpot Camp is just north. The Practice Book is always open.' };
 export function createWobbleLook(game, { materials, scene, camera }) {
   let lastHere = null, toldLab = -1e9, clock = 0;
   const N = PAGE.W / WOBBLE_LOOK.cell, ND = PAGE.D / WOBBLE_LOOK.cell, data = new Uint8Array(N * ND * 4); // (N texels a row, ND rows)
@@ -67,7 +70,7 @@ export function createWobbleLook(game, { materials, scene, camera }) {
   function paint() {
     const keys = new Set(game.beaten || []);
     const bright = new Set(PATCHES.filter(p => p.last && keys.has(patchKey(p.id))).map(p => p.region));
-    bright.add('lab'); // owner 2026-12-05: the Practice Pages are in colour (the Scribble never got there): one look says it is another place // a region whose knot is cleared is all in colour
+    bright.add('lab'); // owner 2026-12-05: the Practice Book is in colour (the Scribble never got there): one look says it is another place // a region whose knot is cleared is all in colour
     const river = []; // the floating river is always in colour (a child must see it is water to step in)
     for (let z = RIVER_UP.z1; z <= RIVER_UP.z0; z += 4) river.push([(RIVER_UP.x0 + RIVER_UP.x1 + 1) / 2, z, 4]);
     for (const c of [...CHUTES, ...LEADS]) for (let z = Math.min(c.z0, c.z1); z <= Math.max(c.z0, c.z1); z += 4) river.push([(c.x0 + c.x1 + 1) / 2, z, 3.5]); // (Slippy Lake's chutes and leads too)
@@ -115,7 +118,7 @@ export function createWobbleLook(game, { materials, scene, camera }) {
     reset(w) {
       if (active && !w?.realm?.look?.wobble) game.ui?.setScore?.(null); // leaving: the meter goes
       world = w; active = !!w?.realm?.look?.wobble;
-      setDefine(active); floods = []; sig = ''; splats = [];
+      setDefine(active); floods = []; sig = ''; splats = []; lastHere = null; // (a new visit: the Practice Book's first-timer words again)
       sky?.dispose(); sky = null;
       if (active && WOBBLE_LOOK.sky) sky = createWobbleSky(scene);
       uniforms();
@@ -152,9 +155,15 @@ export function createWobbleLook(game, { materials, scene, camera }) {
       sky?.update(dt, camera);
       const here = game.player ? regionAt(game.player.pos.x, game.player.pos.z) : 'meadow';
       if (REGIONS[here]?.soon && !game.toldOnce?.has(`wobble-${here}`)) { game.toldOnce?.add(`wobble-${here}`); game.ui?.toast(`🧙 ${REGIONS[here].name} is still being drawn. Coming soon!`); }
-      // owner 2026-12-05: the Practice Pages (the ability places' fenced corner) say so as you walk in through a gate, at most once a minute
-      if (here !== lastHere && (here === 'lab' || lastHere === 'lab') && lastHere && (here !== 'lab' || clock - toldLab > 60)) {
-        if (here === 'lab') { toldLab = clock; game.ui?.toast?.(LAB_WORDS.in); } else game.ui?.toast?.(LAB_WORDS.out);
+      // owner 2026-12-05: the Practice Book (the ability places' fenced book) says so as you walk in through a gate, at most once a minute
+      // Overnight 2026-12-05: a first-timer arrives inside the Practice Book (realms.js REALMS.wobble `arrival`); walking out of it the
+      // first time saves PRACTICED (from then on you arrive at Inkpot Camp)
+      const practiced = (game.beaten || []).includes(PRACTICED);
+      if (here === 'lab' && lastHere == null && !practiced) { toldLab = clock; game.ui?.toast?.(LAB_WORDS.first); }
+      else if (here !== lastHere && (here === 'lab' || lastHere === 'lab') && lastHere && (here !== 'lab' || clock - toldLab > 60)) {
+        if (here === 'lab') { toldLab = clock; game.ui?.toast?.(LAB_WORDS.in); }
+        else if (!practiced && game.beaten) { game.beaten.push(PRACTICED); game.save?.(true); game.ui?.toast?.(LAB_WORDS.done); }
+        else game.ui?.toast?.(LAB_WORDS.out);
       }
       lastHere = here; clock += dt;
       const reg = REGIONS[here]?.soon ? 'meadow' : here, m = regionState(game.beaten, reg); // the region's meter (step 6): the one you are in
