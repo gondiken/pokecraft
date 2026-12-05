@@ -15,7 +15,6 @@ import { SPECIES, nameOf, buildModel, animateModel, disposeModel } from './speci
 import { RIDE, fitRide } from './riding.js';
 import { sketchModel } from './sketch.js';
 import { sound } from './sound.js';
-import { PREVIEW } from './comingsoon.js';
 import { BODY, bodyOf, bodyStep, tightAt } from './creatureways.js';
 import { abilitiesOf } from './abilities.js';
 import { placeAt, needOf, swapTo, NeedHints } from './abilityplaces.js'; // step C: a place that needs an ability
@@ -39,7 +38,7 @@ export function createBeing(game, { scene }) {
   let jumped = null; // (the place where Swap already jumped to a creature that can)
   const tmp = { a: new THREE.Vector3(), b: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4() };
   const squad = () => (game.party || []).filter(c => c && SPECIES[c.species]).filter(c => squadOf([c]).length).slice(0, BODY.squad); // (the fight's three)
-  const here = () => PREVIEW && !!game.started && !!game.world?.realm?.be;
+  const here = () => !!game.started && !!game.world?.realm?.be; // (owner 2026-12-05: open for everyone, no ?preview)
   const toast = s => game.ui?.toast(s);
 
   const being = {
@@ -144,7 +143,7 @@ export function createBeing(game, { scene }) {
       tight = tightAt(game.world, p.pos) || game.player.climbing && !roomBehind(p);
       const behind = view === 'behind' && !tight;
       if (model) {
-        model.visible = behind && !fighting; // (in a fight scribble.js draws it)
+        model.visible = behind && !fighting && !game.selfParts?.hide?.hidden; // (in a fight scribble.js draws it; hidden (Hide!, selfpieces.js) it is a block)
         // climbing (owner 2026-11-14: "awkward to see the same character just moving vertically up near the wall"; 2026-11-15 night: from
         // behind it read as a flat slab): it turns to face the wall and leans into it, and four paws in its own colour grip the wall at
         // its sides, the two diagonal pairs reaching up in turn (left hand + right foot, then the others) in step with the climb; it sways

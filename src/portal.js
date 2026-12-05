@@ -9,7 +9,7 @@ import { PICTURE_WORLDS, FRAME_WORLDS, STAR_WORLDS, fullName } from './picturewo
 /* ==== Wizard ==== */
 import { bridgeDone, stoneAsleep } from './pictureworlds.js'; // wave 19: the bridge needs only the stars of the open worlds
 import { towerOpen, towerStand, WORDS as WIZ, starCount } from './wizardtower.js';
-import { worldOpen, PREVIEW } from './comingsoon.js';
+import { worldOpen } from './comingsoon.js';
 import { paperDoor, PAPER_WORDS } from './wobbleland.js'; // chapter 3: the Paper Door to Wobbleland (?preview, the Wizard's Ally only)
 import { sound } from './sound.js';
 /* ==== end of Wizard ==== */
@@ -472,7 +472,7 @@ function towerDoor(game, b) {
   return !!wz && !!b && wz.door.some(c => c[0] === b.x && c[1] === b.y && c[2] === b.z) && worldOpen('wizard');
 }
 // chapter 3: the Paper Door shows only with ?preview and only for the Wizard's Ally (and only where Wobbleland is registered)
-function paperOpen(game) { return PREVIEW && !!game.studio?.ally; }
+function paperOpen(game) { return !!game.studio?.ally; } // (owner 2026-12-05: chapter 3 open for everyone, no ?preview)
 function isPaperDoor(game, b) {
   if (!b || game.place === 'main' || !paperOpen(game)) return false;
   const pd = paperDoor(game.world);

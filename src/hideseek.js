@@ -364,11 +364,13 @@ export function createHideSeek(game) {
 
     prompt(avatar, how) {
       if (!s || avatar.id !== s.partner) return null;
+      if (avatar.body?.d && role() === 'seeker') return ''; // (chapter 3: a hider who is a block (Hide!) is not named by the crosshair: E still finds them)
       return role() === 'seeker' && s.phase === 'seek' ? `${avatar.name} · ${how} to find them!` : `Hide and seek with ${avatar.name}`;
     },
 
     action(avatar) {
       if (!s || avatar.id !== s.partner) return null;
+      if (avatar.body?.d && role() === 'seeker') return null; // (the button says nothing new: a hidden block)
       return role() === 'seeker' && s.phase === 'seek' ? 'Found you!' : '';
     },
 

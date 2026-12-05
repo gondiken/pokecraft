@@ -10,6 +10,7 @@ import { rideSpecies, fitRide } from './riding.js';
 import { WORLD_W, WORLD_D } from './world.js';
 import { realtimeChannel } from './cloud.js';
 import { realmOf } from './realms.js'; // T31
+import { FriendBody, cleanBe, beOf } from './friendbody.js'; // chapter 3: a friend who is their creature is drawn as it
 import { FRAMES } from './gravity.js'; // Cube Planets: a friend's avatar stands on its own face
 const FRAME_Q = FRAMES.map(({ m }) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1)));
 const YAW_Q = new THREE.Quaternion(), Y_AXIS = new THREE.Vector3(0, 1, 0);
@@ -105,6 +106,8 @@ class Avatar {
     this.rideFit = null;
     this.rideSpecies = null;
     this.isDueling = false;
+    this.body = new FriendBody(scene); // chapter 3 (friendbody.js): being their creature in Wobbleland
+    this.beInfo = null;
     this.inGame = false; // a game for two with you (friendgames.js): no lead creature trotting behind them (owner 2026-11-28)
     this.heard = 0;
     this.t = 0;
@@ -120,6 +123,7 @@ class Avatar {
     if (info.lead !== this.leadSpecies || String(leadPaint) !== String(this.leadPaint)) this.setLead(info.lead, leadPaint);
     const r = rideSpecies(info.ride);
     if (r !== this.rideSpecies) this.setRide(r);
+    this.beInfo = cleanBe(info.be); // chapter 3: [species, paint, hideBlock, rewinding] (old games send none)
   }
 
   // The lead creature hides while this player is in a battle with you (their creature is out).
@@ -159,6 +163,7 @@ class Avatar {
     const before = this.pos.clone();
     this.pos.lerp(this.target, Math.min(1, dt * 10));
     const moving = before.distanceTo(this.pos) / Math.max(dt, 1e-3) > 0.5;
+    this.moving = moving;
     this.model.position.copy(this.pos);
     // Players' cameras face -Z at yaw 0, but people models face +Z.
     this.model.rotation.set(0, this.yaw + Math.PI, 0); // (set all three: an avatar back from a sideways face stands up again)
@@ -194,6 +199,16 @@ class Avatar {
     this.model.visible = this.here && !this.unseen; // T31: a player in another place is not drawn (T30: nor a hider in the head start)
     if (!this.here) { if (this.lead) this.lead.visible = false; if (this.rideModel) this.rideModel.visible = false; }
     else { if (this.rideModel) this.rideModel.visible = true; if (this.lead && !this.hiding) this.lead.visible = !this.isDueling && !this.inGame && !this.rideModel; }
+    // chapter 3 (friendbody.js): being their creature, they are drawn as it (their person's parts hidden, the name tag over the creature; no
+    // tag at all while they hide as a block), no lead creature trotting behind
+    this.body.set(this.beInfo, world);
+    const asBody = this.body.tick(dt, this, world, this.viewer);
+    if (asBody || this.wasBody) {
+      for (const c of this.model.children) if (c !== this.tag) c.visible = !asBody;
+      this.tag.position.y = asBody ? this.body.top() : 2.35;
+      if (asBody) { this.tag.visible = !this.hiding && !this.body.d; if (this.lead) this.lead.visible = false; if (this.rideModel) this.rideModel.visible = false; }
+      this.wasBody = asBody;
+    }
   }
 
   dispose() {
@@ -201,6 +216,7 @@ class Avatar {
     disposeModel(this.model);
     this.setLead(null);
     this.setRide(null);
+    this.body.dispose();
   }
 }
 
@@ -395,7 +411,8 @@ export class Multiplayer {
     this.raycaster.far = maxDist;
     const meshes = [];
     const reach = maxDist + 3;
-    for (const a of this.others.values()) if (a.here && a.pos.distanceToSquared(origin) < reach * reach) a.model.traverse(o => { if (o.isMesh) meshes.push(o); }); // not the name tag sprite
+    const inGame = !!(this.game.hideSeek?.active || this.game.friendGames?.active); // (chapter 3: a friend hidden as a block (Hide!) is only found in a game: the crosshair must not give them away)
+    for (const a of this.others.values()) if (a.here && (inGame || !a.body?.d) && a.pos.distanceToSquared(origin) < reach * reach) a.model.traverse(o => { if (o.isMesh) meshes.push(o); }); // not the name tag sprite
     const hits = this.raycaster.intersectObjects(meshes, false);
     if (!hits.length) return null;
     let o = hits[0].object;
@@ -425,6 +442,7 @@ export class Multiplayer {
       x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), yaw: +g.player.yaw.toFixed(2),
       ride: g.riding?.species ?? g.rideShow ?? null, // T49: a live part may show you riding (the Castle's horse)
       f: g.player.frameNo?.() || undefined, // Cube Planets: the face you stand on (0-23; only off upright, only in a world with gravityAt)
+      be: beOf(g) || undefined, // chapter 3 (friendbody.js): the creature you are in Wobbleland, hidden as a block, rewinding
       lead: g.party.find(c => c.hp > 0)?.species ?? g.party[0]?.species ?? null,
       leadPaint: (g.party.find(c => c.hp > 0) ?? g.party[0])?.paint || undefined, // only when the lead is a designed guardian
       champ: this.role === 'host' && g.champion ? 1 : undefined, // friendgames.js: a trip to the host's Playland
@@ -458,6 +476,7 @@ export class Multiplayer {
     if (this.sendTimer >= SEND_EVERY) { this.sendTimer = 0; this.sendState(); }
     for (const a of [...this.others.values()]) {
       a.here = a.place === (this.game.place || 'main'); // T31
+      a.viewer = this.game.camera?.position ?? null; // (a hidden friend's block blinks toward you)
       a.tick(dt, this.game.world);
       if (a.heard > GONE_AFTER) this.removePlayer(a.id, false);
     }

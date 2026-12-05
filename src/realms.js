@@ -25,7 +25,6 @@ import { mirrorLand, mirrorAim, SIZE as MIRROR_SIZE, ARRIVAL as MIRROR_ARRIVAL }
 import { BUBBLE_SPAWNS } from './species.js'; // the Bubble Well
 import { wizardLand, wizardAim } from './wizardland.js'; // wave 19, the Wizard's Tower
 import { wobbleLand, wobbleAim, SIZE as WOBBLE_SIZE, CAMP as WOBBLE_CAMP, FREED_SPAWNS, freedSpawns } from './wobbleland.js'; // chapter 3, Wobbleland
-import { PREVIEW } from './comingsoon.js';
 
 export const MAIN = 'main';
 export const REALMS = {
@@ -224,10 +223,10 @@ if (worldOpen('wizard')) REALMS.wizard = pictureRealm({ id: 'wizard', name: "Wiz
   guestNote: n => `Follow ${n} when they go into the tower!` });
 /* ==== end of Wizard ==== */
 /* ==== Wobbleland ==== */
-// Chapter 3 (plans/chapter3-world.md, ?preview only): the Wizard's very first drawing, under his tower. Its Paper Door (portal.js) is drawn only
-// for the Wizard's Ally. Not registered at all without ?preview (a save made inside it then loads in the main world). The whole page is a
+// Chapter 3 (plans/chapter3-world.md; open for everyone since 2026-12-05, plans/chapter3-multiplayer.md): the Wizard's very first drawing,
+// under his tower. Its Paper Door (portal.js) is drawn only for the Wizard's Ally. The whole page is a
 // keep (nothing can be built: no realm edits). A lost fight rests you at Inkpot Camp (`lose: 'stay'`, world.rests).
-if (PREVIEW) REALMS.wobble = pictureRealm({ id: 'wobble', locked: false /* chapter 3: its own keep rules */, name: 'Wobbleland', seedSalt: 0x30bb1e, size: [WOBBLE_SIZE, WOBBLE_SIZE], terrain: 'wobbleLand',
+REALMS.wobble = pictureRealm({ id: 'wobble', locked: false /* chapter 3: its own keep rules */, name: 'Wobbleland', seedSalt: 0x30bb1e, size: [WOBBLE_SIZE, WOBBLE_SIZE], terrain: 'wobbleLand',
   arrive: [WOBBLE_CAMP.x, WOBBLE_CAMP.z + 2], arriveYaw: 0, biome: 'wobble', entrance: 'paper', spawns: { wobble: FREED_SPAWNS, wobbleHills: [], wobbleLake: freedSpawns('lake'), wobbleCave: freedSpawns('cave'), cave: [] }, wild: { max: 8, every: 1.5 }, // (owner 2026-11-11: more creatures)
   walk: [B.GRASS, B.SNOW, B.ICE, B.GRAVEL], crewAim: false, be: true /* chapter 3: be your creature here (being.js) */, zoneNames: { wobble: 'Wobbleland · Puddle Meadow', wobbleHills: 'Wobbleland · Bumpy Hills', wobbleLake: 'Wobbleland · Slippy Lake', wobbleCave: 'Wobbleland · Glowcap Caves' }, // B (owner 2026-11-11): riding and flying allowed
   look: { sky: 0xfff3c4, fog: [60, 190], time: null, weather: false, light: 1, still: true, stars: false, wobble: true },

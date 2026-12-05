@@ -142,6 +142,6 @@ export class TagGame extends FriendGame {
 addFriendGame({
   id: 'tag', icon: '🏃', name: 'Tag', sub: 'Catch me if you can!',
   ask: name => `${name} wants to play tag! ${name} is IT first.`,
-  whyNot: game => (game.world.gravityAt ? 'Not on the Cube Planets!' : game.being?.can?.() ? 'Not in this land!' : ''),
+  whyNot: game => (game.world.gravityAt ? 'Not on the Cube Planets!' : ''), // (owner 2026-12-05: tag in Wobbleland too, as your creatures: plans/chapter3-multiplayer.md)
   make: (game, s) => new TagGame(game, s),
 });

@@ -30,6 +30,7 @@ import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big 
 import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
 import { nameOf } from './species.js';
+import { SELF_PIECES } from './selfpieces.js'; // owner 2026-12-05: Hide!, Rewind! on yourself, Sense alerts (anywhere in Wobbleland)
 
 export const POT = {
   r: 1.3,          // stand within this of a pot's middle to hop from it
@@ -1992,7 +1993,7 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Beanstalks, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, RootRunLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; Beanstalks before Earthworks: a press at a bean on the ground is about the bean, not the grass under it)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Beanstalks, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, RootRunLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; Beanstalks before Earthworks: a press at a bean on the ground is about the bean, not the grass under it)
 
 export class WobbleLive {
   constructor(game, part) {

@@ -359,6 +359,11 @@ const SOUNDS = {
   // A Clock Tower door opens: two soft bell notes.
   knock: () => notes([196, 180], 0.18, { len: 0.1, type: 'triangle', vol: 0.32 }), // two soft wooden knocks
   doorchime: () => notes([784, 1047], 0.16, { len: 0.35, type: 'sine', vol: 0.22 }),
+  // Chapter 3 (selfpieces.js): Hide! (a soft shh as you blend in), Rewind! on yourself (a falling whoosh with a ticking sparkle), a Sense
+  // alert (a bright double ping as the ring reaches a creature or a friend).
+  hideshh: () => { noise({ freq: 3200, len: 0.25, vol: 0.12, q: 0.6 }); tone(420, { at: 0.05, len: 0.18, vol: 0.12, slide: -160, type: 'triangle' }); },
+  rewindswirl: () => { tone(1200, { len: 0.4, type: 'sine', vol: 0.18, slide: -900 }); notes([1568, 1319, 1175, 1047], 0.07, { len: 0.06, type: 'triangle', vol: 0.12 }); },
+  senseping: () => { tone(1760, { len: 0.08, vol: 0.18 }); tone(2349, { at: 0.08, len: 0.1, vol: 0.14 }); },
   // A camo creature pops out of its disguise.
   popout: () => { noise({ freq: 1500, len: 0.08, vol: 0.25, q: 1 }); tone(300, { len: 0.12, vol: 0.25, slide: 500, type: 'triangle' }); },
   // T19 Firewall Maze: a switch flips the lasers (quick rising blip).
