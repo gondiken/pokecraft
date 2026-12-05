@@ -32,6 +32,9 @@ export default async function ({ browser, base, t }) {
   await touch('touchEnd', []);
   await page.evaluate(() => { const g = window.pokecraft; g.touch.joyId = 999; }); // as if a finger's "up" got lost
   await page.evaluate(() => window.pokecraft.touch.reset());
+  // Turn round first: the first walk may have ended pressed into a tree or a wall corner (the joystick then works but
+  // nobody moves); walking back the way we came is always clear.
+  await page.evaluate(() => { window.pokecraft.player.yaw += Math.PI; });
   const b2 = await page.evaluate(() => ({ x: window.pokecraft.player.pos.x, z: window.pokecraft.player.pos.z }));
   await touch('touchStart', [[joy[0], joy[1], 5]]);
   for (let i = 0; i < 6; i++) { await touch('touchMove', [[joy[0], joy[1] - 60, 5]]); await page.waitForTimeout(100); }
@@ -58,7 +61,14 @@ export default async function ({ browser, base, t }) {
   t.ok(boxes.every((a, i) => boxes.every((b, j) => i === j || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)), 'Action, Place and Jump do not overlap');
   t.ok(u1.pause.h >= 56 && u1.book.h >= 56 && await page.evaluate(() => !document.getElementById('btn-team') && !document.getElementById('btn-blocks') && !document.getElementById('btn-break')), 'top bar: only the menu and Book');
   await page.tap('#btn-act');
-  await page.waitForTimeout(300);
+  // the tap is handled on the game's next frames (1-2 fps under software WebGL): wait for the edit, not a fixed 300 ms
+  await page.waitForFunction(() => window.pokecraft.world.edits.size > 0, null, { timeout: 15000, polling: 100 }).catch(() => {});
+  if (!await page.evaluate(() => window.pokecraft.world.edits.size > 0)) { // the tap came before the game had a block under the crosshair: one more, once it says Break
+    console.log('  (the first tap on the action button broke nothing; tapping again once it says Break)');
+    await page.waitForFunction(() => document.getElementById('btn-act').textContent === 'Break' && !document.getElementById('btn-act').classList.contains('dim'), null, { timeout: 20000 }).catch(() => {});
+    await page.tap('#btn-act');
+    await page.waitForFunction(() => window.pokecraft.world.edits.size > 0, null, { timeout: 15000, polling: 100 }).catch(() => {});
+  }
   t.ok(await page.evaluate(() => window.pokecraft.world.edits.size > 0), 'the action button breaks a block');
   // The sky: Action and Place dim in the same places; a tap on dim Place says why.
   await page.evaluate(() => { window.pokecraft.player.pitch = 1.4; });
@@ -76,9 +86,15 @@ export default async function ({ browser, base, t }) {
   const u3 = await st();
   t.ok(!u3.ride.hidden && u3.ride.text === 'Ride' && u3.ride.x < u3.place.x && u3.ride.y === u3.place.y, 'with a rideable creature the Ride slot appears above the action button, left of Place');
   await page.evaluate(() => { const g = window.pokecraft; g.party.pop(); });
-  await page.evaluate(async () => { const g = window.pokecraft; g.touch.setButtons({ ...g.touch.cur(), sky: true }); });
-  const u4 = await st();
-  t.ok(u4.down.hidden && u4.jump.text === 'Up' && u4.jump.x === u1.jump.x && u4.jump.y === u1.jump.y, 'flying: Jump says Up in the same place; no Down button (owner 2026-11-09: let go of Up to float down)');
+  // Set and read in ONE task: the game calls setButtons every frame from what the player really does (not flying here),
+  // so a frame between two evaluates put "Jump" back before the read (that is why this check failed).
+  const u4 = await page.evaluate(() => {
+    const g = window.pokecraft;
+    g.touch.setButtons({ ...g.touch.cur(), sky: true });
+    const r = id => { const e = document.getElementById(id), b = e.getBoundingClientRect(); return { dim: e.classList.contains('dim'), hidden: getComputedStyle(e).display === 'none', text: e.textContent, x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) }; };
+    return { jump: r('btn-jump'), down: r('btn-down') };
+  });
+  t.ok(u4.down.hidden && u4.jump.text === 'Up' && u4.jump.x === u1.jump.x && u4.jump.y === u1.jump.y, `flying: Jump says Up in the same place; no Down button (owner 2026-11-09: let go of Up to float down) ${JSON.stringify(u4.jump)}`);
   await page.screenshot({ path: new URL('../screenshots/t39-after-ipad-fly-buttons.png', import.meta.url).pathname });
   await page.evaluate(() => { const g = window.pokecraft; g.touch.setButtons({ ...g.touch.cur(), sky: false }); });
   await page.tap('#party-mini');
