@@ -1,7 +1,8 @@
 // Chapter 3 (owner 2026-12-05): the pure rules of the abilities that act on YOU (src/selfabilities.js): Hide, Rewind, Sense alerts.
 // node tests/selfcheck.mjs -> prints problems, exits 1 if any. Also used by the spec `self`.
-import { HIDE, SELF_REWIND, SENSE_ALERT, hideable, pickLook, Hiding, Trail, SenseAlerts, arrowAngle } from '../src/selfabilities.js';
+import { Rewinds, HIDE, SELF_REWIND, SENSE_ALERT, hideable, pickLook, Hiding, Trail, SenseAlerts, arrowAngle } from '../src/selfabilities.js';
 import { B } from '../src/blocks.js';
+import { HoleSync } from '../src/friendholes.js';
 
 export function selfProblems() {
   const bad = [];
@@ -54,6 +55,25 @@ export function selfProblems() {
   S.step(echo, SENSE_ALERT.show + 1, targets); ok(S.list.size === 0, 'old marks dropped');
   ok(Math.abs(arrowAngle(0, 0, 0, 0, -5)) < 1e-9, 'arrow: straight ahead = up');
   ok(arrowAngle(0, 0, 0, 5, 0) > 1.5, 'arrow: right of you = right');
+  // owner 2026-12-05: Rewind! takes everything near you back too (a trail per thing), at 60 and 20 fps the same 3 s
+  for (const fps of [60, 20]) {
+    const R = new Rewinds(), a = { k: 'a' }, b = { k: 'b' }; let t = 0;
+    for (; t < 5; t += 1 / fps) R.record(t, [{ key: a, x: t * 2, y: 0, z: 0 }, { key: b, x: 0, y: 0, z: -t }]);
+    const n = R.start(t); let end = null;
+    for (let s = t; s < t + 1; s += 1 / fps) { const m = R.at(s); if (m.size) end = m; }
+    ok(n === 2 && Math.abs(end.get(a).x - (t - SELF_REWIND.back) * 2) < 0.5 && Math.abs(end.get(b).z + (t - SELF_REWIND.back)) < 0.3 && !R.busy, `${fps} fps: two creatures go back about 3 s with you (${end.get(a).x.toFixed(2)}, ${end.get(b).z.toFixed(2)})`);
+    for (let s = t + 1; s < t + 1 + SELF_REWIND.keep + 0.5; s += 1 / fps) R.record(s, [{ key: a, x: 0, y: 0, z: 0 }]);
+    ok(R.trails.size === 1, `${fps} fps: a thing gone for ${SELF_REWIND.keep} s is forgotten`);
+  }
+  const F = new Trail(); for (let t = 0; t < 2; t += 0.05) F.push(t, t, 0, 0, 0); F.used = 1.9;
+  ok(!F.ready(2) && F.start(2, true) && F.used === 1.9, "a friend's rewind pulls you back without using up your own wait");
+  // owner 2026-12-05: a friend's dug holes open on your screen and fill again when theirs fill; never yours
+  const cells = new Map(), io = { get: (x, y, z) => cells.get(`${x},${y},${z}`) ?? 1, set: (x, y, z, id) => cells.set(`${x},${y},${z}`, id), ok: (x, y, z) => (cells.get(`${x},${y},${z}`) ?? 1) === 1, mine: (x) => x === 9 };
+  const H = new HoleSync();
+  H.step([[1, 5, 1], [2, 5, 1]], io); const open1 = io.get(1, 5, 1) === 0 && io.get(2, 5, 1) === 0;
+  H.step([[2, 5, 1]], io); const back1 = io.get(1, 5, 1) === 1 && io.get(2, 5, 1) === 0;
+  H.step([[9, 5, 1]], io); cells.set('9,5,1', 0); H.step([], io);
+  ok(open1 && back1 && io.get(2, 5, 1) === 1 && io.get(9, 5, 1) === 0 && H.size === 0, "friends' holes open, fill back when theirs fill, never fill one you dug there too");
   return bad;
 }
 if (import.meta.url === `file://${process.argv[1]}`) {

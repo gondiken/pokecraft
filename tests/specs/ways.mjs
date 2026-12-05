@@ -129,8 +129,8 @@ const need = page => page.evaluate(() => {
     lit: card ? [...c.querySelectorAll('.need-mon.can span')].map(e => e.textContent).join() : '', next: card ? c.querySelector('.need-mon.next span')?.textContent ?? '' : '',
     act: g.touch?.cur?.().act.label ?? document.getElementById('btn-act')?.textContent.trim(), tries: i.needTries, prompt: document.getElementById('prompt')?.textContent ?? '' };
 });
-// walk into a place's box `n` times (from far away), so the place counts n tries
-const tries = async (page, at, n) => { for (let i = 0; i < n; i++) { await put(page, 60.5, 11, 60.5); await frames(page, 2); await put(page, ...at); await frames(page, 3); } };
+// walk into a place's box `n` times (from far away: owner 2026-12-05, a try counts only from at least 4 blocks outside it), so the place counts n tries
+const tries = async (page, at, n, from = [60.5, 11, 60.5]) => { for (let i = 0; i < n; i++) { await put(page, ...from); await frames(page, 2); await put(page, ...at); await frames(page, 3); } };
 const poll = (page, fn) => page.evaluate(src => new Promise(res => { const f = new Function('g', 'return ' + src), t0 = performance.now(); const go = () => { const g = window.pokecraft; let v = null; try { v = f(g); } catch { v = null; } if (v || performance.now() - t0 > 200000) res(v); else requestAnimationFrame(go); }; go(); }), fn);
 const toastLike = (page, re) => page.evaluate(src => new Promise(res => { const r = new RegExp(src, 'i'), t0 = performance.now(), seen = []; const go = () => { const s = [...(window.pokecraft.ui.toastBox?.children || [])].map(e => e.textContent).join(' | '); if (s && !seen.includes(s)) seen.push(s); if (r.test(s) || performance.now() - t0 > 60000) res(seen.join(' | ')); else requestAnimationFrame(go); }; go(); }), re.source); // (waits for a line: the slow test browser may need a while)
 const toasts = page => page.evaluate(() => [...(window.pokecraft.ui.toastBox?.children || [])].map(e => e.textContent).join(' | '));
@@ -148,11 +148,18 @@ export default async function ({ browser, base, t }) {
     const n1 = P.needOf(at, sw.abilities, [sw.abilities, sp.abilities, bw.abilities]), n2 = P.needOf(at, sp.abilities, []), n3 = P.needOf(at, [], [sw.abilities, bw.abilities]);
     t.ok(place.needs === 'climb' && at === place && !off && !n1.has && n1.who.join() === '1' && P.swapTo(n1, 2, 3) === 1 && P.swapTo(n1, null, 3) === 1 && n2.has && !n3.who.length && P.swapTo(n3, 0, 2) === null,
       `a place is one data entry (the Drip Tower needs ${place.needs}); Scalewing: not it, Sproutle lit, Swap goes straight to Sproutle; nobody: no shortcut`);
+    // owner 2026-12-05 ("the rule for showing these should be stricter"): only real tries count
+    const PL = W.NEED_PLACES, inside = { x: W.SHAFT.x + 0.5, y: W.SHAFT.floor, z: W.SHAFT.z + 3 }, far = { x: 60, y: 11, z: 60 };
+    const edge = { x: place.box.x1 + 2, y: place.box.y0, z: (place.box.z0 + place.box.z1) / 2 };
     const h = new P.NeedHints(), seen = [];
-    for (let i = 0; i < 3; i++) { h.step(null, false, 0.1); h.step(place, false, 0.1); seen.push(h.shown(place.id)); }
-    const h2 = new P.NeedHints(); h2.step(place, false, 0.1); for (let i = 0; i < 100; i++) h2.step(place, false, 0.1);
-    const h3 = new P.NeedHints(); for (let i = 0; i < 3; i++) { h3.step(null, true, 0.1); h3.step(place, true, 0.1); }
-    t.ok(seen.join() === 'false,false,true' && h2.tries(place.id) === 2 && !h3.shown(place.id), `the hint only after trying: walking in 3 times (${seen}), or staying ${P.HINT.every} s counts one more (${h2.tries(place.id)} after 10 s), never while you can (${h3.tries(place.id)})`);
+    for (let i = 0; i < 3; i++) { h.step(null, false, 0.1, far, PL); h.step(place, false, 0.1, inside, PL); seen.push(h.shown(place.id)); }
+    const h2 = new P.NeedHints(); h2.step(place, false, 0.1, inside, PL); for (let i = 0; i < 1000; i++) h2.step(place, false, 0.1, inside, PL);
+    const h4 = new P.NeedHints(); for (let i = 0; i < 6; i++) { h4.step(null, false, 0.1, edge, PL); h4.step(place, false, 0.1, inside, PL); }
+    const h5 = new P.NeedHints(); h5.step(place, false, 0.1, inside, PL); let pr = 0; for (let i = 0; i < 10; i++) { pr += h5.press(place, false) ? 1 : 0; h5.step(place, false, 0.1, inside, PL); } h5.step(place, false, P.HINT.gap, inside, PL); pr += h5.press(place, false) ? 1 : 0;
+    const h3 = new P.NeedHints(); for (let i = 0; i < 3; i++) { h3.step(null, true, 0.1, far, PL); h3.step(place, true, 0.1, inside, PL); h3.press(place, true); }
+    const h6 = new P.NeedHints(); h6.step(place, false, 0.1, inside, PL); for (let i = 0; i < 70; i++) h6.step(place, false, 0.1, inside, PL);
+    t.ok(seen.join() === 'false,false,true' && h2.tries(place.id) === 1 && h4.tries(place.id) === 1 && pr === 2 && h5.tries(place.id) === 3 && !h3.shown(place.id) && h6.folded(),
+      `the hint only after real tries: walking in from away 3 times (${seen}); staying ${100} s is one try (${h2.tries(place.id)}); hovering at its edge in and out 6 times is one (${h4.tries(place.id)}); mashing the button is one a ${P.HINT.gap} s (${pr} of 11 presses); never while you can (${h3.tries(place.id)}); the card folds after ${P.HINT.fold} s`);
     const E = await (await import('../wobblenode.mjs')).wobbleEnv(), ids = E.w.needPlaces.map(q => `${q.id}:${q.needs}`).join();
     const ceil = E.w.flyCeiling, tops = E.w.spots.map(q => `${q.id} ${q.top}`).join(', ');
     t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,bud1:heal,bud2:heal,hollowtree:heal,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,burrow:charm,leafhut:charm,goatshed:charm,goatlane:charm,burrowrun:dig,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
@@ -1205,7 +1212,7 @@ export default async function ({ browser, base, t }) {
     }
     // the entrance as Scalewing: no word, a press says why; after 3 tries the card (Needs Dig, Rattlepup lit); Swap: "Dig!"
     await as('scalewing');
-    await tries(page, front, 3);
+    await tries(page, front, 3, [112.5, 11, 150.5]); // (from the meadow: the usual far spot is right beside the Burrow Run)
     await put(page, ...front); await frames(page, 2); await look(...face(0)); await frames(page, 2);
     const a0 = await act();
     if (ipad) await page.tap('#btn-act'); else await page.keyboard.press('KeyE');

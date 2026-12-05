@@ -111,6 +111,8 @@ export function createBeing(game, { scene }) {
       return n;
     },
     hints,
+    // a press of the big button or a tap (wobblelive.js): a real try at a place that needs what you lack
+    tried() { const n = being.need(); return !!n && hints.press(n.place, n.has); },
     swapTarget() { const n = being.need(); return n?.shown && jumped !== n.place.id ? swapTo(n, idx, squad().length) : null; }, // (the card marks it)
     setView(v, say = true) { view = v === 'eyes' ? 'eyes' : 'behind'; store.set(view); if (say) toast(view === 'eyes' ? '🎥 In its eyes' : '🎥 Behind it'); being.refresh(); },
     toggleView() { being.setView(view === 'eyes' ? 'behind' : 'eyes'); },
@@ -118,7 +120,7 @@ export function createBeing(game, { scene }) {
     step(dt) {
       t += dt;
       being.refresh();
-      if (here() && game.player && game.playing?.() !== false) { const n = being.need(); hints.step(n?.place ?? null, !!n?.has, dt); if (!n) jumped = null; } // (tries count as yourself too; leaving a place lets Swap jump there again)
+      if (here() && game.player && game.playing?.() !== false) { const n = being.need(); hints.step(n?.place ?? null, !!n?.has, dt, game.player.pos, game.world?.needPlaces); if (!n) jumped = null; } // (tries count as yourself too; leaving a place lets Swap jump there again)
       if (!here()) { if (idx != null) { drop(); idx = null; body = null; } me = false; return; } // left chapter 3's land: yourself again
       if (idx == null) { // creature mode by itself in chapter 3's lands, unless you chose to be you
         if (!me && !game.inBattle && !game.scribble?.fighting && game.playing?.() && squad().length) being.become(Math.min(last ?? 0, squad().length - 1), !game.toldOnce?.has('be:first'));

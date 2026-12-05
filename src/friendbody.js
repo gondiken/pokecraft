@@ -2,7 +2,7 @@
 // creature (being.js) in Wobbleland is drawn AS that creature, not as a person: its model in their paint (the same size being.js draws
 // yours), their name over it, hidden as a block when they used Hide! (a Disguise of that block that blinks now and then: a sharp eye still
 // finds them), a golden swirl while they rewind. Fed by the `be` field of play together's `state` (multiplayer.js):
-//   be = [species, paint | 0, hideBlock | 0, rewinding 0 | 1]    (no `be` = they are themselves: the person as before; old games send none)
+//   be = [species, paint | 0, hideBlock | 0, rewinding 0 | 1, rewinds (how many Rewind!s so far: a new one pulls you back too)]    (no `be` = they are themselves: the person as before; old games send none)
 // Nothing here changes the world or is saved.
 import * as THREE from 'three';
 import { SPECIES, buildModel, animateModel, disposeModel } from './species.js';
@@ -13,14 +13,14 @@ import { sketchModel } from './sketch.js';
 
 export function cleanBe(be) {
   if (!Array.isArray(be) || typeof be[0] !== 'string' || !SPECIES[be[0]]) return null;
-  return { species: be[0], paint: be[1] || null, hide: Number.isInteger(be[2]) && be[2] > 0 && be[2] < 1024 ? be[2] : 0, rewind: !!be[3] };
+  return { species: be[0], paint: be[1] || null, hide: Number.isInteger(be[2]) && be[2] > 0 && be[2] < 1024 ? be[2] : 0, rewind: !!be[3], rewinds: Number.isInteger(be[4]) && be[4] >= 0 ? be[4] : 0 };
 }
 // what to send for the player (null = they are themselves)
 export function beOf(game) {
   const c = game.being?.on ? game.being.creature : null;
   if (!c) return null;
   const self = game.selfParts ?? {};
-  return [c.species, c.paint || 0, self.hide?.hidden ? self.hide.blockId || 0 : 0, self.rewind?.rewinding ? 1 : 0];
+  return [c.species, c.paint || 0, self.hide?.hidden ? self.hide.blockId || 0 : 0, self.rewind?.rewinding ? 1 : 0, self.rewind?.count ?? 0];
 }
 
 export class FriendBody {

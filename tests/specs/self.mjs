@@ -1,11 +1,13 @@
 // Chapter 3, owner 2026-12-05 (plans/chapter3-multiplayer.md): the abilities that act on YOU anywhere in Wobbleland, and playing there
 // together as your creatures. Without ?preview (chapter 3 is open for everyone). Real keys through the game's own loop.
-//   rules:  tests/selfcheck.mjs (Hide, Rewind's trail at 60 / 20 fps, Sense alerts)
+//   rules:  tests/selfcheck.mjs (Hide, Rewind's trail at 60 / 20 fps, everything going back with you, a friend's holes, Sense alerts)
 //   hide:   Bushling (Camo): the big button says Hide!; E hides you as the meadow's grass; W only creeps; Space pops you out; Scalewing has none
-//   rewind: Flipsand (Time): walk with W, E = Rewind! takes you back about 3 s along your way, then the word waits
+//   rewind: Flipsand (Time): walk with W, E = Rewind! takes you back about 3 s along your way, a creature walking beside you goes back
+//           too and a hole dug just now fills in; then the word waits
 //   sense:  Thinkit (Mind): Sense! marks a wild creature the ring reaches, an arrow at the edge for one behind you; one far away is not marked
 //   pair:   two browsers: Kid follows Dad down the Paper Door; each sees the other AS their creature (not a person, no lead creature); Dad's
-//           Hide! turns him into a block on Kid's screen (no name tag); Kid's Sense! marks Dad; tag starts in Wobbleland; Swap during it
+//           Hide! turns him into a block on Kid's screen (no name tag); Kid's Sense! marks Dad; Kid's dug hole opens and fills on Dad's
+//           screen; Kid's Rewind! pulls Dad back too; tag starts in Wobbleland; Swap during it
 //   ipad:   the round action button says Hide! and a tap hides you
 //   SELF_ONLY=rules|hide|rewind|sense|pair|ipad
 import { devices } from 'playwright';
@@ -79,16 +81,35 @@ export default async function ({ browser, base, t }) {
     const page = await solo(['flipsand'], 0);
     await lock(page);
     const start = await page.evaluate(() => window.pokecraft.player.pos.z);
+    // owner 2026-12-05: everything near you goes back too: a creature walking beside you (moved by the test, frozen for its own AI)
+    await page.evaluate(() => {
+      const g = window.pokecraft, p = g.player.pos, W = g.world, x = Math.floor(p.x) + 3, z = Math.floor(p.z);
+      let y = 40; while (y > 0 && !W.isSolid(x, y - 1, z)) y--;
+      const w = g.creatures.spawnAt('fluffin', x, y, z); w.frozen = true; window.__walker = w;
+      let last = performance.now(); const go = () => { const now = performance.now(), dt = (now - last) / 1000; last = now; if (window.__walk) w.pos.z -= 3 * dt; requestAnimationFrame(go); }; window.__walk = true; go();
+    });
     await page.keyboard.down('KeyW');
     await waitFor(page, () => window.pokecraft.gymLive.of('part:wobble').info().rewindReady, null, 60000);
     await page.waitForTimeout(2500);
     await page.keyboard.up('KeyW'); await frames(page, 2);
-    const before = await page.evaluate(() => window.pokecraft.player.pos.z);
+    // ... and a hole dug just now (as if a digger dug it: the trials' own dig)
+    const hole = await page.evaluate(async () => {
+      window.__walk = false;
+      const g = window.pokecraft, p = g.player.pos, W = g.world, T = await import('/src/things.js');
+      for (let dx = 2; dx < 8; dx++) { const x = Math.floor(p.x) + dx, z = Math.floor(p.z); let y = 40; while (y > 0 && !W.isSolid(x, y, z)) y--;
+        if (T.groundThing(W, x, y, z) && W.trials.earth.dig({ x, y, z }, ['dig'])) return [x, y, z, W.get(x, y, z)]; }
+      return null;
+    });
+    const before = await page.evaluate(() => window.pokecraft.player.pos.z), wz0 = await page.evaluate(() => window.__walker.pos.z);
     const w = await word(page);
     await page.keyboard.press('KeyE');
     await waitFor(page, () => !window.pokecraft.gymLive.of('part:wobble').info().rewinding, null, 30000);
-    const after = await page.evaluate(() => window.pokecraft.player.pos.z), i = await live(page);
+    await frames(page, 3);
+    const after = await page.evaluate(() => window.pokecraft.player.pos.z), i = await live(page), wz1 = await page.evaluate(() => window.__walker.pos.z);
+    const filled = hole && await page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), hole);
     t.ok(w === 'Rewind!' && after > before + 2 && after <= start + 0.5, `Rewind! takes Flipsand back along its way (z ${before.toFixed(1)} -> ${after.toFixed(1)}, started at ${start.toFixed(1)})`);
+    t.ok(wz1 > wz0 + 2 && i.rewoundThings >= 1, `the creature walking beside it goes back too (z ${wz0.toFixed(1)} -> ${wz1.toFixed(1)}; ${i.rewoundThings} things)`);
+    t.ok(hole && hole[3] === 0 && filled !== 0 && i.rewoundHoles === 1, `the hole dug just now fills in again (block ${hole?.[3]} -> ${filled})`);
     t.ok(!i.rewindReady && i.rewindWait > 5 && await word(page) !== 'Rewind!', `then it waits (${i.rewindWait} s) before the next one`);
     t.ok(!page.errors.length, `no page errors (${page.errors.join(' | ')})`);
     await page.context().close();
@@ -118,7 +139,7 @@ export default async function ({ browser, base, t }) {
     const [A, B] = await openPair(browser, base);
     await newGame(A, 0); await pause(A);
     await newGame(B, 1); await pause(B);
-    await team(A, ['bushling', 'scalewing']); await team(B, ['thinkit', 'scalewing']);
+    await team(A, ['bushling', 'scalewing']); await team(B, ['thinkit', 'scalewing', 'flipsand']);
     await A.fill('#mp input[placeholder="Your name"]', 'Dad');
     await click(A, '#mp button:has-text("Share my world")');
     await A.waitForTimeout(500);
@@ -134,6 +155,7 @@ export default async function ({ browser, base, t }) {
     for (let k = 0; k < 40 && await B.evaluate(() => window.pokecraft.place) !== 'wobble'; k++) {
       const q = await B.evaluate(() => (document.getElementById('ask').classList.contains('hidden') ? null : document.getElementById('ask-text').textContent));
       if (q) { asks.push(q); await B.evaluate(() => window.pokecraft.ui.askYes()); }
+      if (process.env.SELF_DEBUG) console.log('   ', k, await A.evaluate(() => window.pokecraft.place), await B.evaluate(() => window.pokecraft?.place), A.errors.join('|'), B.errors.join('|'), await B.evaluate(() => [...(window.pokecraft?.ui.toastBox?.children || [])].map(e => e.textContent).join(' / ')));
       await B.waitForTimeout(1500);
     }
     t.ok(asks.length > 0 && await B.evaluate(() => window.pokecraft.place) === 'wobble', `Kid is asked to follow Dad and comes with him into Wobbleland (${asks.join(' / ')})`);
@@ -160,8 +182,31 @@ export default async function ({ browser, base, t }) {
     const marked = await waitFor(B, () => window.pokecraft.gymLive.of('part:wobble').info().senseMarks.some(m => m.kind === 'friend' && m.name === 'Dad'), null, 30000).catch(() => false);
     const why = marked ? '' : JSON.stringify(await B.evaluate(() => { const g = window.pokecraft, r = g.world.trials?.sneaksense, a = [...g.mp.others.values()][0]; return { echo: r?.echo, t: r?.t, me: g.player.pos, dad: a?.pos, here: a?.here, friend: !document.getElementById('friend')?.classList.contains('hidden'), info: g.gymLive.of('part:wobble').info().senseMarks }; }));
     t.ok(marked, `Kid's Sense! reaches hidden Dad: a mark over him ${why}`);
-    // tag in Wobbleland; Swap during it
     await A.keyboard.press('KeyE'); // (out of hiding)
+    // owner 2026-12-05: a hole Kid digs is a hole on Dad's screen too, and fills in on Dad's screen when Kid's fills
+    const hole = await B.evaluate(async () => {
+      const g = window.pokecraft, p = g.player.pos, W = g.world, T = await import('/src/things.js');
+      for (let dz = 2; dz < 9; dz++) { const x = Math.floor(p.x), z = Math.floor(p.z) + dz; let y = 40; while (y > 0 && !W.isSolid(x, y, z)) y--;
+        if (T.groundThing(W, x, y, z) && W.trials.earth.dig({ x, y, z }, ['dig'])) return [x, y, z]; }
+      return null;
+    });
+    const opened = hole && await waitFor(A, h => window.pokecraft.world.get(...h) === 0, hole, 30000).catch(() => false);
+    await B.evaluate(() => window.pokecraft.world.trials.earth.undig(1e9));
+    const shut = hole && await waitFor(A, h => window.pokecraft.world.get(...h) !== 0, hole, 30000).catch(() => false);
+    t.ok(opened && shut, `Kid digs a hole: it opens on Dad's screen too, and fills in on Dad's screen when Kid's fills (${hole})`);
+    // owner 2026-12-05: Rewind! takes everyone back: Kid (Flipsand) rewinds and Dad, close by, goes back along his own trail too
+    await B.evaluate(() => window.pokecraft.being.become(2)); await frames(B, 4);
+    const dz0 = await A.evaluate(() => window.pokecraft.player.pos.z);
+    await A.evaluate(() => { const p = window.pokecraft.player.pos; p.z += 3; }); await A.waitForTimeout(1200);
+    await waitFor(B, () => window.pokecraft.gymLive.of('part:wobble').info().rewindReady, null, 30000).catch(() => {});
+    const rw = await word(B);
+    await B.keyboard.press('KeyE');
+    const pulled = await waitFor(A, () => window.pokecraft.gymLive.of('part:wobble').info().rewindPulledBy === 'Kid', null, 30000).catch(() => false);
+    await waitFor(A, () => !window.pokecraft.gymLive.of('part:wobble').info().rewinding, null, 30000).catch(() => {});
+    const dz1 = await A.evaluate(() => window.pokecraft.player.pos.z), ai = await live(A);
+    t.ok(rw === 'Rewind!' && pulled && Math.abs(dz1 - dz0) < 1.5 && ai.rewinds === 0, `Kid's Rewind! pulls Dad, close by, back along his own way too (z ${dz0.toFixed(1)} -> +3 -> ${dz1.toFixed(1)})`);
+    await B.evaluate(() => window.pokecraft.being.become(0));
+    // tag in Wobbleland; Swap during it
     await A.evaluate(() => { const g = window.pokecraft; g.ui.closePanel?.(); g.openFriend([...g.mp.others.values()][0]); });
     await waitFor(A, () => !!document.querySelector('#friend [data-friend="tag"]') && !document.querySelector('#friend [data-friend="tag"]').classList.contains('dim'), null, 8000).catch(() => {});
     const dim = await A.evaluate(() => document.querySelector('#friend [data-friend="tag"]')?.classList.contains('dim'));

@@ -188,7 +188,7 @@ export class EarthRun {
       const i = w.index(cell.x, cell.y, cell.z), id = w.get(cell.x, cell.y, cell.z);
       const memo = w.earth ? (w.earth.memo ??= new Map()) : new Map();
       if (!memo.has(i)) memo.set(i, [cell.x, cell.y, cell.z, id]);
-      this.dug.set(i, [cell.x, cell.y, cell.z, id]); this.set(cell.x, cell.y, cell.z, B.AIR);
+      this.dug.set(i, [cell.x, cell.y, cell.z, id, this.t]); this.set(cell.x, cell.y, cell.z, B.AIR); // (its time: a Rewind! fills the newest back in)
       this.events.push({ kind: 'dug', x: cell.x, y: cell.y, z: cell.z, ground: true });
       return true;
     }
@@ -198,6 +198,14 @@ export class EarthRun {
     this.events.push({ kind: 'dug', x: cell.x, y: cell.y, z: cell.z });
     return true;
   }
+  // Rewind! (selfpieces.js, owner 2026-12-05: everything goes back): the ground holes dug in the last `back` s fill in again
+  undig(back) {
+    let n = 0;
+    for (const [i, h] of [...this.dug]) if (h[3] != null && h[4] != null && this.t - h[4] <= back) { this.set(h[0], h[1], h[2], h[3]); this.dug.delete(i); this.w.earth?.memo?.delete(i); n++; }
+    return n;
+  }
+  // the ground holes there are now (play together: a friend sees them too, friendholes.js)
+  groundHoles() { const out = []; for (const h of this.dug.values()) if (h[3] != null) out.push([h[0], h[1], h[2]]); return out; }
   clear(x, y, z) { const i = this.w.index(x, y, z); this.dug.set(i, [x, y, z]); this.set(x, y, z, B.AIR); }
   digPatch(cell) {
     const P = this.patch, u = cell.x - P.x0, v = cell.z - P.z0;

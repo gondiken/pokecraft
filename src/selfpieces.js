@@ -3,12 +3,13 @@
 // use(p), info(), dispose()), with their own tiny base so this file never imports wobblelive.js. Nothing is saved; play together reads
 // `game.selfState()` (multiplayer.js `be`).
 import * as THREE from 'three';
-import { HIDE, SELF_REWIND, SENSE_ALERT, pickLook, Hiding, Trail, SenseAlerts, arrowAngle } from './selfabilities.js';
+import { HIDE, SELF_REWIND, SENSE_ALERT, pickLook, Hiding, Trail, Rewinds, SenseAlerts, arrowAngle } from './selfabilities.js';
+import { HoleSync } from './friendholes.js';
 import { Disguise } from './disguise.js';
 import { senseLookOf } from './abilities.js';
 import { nameOf } from './species.js';
 import { sound } from './sound.js';
-import { aimAt } from './things.js';
+import { aimAt, groundThing } from './things.js';
 import { B } from './blocks.js';
 
 class SelfPiece {
@@ -72,9 +73,15 @@ export class HidePiece extends SelfPiece {
 // Rewind (Time): back along your own trail SELF_REWIND.back s, in a golden swirl; then a wait
 export class RewindPiece extends SelfPiece {
   constructor(scene) {
-    super(scene); this.tr = new Trail(); this.t = 0; this.swirl = []; this.after = 0; this.game.selfParts = { ...this.game.selfParts, rewind: this };
+    super(scene); this.tr = new Trail(); this.t = 0; this.swirl = []; this.after = 0; this.count = 0; this.all = new Rewinds(); this.shimmer = 0;
+    this.game.selfParts = { ...this.game.selfParts, rewind: this };
     const geo = new THREE.OctahedronGeometry(0.16), mat = new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.9, depthWrite: false });
     for (let i = 0; i < 28; i++) { const m = new THREE.Mesh(geo, mat); m.visible = false; this.group.add(m); this.swirl.push(m); }
+    if (typeof document !== 'undefined') { // (a golden glow round the screen's edge while time runs back: one div, no draw call)
+      this.glow = document.createElement('div'); this.glow.id = 'rewind-glow';
+      this.glow.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity .15s;box-shadow:inset 0 0 90px 30px rgba(255,200,60,.55);';
+      document.body.appendChild(this.glow);
+    }
   }
   can(p) { return p === this.game.player && this.abilities(p).includes('rewind') && !p.carry && !this.game.scribble?.fighting; }
   near(p) { return this.can(p) && this.tr.ready(this.t) && !this.atChest(p) ? SELF_REWIND.word : null; }
@@ -83,10 +90,33 @@ export class RewindPiece extends SelfPiece {
     if (!this.near(p)) return false;
     const path = this.tr.start(this.t);
     if (!path) return false;
-    this.path = path; this.after = 0;
+    this.path = path; this.after = 0; this.count++;
+    // owner 2026-12-05: everything near you goes back too: creatures, bugs (their trails), the holes you just dug; a friend through `be`
+    const n = this.all.start(this.t), holes = this.world.trials?.earth?.undig?.(SELF_REWIND.back) ?? 0;
+    this.shimmer = SELF_REWIND.replay + 0.3; this.last = { things: n, holes };
     play('rewindswirl');
-    if (!this.game.toldOnce?.has('self:rewind')) { this.game.toldOnce?.add('self:rewind'); this.game.ui?.toast('Whoosh! Back in time. It needs a little while before the next one.'); }
+    if (!this.game.toldOnce?.has('self:rewind')) { this.game.toldOnce?.add('self:rewind'); this.game.ui?.toast('Whoosh! Everything went back in time. It needs a little while before the next one.'); }
     return true;
+  }
+  // a friend close by used Rewind! (multiplayer.js): you go back along your own trail too, without using up your own wait
+  pulled(a) {
+    const p = this.game.player;
+    if (!p || !this.s.playing() || p.carry || this.game.scribble?.fighting || this.tr.replay) return false;
+    if (Math.hypot(a.pos.x - p.pos.x, a.pos.y - p.pos.y, a.pos.z - p.pos.z) > SELF_REWIND.reach) return false;
+    const path = this.tr.start(this.t, true);
+    if (!path) return false;
+    this.path = path; this.after = 0; this.shimmer = SELF_REWIND.replay + 0.3; this.pulledBy = a.name;
+    this.all.start(this.t);
+    play('rewindswirl');
+    if (!this.game.toldOnce?.has('self:pulled')) { this.game.toldOnce?.add('self:pulled'); this.game.ui?.toast(`⏪ ${a.name} turned time back!`); }
+    return true;
+  }
+  // the things near you that go back with you: the wild creatures and the scribble bugs
+  things(p) {
+    const out = [], R = SELF_REWIND.reach, near = (x, z) => Math.abs(x - p.pos.x) < R && Math.abs(z - p.pos.z) < R;
+    for (const w of this.game.creatures?.list ?? []) if (w.pos && !w.disguise && near(w.pos.x, w.pos.z)) out.push({ key: w, x: w.pos.x, y: w.pos.y, z: w.pos.z, yaw: w.heading ?? 0, wild: w });
+    for (const b of this.s.bugs?.field?.bugs ?? []) if (!b.popped && near(b.x, b.z)) out.push({ key: b, x: b.x, y: 0, z: b.z, bug: b });
+    return out;
   }
   update(dt, p) {
     this.t += dt;
@@ -96,6 +126,15 @@ export class RewindPiece extends SelfPiece {
       p.pos.set(r.x, r.y, r.z); p.vel?.set?.(0, 0, 0); p.yaw = r.yaw ?? p.yaw;
       if (r.done) this.after = 0.6;
     } else if (this.game.playing?.() !== false && !this.game.scribble?.fighting) this.tr.push(this.t, p.pos.x, p.pos.y, p.pos.z, p.yaw);
+    // everything else: recorded while time runs on, put back along its trail while it runs back
+    if (this.game.playing?.() !== false && !this.game.scribble?.fighting) {
+      if (this.all.busy) for (const [k, q] of this.all.at(this.t)) {
+        if (k.pos?.set) { k.pos.set(q.x, q.y, q.z); k.heading = q.yaw; k.model?.position?.set?.(q.x, q.y, q.z); }
+        else if (k.x != null) { k.x = q.x; k.z = q.z; k.run = 0; k.vx = k.vz = 0; }
+      } else this.all.record(this.t, this.things(p));
+    }
+    if (this.shimmer > 0) this.shimmer -= dt;
+    if (this.glow) { const o = this.shimmer > 0 ? Math.min(1, this.shimmer / 0.3) : 0; if (o !== this.glowO) { this.glowO = o; this.glow.style.opacity = o; } }
     // the golden swirl along the path back: during the replay and a moment after
     const on = !!this.tr.replay || this.after > 0;
     if (this.after > 0) this.after -= dt;
@@ -110,7 +149,31 @@ export class RewindPiece extends SelfPiece {
     });
   }
   get rewinding() { return !!this.tr.replay; }
-  info() { return { rewindReady: this.tr.ready(this.t), rewindWait: +this.tr.left(this.t).toFixed(2), rewinding: !!this.tr.replay }; }
+  info() { return { rewindReady: this.tr.ready(this.t), rewindWait: +this.tr.left(this.t).toFixed(2), rewinding: !!this.tr.replay, rewinds: this.count, rewoundThings: this.last?.things ?? 0, rewoundHoles: this.last?.holes ?? 0, rewindTrails: this.all.trails.size, rewindPulledBy: this.pulledBy ?? null }; }
+  dispose() { this.glow?.remove(); super.dispose(); }
+}
+
+// Owner 2026-12-05 ("share the dug holes with the friend too"): your friends' dug holes on your screen (friendholes.js)
+export class FriendHoles extends SelfPiece {
+  constructor(scene) { super(scene); this.sync = new HoleSync(); }
+  io() {
+    const w = this.world, earth = w.trials?.earth, cells = w.trials?.cells;
+    return {
+      get: (x, y, z) => w.get(x, y, z),
+      set: (x, y, z, id) => (cells ? cells.want(x, y, z, id) : w.setLive?.(x, y, z, id)),
+      ok: (x, y, z) => !!groundThing(w, x, y, z),
+      mine: (x, y, z) => !!earth?.dug?.has(w.index(x, y, z)),
+    };
+  }
+  update() {
+    const mp = this.game.mp;
+    if (!mp?.active && !this.sync.size) return;
+    const want = [];
+    for (const a of mp?.others?.values?.() ?? []) if (a.here) want.push(...(a.holes ?? []));
+    this.sync.step(want.filter(([x, y, z]) => this.world.inBounds(x, y, z)), this.io());
+  }
+  info() { return { friendHoles: this.sync.size }; }
+  dispose() { this.sync.clear(this.io()); super.dispose(); }
 }
 
 // Sense alerts: what the echo / sixth sense reaches gets a mark over it (through walls) and an arrow at the screen's edge
@@ -183,4 +246,4 @@ export class SensePiece extends SelfPiece {
   dispose() { this.arrows?.remove(); super.dispose(); }
 }
 
-export const SELF_PIECES = [HidePiece, RewindPiece, SensePiece];
+export const SELF_PIECES = [HidePiece, RewindPiece, SensePiece, FriendHoles];

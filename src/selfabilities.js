@@ -8,7 +8,10 @@
 //     pops you out. The block blinks now and then (disguise.js), so a sharp seeker can still spot you: easy to understand, hard to master.
 //   Rewind (Time): when no clockwork thing is in front of you, "Rewind!" puts you back where you were SELF_REWIND.back s ago: you glide
 //     back along your own trail in a golden swirl (SELF_REWIND.replay s), then it needs SELF_REWIND.cool s to work again. Only you go
-//     back (a friend's time runs on), so it is fair in a game.
+//     back. Owner 2026-12-05 ("rewind shouldn't just affect me, I think it should affect everyone/everything (as much as possible
+//     without hurting the performance)"): everything within SELF_REWIND.reach goes back with you: the wild creatures and the scribble bugs
+//     (a cheap trail each, `Rewinds`), the holes you dug in those 3 s fill in again, and a friend close by goes back along their own trail
+//     (play together: a counter in their `be`); clockwork things already turn back by their own Rewind!. Popped bugs stay popped.
 //   Sense (Mind, Sound): the echo / sixth sense (sneaksense.js ECHO, unchanged) also tells you what its ring REACHES: every wild creature
 //     and every friend inside ECHO.r gets a mark over it (seen through walls) and an arrow at the screen's edge for SENSE_ALERT.show s,
 //     and a ping as the ring reaches it. A hiding friend shows too (that is the seeker's answer to Hide).
@@ -16,7 +19,7 @@ import { ECHO } from './sneaksense.js';
 import { B, BLOCKS, isSolid } from './blocks.js';
 
 export const HIDE = { creep: 0.3, r: 2, below: 1, cool: 0.5, settle: 0.2, word: 'Hide!', out: 'Pop out!' };
-export const SELF_REWIND = { back: 3, cool: 10, replay: 0.45, every: 0.05, keep: 3.5, jump: 6, word: 'Rewind!' };
+export const SELF_REWIND = { back: 3, cool: 10, replay: 0.45, every: 0.05, keep: 3.5, jump: 6, word: 'Rewind!', reach: 32, others: 0.1, most: 48 };
 export const SENSE_ALERT = { show: 4, r: ECHO.r, ring: ECHO.ring, show0: ECHO.show };
 
 // what a creature can hide as: a plain, solid, ordinary block (no glow, no fixed thing, no live part, no water / ice / clouds)
@@ -65,11 +68,11 @@ export class Hiding {
 // Your trail for Rewind: a point every SELF_REWIND.every s, kept SELF_REWIND.keep s. A jump bigger than SELF_REWIND.jump between two points
 // (a puff back, a trip, a teleport) starts the trail again, so a rewind never takes you through a wall to where you were before a puff.
 export class Trail {
-  constructor() { this.pts = []; this.used = -99; this.replay = null; }
+  constructor(every = SELF_REWIND.every) { this.pts = []; this.used = -99; this.replay = null; this.every = every; }
   clear() { this.pts = []; }
   push(t, x, y, z, yaw) {
     const last = this.pts[this.pts.length - 1];
-    if (last && t - last.t < SELF_REWIND.every) return;
+    if (last && t - last.t < this.every) return;
     if (last && Math.hypot(x - last.x, y - last.y, z - last.z) > SELF_REWIND.jump) this.pts = [];
     this.pts.push({ t, x, y, z, yaw });
     while (this.pts.length && t - this.pts[0].t > SELF_REWIND.keep) this.pts.shift();
@@ -77,11 +80,13 @@ export class Trail {
   ready(t) { return !this.replay && t - this.used >= SELF_REWIND.cool && this.pts.length > 1 && t - this.pts[0].t >= SELF_REWIND.back * 0.5; }
   left(t) { return Math.max(0, SELF_REWIND.cool - (t - this.used)); } // (seconds until it works again)
   // start a rewind: -> the path back (newest first, ending SELF_REWIND.back s ago), or null
-  start(t) {
-    if (!this.ready(t)) return null;
+  // force = pulled back by someone else's rewind (a friend's, or yours for a creature): no wait, and your own wait is not used up
+  start(t, force = false) {
+    if (force ? this.replay || this.pts.length < 2 : !this.ready(t)) return null;
     const from = t - SELF_REWIND.back, path = [];
     for (let i = this.pts.length - 1; i >= 0; i--) { path.push(this.pts[i]); if (this.pts[i].t <= from) break; }
-    this.used = t; this.replay = { t, path }; this.pts = [];
+    if (!force) this.used = t;
+    this.replay = { t, path }; this.pts = [];
     return path;
   }
   // where the replay puts you now: { x, y, z, yaw, k, done } (k 0..1 along the path), or null
@@ -94,6 +99,24 @@ export class Trail {
     if (out.done) this.replay = null;
     return out;
   }
+}
+
+// Everything else that goes back with you: one cheap Trail (a point every SELF_REWIND.others s) per thing, by key. record() each frame with
+// the things near you now (at most SELF_REWIND.most); start(t) pulls them all back; at(t) -> Map key -> where each one is in its replay.
+export class Rewinds {
+  constructor() { this.trails = new Map(); this.seen = new Map(); }
+  record(t, items) {
+    for (const q of items.slice(0, SELF_REWIND.most)) {
+      let tr = this.trails.get(q.key);
+      if (!tr) this.trails.set(q.key, (tr = new Trail(SELF_REWIND.others)));
+      if (!tr.replay) tr.push(t, q.x, q.y, q.z, q.yaw ?? 0);
+      this.seen.set(q.key, t);
+    }
+    for (const [k, at] of this.seen) if (t - at > SELF_REWIND.keep) { this.seen.delete(k); this.trails.delete(k); } // (gone or far: forgotten)
+  }
+  start(t) { let n = 0; for (const tr of this.trails.values()) if (tr.start(t, true)) n++; return n; }
+  get busy() { for (const tr of this.trails.values()) if (tr.replay) return true; return false; }
+  at(t) { const out = new Map(); for (const [k, tr] of this.trails) { const r = tr.at(t); if (r) out.set(k, r); } return out; }
 }
 
 // Sense alerts: which targets an echo's ring has reached. step(echo, t, targets) -> the newly reached ones; marks(t) -> the ones still shown.

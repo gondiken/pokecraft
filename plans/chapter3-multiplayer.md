@@ -34,8 +34,24 @@ to turn back time a bit if they use rewind). and players can switch their creatu
   with a golden swirl while rewinding; `state.be` = `[species, paint, hideBlock, rewinding]`.
 - Tag and hide and seek allowed in Wobbleland (the games' rules unchanged; the play area as before).
 
-## Later / open
+## The owner's second round (2026-12-05)
 
-- A dug hole (Dig) is drawn only for the digger (live blocks are per player); a friend sees the digger standing a block lower. Sending dug
-  cells in play together is the next step if hiding in holes turns out to matter.
+"share the dug holes with the friend too. and rewind shouldn't just affect me, I think it should affect everyone/everything (as much as
+possible without hurting the performance). also general comment, I see too many of these warnings (needs lift / sense / charm etc)
+around. the rule for showing these should be stricter, and they should occupy less space on the screen (especially tablet)."
+
+- **Shared holes** (`src/friendholes.js`): each player sends the ground holes they have now in `state.holes` (at most 24); everybody draws
+  the union of their friends' holes with live blocks (`HoleSync`, selfpieces.js `FriendHoles`); a hole fills on your screen when the
+  digger's fills, when they leave or the game; never while you stand in it (LiveCells). The trials' own digs (mounds, the Warm-or-Cold Dig,
+  the Burrow Run) stay each player's own game.
+- **Rewind takes everything back**: within `SELF_REWIND.reach` 32 the wild creatures and the scribble bugs (`Rewinds`: a cheap trail per
+  thing, a point every 0.1 s, at most 48 things), the ground holes you dug in those 3 s (`EarthRun.undig`), and a friend close by (a
+  counter in `be`: their own trail, without using up their own wait; "⏪ Kid turned time back!" once). A golden glow round the screen
+  while it runs back. Popped bugs stay popped; clockwork things keep their own Rewind!.
+- **The "Needs ..." card**: only real tries count now (`abilityplaces.js` `HINT`): walking into the place from at least 4 blocks outside it
+  (hovering at its edge counts once), or pressing the big button / tapping there (at most one try every 2 s). Time spent in it no longer
+  counts (it was a try every 8 s). The card is one slim row (badge, "Needs Lift", small faces of only the ones that have it, 🔍) and folds
+  to the badge and 🔍 after 6 s in the place.
+
+## Later / open
 - The other friend games (football, races...) stay in their own worlds; a trip from Wobbleland to them works as from anywhere.

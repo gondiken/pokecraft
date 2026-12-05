@@ -10,7 +10,8 @@ import { rideSpecies, fitRide } from './riding.js';
 import { WORLD_W, WORLD_D } from './world.js';
 import { realtimeChannel } from './cloud.js';
 import { realmOf } from './realms.js'; // T31
-import { FriendBody, cleanBe, beOf } from './friendbody.js'; // chapter 3: a friend who is their creature is drawn as it
+import { FriendBody, cleanBe, beOf } from './friendbody.js';
+import { holesOf } from './friendholes.js'; // chapter 3: a friend who is their creature is drawn as it
 import { FRAMES } from './gravity.js'; // Cube Planets: a friend's avatar stands on its own face
 const FRAME_Q = FRAMES.map(({ m }) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(m[0], m[1], m[2], 0, m[3], m[4], m[5], 0, m[6], m[7], m[8], 0, 0, 0, 0, 1)));
 const YAW_Q = new THREE.Quaternion(), Y_AXIS = new THREE.Vector3(0, 1, 0);
@@ -123,7 +124,10 @@ class Avatar {
     if (info.lead !== this.leadSpecies || String(leadPaint) !== String(this.leadPaint)) this.setLead(info.lead, leadPaint);
     const r = rideSpecies(info.ride);
     if (r !== this.rideSpecies) this.setRide(r);
-    this.beInfo = cleanBe(info.be); // chapter 3: [species, paint, hideBlock, rewinding] (old games send none)
+    const was = this.beInfo?.rewinds ?? null;
+    this.beInfo = cleanBe(info.be); // chapter 3: [species, paint, hideBlock, rewinding, rewinds] (old games send none)
+    this.rewound = was != null && (this.beInfo?.rewinds ?? 0) > was; // (a new Rewind! of theirs: Multiplayer pulls you back with it)
+    this.holes = Array.isArray(info.holes) ? info.holes.filter(h => Array.isArray(h) && h.length === 3 && h.every(Number.isInteger)).slice(0, 24) : []; // (their dug holes: friendholes.js)
   }
 
   // The lead creature hides while this player is in a battle with you (their creature is out).
@@ -316,6 +320,7 @@ export class Multiplayer {
         this.hooks.toast(r ? (r.away?.(a.name) ?? `${a.name} fell asleep and is in the ${r.name}.`) : was?.returned?.(a.name) ?? `${a.name} woke up!`);
       }
       a.here = a.place === (this.game.place || 'main');
+      if (a.rewound && a.here) this.game.selfParts?.rewind?.pulled?.(a); // owner 2026-12-05: a friend's Rewind! takes everyone near them back too
       if (p.host && this.role === 'guest' && typeof p.time === 'number') this.game.time = p.time;
       if (p.host && this.role === 'guest' && p.weather) this.game.weather?.apply(p.weather);
     });
@@ -443,6 +448,7 @@ export class Multiplayer {
       ride: g.riding?.species ?? g.rideShow ?? null, // T49: a live part may show you riding (the Castle's horse)
       f: g.player.frameNo?.() || undefined, // Cube Planets: the face you stand on (0-23; only off upright, only in a world with gravityAt)
       be: beOf(g) || undefined, // chapter 3 (friendbody.js): the creature you are in Wobbleland, hidden as a block, rewinding
+      holes: g.world?.realm?.be ? holesOf(g) : undefined, // owner 2026-12-05: the holes you dug, so a friend sees them (friendholes.js)
       lead: g.party.find(c => c.hp > 0)?.species ?? g.party[0]?.species ?? null,
       leadPaint: (g.party.find(c => c.hp > 0) ?? g.party[0])?.paint || undefined, // only when the lead is a designed guardian
       champ: this.role === 'host' && g.champion ? 1 : undefined, // friendgames.js: a trip to the host's Playland
