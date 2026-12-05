@@ -95,3 +95,39 @@ export function moveBy(obj, dx, dz, spec = {}) {
 }
 // The one call each place file makes: its data moved from its old anchor `home` to PLACE_AT[id].
 export const placed = (id, home, obj, spec) => { const [dx, dz] = shiftOf(id, home); return moveBy(obj, dx, dz, spec); };
+
+// The station signs (pure, built once per world): one post with the ability's badge beside every place in the book, on open ground just
+// outside the place (never on its blocks, never on the fence, never a step from another sign). A sky place's sign stands under where it
+// starts. `air(id)` = is that block air (the caller passes it: no imports here). -> [{ id, needs, x, y, z, yaw }] (x, z = the cell's middle,
+// y = the ground's top, yaw = the board faces the place's middle).
+export function signSpots(world, air) {
+  if (world.signSpots) return world.signSpots;
+  const out = [], places = (world.needPlaces || []).filter(p => inBook(Math.floor((p.box.x0 + p.box.x1) / 2), Math.floor((p.box.z0 + p.box.z1) / 2)));
+  const inside = (x, z, b) => x >= Math.floor(b.x0) && x <= Math.ceil(b.x1) && z >= Math.floor(b.z0) && z <= Math.ceil(b.z1);
+  const low = p => p.box.y0 <= (world.ground[Math.floor((p.box.x0 + p.box.x1) / 2) + Math.floor((p.box.z0 + p.box.z1) / 2) * world.W] ?? 0) + 6;
+  const ok = (x, z) => {
+    if (x <= BOOK.x0 + 1 || x >= BOOK.x1 - 1 || z <= BOOK.z0 + 1 || z >= BOOK.z1 - 1) return false; // (not on the fence, nor right inside it)
+    const g = world.ground[x + z * world.W];
+    if (air(world.get(x, g, z)) || world.get(x, g, z) === 5) return false; // (on firm ground: 5 = water)
+    for (let k = 1; k <= 3; k++) if (!air(world.get(x, g + k, z))) return false;
+    if (places.some(q => low(q) && inside(x, z, q.box))) return false;
+    if (BOOK_GATES.some(G => Math.abs(x - G.x) + Math.abs(z - G.z) < 5)) return false;
+    return !out.some(s => Math.hypot(s.x - x - 0.5, s.z - z - 0.5) < 2.5);
+  };
+  for (const p of places) {
+    const b = p.box, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+    let best = null;
+    for (let r = 1; r <= 4 && !best; r++) {
+      for (let x = Math.floor(b.x0) - r; x <= Math.ceil(b.x1) + r; x++) for (let z = Math.floor(b.z0) - r; z <= Math.ceil(b.z1) + r; z++) {
+        const edge = Math.max(Math.floor(b.x0) - x, x - Math.ceil(b.x1), Math.floor(b.z0) - z, z - Math.ceil(b.z1));
+        if (edge !== r || !ok(x, z)) continue;
+        const d = Math.hypot(x + 0.5 - cx, z + 0.5 - cz) + (z < cz ? 0 : 0.01); // (nearest to its middle; the north side first in a tie)
+        if (!best || d < best.d) best = { x, z, d };
+      }
+    }
+    if (!best) continue;
+    const x = best.x + 0.5, z = best.z + 0.5;
+    out.push({ id: p.id, needs: p.needs, x, y: world.ground[best.x + best.z * world.W] + 1, z, yaw: Math.atan2(cx - x, cz - z) + Math.PI });
+  }
+  return (world.signSpots = out);
+}

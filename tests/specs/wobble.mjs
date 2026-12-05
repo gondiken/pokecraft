@@ -33,7 +33,9 @@
 //   caveipad: the same on an emulated iPad: the joystick into the dark, a fight in the dark (readable on a small screen: a screenshot)
 //   cavebots: tests/wobblebots.mjs runCave: every cave patch with the glowing, the neutral and the owner's team (mashing under a quarter with
 //           the neutral team, skilled wins with all three; the person bot's numbers, the light alone, the dark's cost reported)
-//   WOBBLE_ONLY=page|land|ride|hops|bugs|springs|river|door|look|patches|loop|ipad|knot|ice|lake|lakeipad|lakebots|cave|caveipad|cavebots      screenshots: tests/screenshots/wobble-*.png
+//   practice / practiceipad: the Practice Book (overnight 2026-12-05) with real keys / the iPad: a first-timer arrives at its entrance,
+//           walks along the arrow past the stations, a reload in the middle, out the big gate (PRACTICED saved), next time at the Camp
+//   WOBBLE_ONLY=page|land|ride|hops|bugs|springs|river|door|look|patches|loop|ipad|knot|ice|lake|lakeipad|lakebots|cave|caveipad|cavebots|practice|practiceipad      screenshots: tests/screenshots/wobble-*.png
 import path from 'node:path';
 import { devices } from 'playwright';
 import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
@@ -50,9 +52,11 @@ export async function intoSwirl(page, { ally = true } = {}) {
   await placeIs(page, 'swirl');
   await frames(page, 4);
 }
-// Through the Paper Door (the game's own use of the block), into Wobbleland.
-export async function intoWobble(page, { creature = false } = {}) {
+// Through the Paper Door (the game's own use of the block), into Wobbleland. Overnight 2026-12-05: a first-timer arrives in the Practice
+// Book; `practiced` (the default) = a player who already walked out of it once, so you arrive at Inkpot Camp as these checks expect.
+export async function intoWobble(page, { creature = false, practiced = true } = {}) {
   await intoSwirl(page);
+  if (practiced) await page.evaluate(async () => { const g = window.pokecraft, { PRACTICED } = await import('/src/practicebook.js'); if (!g.beaten.includes(PRACTICED)) g.beaten.push(PRACTICED); });
   await waitFor(page, () => window.pokecraft.portal.info?.()?.paper, null, 30000).catch(() => {});
   await page.evaluate(async () => { const g = window.pokecraft, { paperDoor } = await import('/src/wobbleland.js'), c = paperDoor(g.world).cells[4]; g.portal.use({ x: c[0], y: c[1], z: c[2], id: g.world.get(...c) }); });
   await placeIs(page, 'wobble');
@@ -63,38 +67,39 @@ export default async function ({ browser, base, t }) {
   if (want('land')) {
     const { checkWobble } = await import('../wobblecheck.mjs');
     const r = await checkWobble();
-    t.ok(!r.problems.length, `Wobbleland: every patch reachable from the Camp, rings walkable (${r.out.rings.map(q => `${q.id}: ${q.walk} %${q.wet ? ` ${q.wet} wet` : ''}`).join(', ')}), no overlap, every gate of the Practice Pages a way through, the first page unchanged (hash ${r.out.oldHash}) ${r.problems.slice(0, 4).join('; ')}`);
+    t.ok(!r.problems.length, `Wobbleland: every patch reachable from the Camp, rings walkable (${r.out.rings.map(q => `${q.id}: ${q.walk} %${q.wet ? ` ${q.wet} wet` : ''}`).join(', ')}), no overlap, every gate of the Practice Book a way through, the first page unchanged (hash ${r.out.oldHash}) ${r.problems.slice(0, 4).join('; ')}`);
   }
 
   // Owner 2026-12-05 (plans/chapter3-main.md): the page grew east and south (352 x 304, the first 224 x 224 unchanged: wobblecheck's hash),
-  // and the ability places are the Practice Pages, a fenced corner in colour with gates. Real keys walk through the meadow's gate and back.
+  // and the ability places are the Practice Book (overnight 2026-12-05: one fenced, coloured book on the south strip, practicebook.js; the old
+  // Practice Pages' land is Doodle Downs, grey). Real keys walk from the meadow through the book's big gate and back.
   if (want('page')) {
     const page = await openGame(browser, base, {});
     await newGame(page, 0);
     await intoWobble(page);
     const info = await page.evaluate(async () => {
-      const g = window.pokecraft, L = await import('/src/wobbleland.js'), w = g.world, G = L.GATES.find(q => q.id === 'meadow'), gy = w.ground[G.x + G.z * w.W];
+      const g = window.pokecraft, L = await import('/src/wobbleland.js'), w = g.world, G = L.GATES.find(q => q.id === 'camp'), gy = w.ground[G.x + G.z * w.W];
       window.__toasts = []; const t0 = g.ui.toast.bind(g.ui); g.ui.toast = (m, ...a) => { window.__toasts.push(String(m)); return t0(m, ...a); };
-      let fence = 0; for (let x = G.x - 22; x <= G.x + 22; x++) if (x < G.x - 1 || x > G.x + 1) fence += w.get(x, w.ground[x + 133 * w.W] + 1, 133) ? 1 : 0;
-      return { W: w.W, D: w.D, paper: w.get(300, L.BASE, 290) === (await import('/src/blocks.js')).B.DO_PAPER, gateOpen: [0, 1, 2].every(k => !w.get(G.x - 1 + k, gy + 1, G.z) && !w.get(G.x - 1 + k, gy + 2, G.z)), arch: !!w.get(G.x, gy + 5, G.z), fence,
-        lab: g.wobbleLook.colourAt(100, 60), blank: g.wobbleLook.colourAt(300, 290), nav: g.nav.rows().some(r => r.dest.id === 'wobbleLab'), zone: w.realm.zoneNames.wobbleLab };
+      let fence = 0; for (let x = G.x - 22; x <= G.x + 22; x++) if (Math.abs(x - G.x) > G.half) fence += w.get(x, w.ground[x + G.z * w.W] + 1, G.z) ? 1 : 0;
+      return { W: w.W, D: w.D, paper: w.get(300, L.BASE, 290) === (await import('/src/blocks.js')).B.DO_PAPER, gateOpen: [-2, -1, 0, 1, 2].every(k => !w.get(G.x + k, gy + 1, G.z) && !w.get(G.x + k, gy + 2, G.z)), arch: !!w.get(G.x, gy + 7, G.z), fence,
+        lab: g.wobbleLook.colourAt(100, 260), downs: g.wobbleLook.colourAt(100, 60), blank: g.wobbleLook.colourAt(300, 290), nav: g.nav.rows().some(r => r.dest.id === 'wobbleLab'), zone: w.realm.zoneNames.wobbleLab };
     });
     const res = await page.evaluate(async () => { const { Resolution } = await import('/src/resolution.js'); const r = new Resolution(); r.setHeavy(true, true); const a = r.ratio(2, true); for (let i = 0; i < 120; i++) r.tick(1 / 20, 2, true); const b = r.ratio(2, true); for (let i = 0; i < 2000; i++) r.tick(1 / 60, 2, true); return { game: window.pokecraft.resolution.info(), start: a, slow: b, fast: r.ratio(2, true) }; });
     t.ok(res.game.heavy && res.game.full && res.start === 1.5 && res.slow < 1.5 && res.fast === 1.5, `Wobbleland's pixels: the old ratio on an iPad (1.5), fewer only while it is slow, back when fast (${JSON.stringify(res)})`);
-    t.ok(info.W === 352 && info.D === 304 && info.paper && info.gateOpen && info.arch && info.fence > 38 && info.lab > 0.9 && info.blank < 0.1 && info.nav, `the page is 352 x 304 (the new land a blank page), the Practice Pages are fenced (${info.fence} of 42 cells round the meadow gate) with an open gate under its arch, in colour, a "Where to go" row (${JSON.stringify(info)})`);
-    // walk north through the gate with W: the toast and the chip say where you are; back south: "Back in Wobbleland"
-    await page.evaluate(() => { const g = window.pokecraft; g.player.pos.set(129.5, 11, 139.5); g.player.vel.set(0, 0, 0); g.player.yaw = 0; g.player.pitch = -0.1; });
+    t.ok(info.W === 352 && info.D === 304 && info.paper && info.gateOpen && info.arch && info.fence > 36 && info.lab > 0.9 && info.downs < 0.1 && info.blank < 0.1 && info.nav, `the page is 352 x 304 (the new land a blank page, Doodle Downs grey ${info.downs}), the Practice Book is fenced (${info.fence} of 40 cells round the camp gatew gate) with an open gate under its arch, in colour, a "Where to go" row (${JSON.stringify(info)})`);
+    // walk south from the meadow through the camp gate with W: the toast and the chip say where you are; back north: "Back in Wobbleland"
+    await page.evaluate(() => { const g = window.pokecraft; g.player.pos.set(103.5, 11, 220.5); g.player.vel.set(0, 0, 0); g.player.yaw = Math.PI; g.player.pitch = -0.1; });
     await frames(page, 4);
-    await page.keyboard.down('w'); await waitFor(page, () => window.pokecraft.player.pos.z < 128, null, 60000).catch(() => {}); await page.keyboard.up('w');
+    await page.keyboard.down('w'); await waitFor(page, () => window.pokecraft.player.pos.z > 233, null, 60000).catch(() => {}); await page.keyboard.up('w');
     await frames(page, 6);
     const inside = await page.evaluate(() => ({ z: +window.pokecraft.player.pos.z.toFixed(1), toasts: window.__toasts.slice(), chip: document.getElementById('score-chip')?.textContent }));
-    t.ok(inside.z < 128 && inside.toasts.some(m => /Practice Pages/.test(m)) && /Practice Pages/.test(inside.chip), `real keys: W walks through the meadow's gate into the Practice Pages; the toast and the chip say so (${JSON.stringify(inside)})`);
-    await page.evaluate(() => { const g = window.pokecraft; g.player.yaw = Math.PI; g.player.pitch = -0.05; });
-    await page.keyboard.down('w'); await waitFor(page, () => window.pokecraft.player.pos.z > 138, null, 60000).catch(() => {}); await page.keyboard.up('w');
+    t.ok(inside.z > 233 && inside.toasts.some(m => /Practice Book/.test(m)) && /Practice Book/.test(inside.chip), `real keys: W walks through the camp gate into the Practice Book; the toast and the chip say so (${JSON.stringify(inside)})`);
+    await page.evaluate(() => { const g = window.pokecraft; g.player.yaw = 0; g.player.pitch = -0.05; });
+    await page.keyboard.down('w'); await waitFor(page, () => window.pokecraft.player.pos.z < 220, null, 60000).catch(() => {}); await page.keyboard.up('w');
     await frames(page, 6);
     const out = await page.evaluate(() => ({ z: +window.pokecraft.player.pos.z.toFixed(1), toasts: window.__toasts.slice(), chip: document.getElementById('score-chip')?.textContent }));
-    t.ok(out.z > 138 && out.toasts.some(m => /Back in Wobbleland/.test(m)) && /Puddle Meadow/.test(out.chip), `back out through the gate: "Back in Wobbleland", the meadow's meter again (${JSON.stringify(out)})`);
-    await page.evaluate(() => { const g = window.pokecraft; g.player.pos.set(129.5, 11, 146.5); g.player.yaw = 0; g.player.pitch = 0.05; });
+    t.ok(out.z < 220 && out.toasts.some(m => /Back in Wobbleland/.test(m)) && /Puddle Meadow/.test(out.chip), `back out through the gate: "Back in Wobbleland", the meadow's meter again (${JSON.stringify(out)})`);
+    await page.evaluate(() => { const g = window.pokecraft; g.player.pos.set(103.5, 11, 214.5); g.player.yaw = Math.PI; g.player.pitch = 0.05; });
     await frames(page, 8); await shot(page, 'wobble-page-gate.png');
     await page.evaluate(() => { const g = window.pokecraft; g.player.pos.set(214.5, 24, 60.5); g.player.yaw = -Math.PI / 2; g.player.pitch = -0.25; g.player.vel.set(0, 0, 0); g.player.flying = true; });
     await frames(page, 8); await shot(page, 'wobble-page-blank.png');
@@ -748,6 +753,110 @@ export default async function ({ browser, base, t }) {
     await page.context().close();
   }
 
+  // Overnight 2026-12-05 (A1): the Practice Book (practicebook.js) with real keys, desktop and iPad. A first-timer comes down the Paper
+  // Door into the book's entrance (the toast says what to do, a sign with its badge at every station); W (the joystick on the iPad) with
+  // the page only turning the head along the guide's arrow, like a child following it (a sign within 6 blocks = passed), walks past the north row's stations; a reload in
+  // the middle puts you back where you were (still in the book, not done); on through the big gate north: "Off you go!", PRACTICED saved;
+  // up and down the Paper Door again: now you arrive at Inkpot Camp. Screenshots: plans/chapter3/practice-book/ (copied from
+  // tests/screenshots/practice-*.png).
+  if (want('practice') || want('practiceipad')) for (const dev of [want('practice') && null, want('practiceipad') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
+    const ipad = !!dev, tag = ipad ? 'iPad: ' : '', pre = ipad ? 'practice-ipad-' : 'practice-';
+    const page = await openGame(browser, base, dev ? { contextOptions: devices[dev] } : {});
+    await newGame(page, 0);
+    const hookToasts = () => page.evaluate(() => { const g = window.pokecraft; window.__toasts ??= []; if (g.ui.__hooked) return; g.ui.__hooked = true; const t0 = g.ui.toast.bind(g.ui); g.ui.toast = (m, ...a) => { window.__toasts.push(String(m)); return t0(m, ...a); }; });
+    await hookToasts();
+    await intoWobble(page, { practiced: false });
+    await frames(page, 6);
+    const where = () => page.evaluate(async () => {
+      const g = window.pokecraft, L = await import('/src/wobbleland.js'), P = await import('/src/practicebook.js'), p = g.player.pos, e = P.BOOK.entry;
+      return { x: +p.x.toFixed(1), y: +p.y.toFixed(1), z: +p.z.toFixed(1), region: L.regionAt(Math.floor(p.x), Math.floor(p.z)), fromEntry: +Math.hypot(p.x - e[0], p.z - e[2]).toFixed(1),
+        fromCamp: +Math.hypot(p.x - L.CAMP.x, p.z - L.CAMP.z).toFixed(1), practiced: g.beaten.includes(P.PRACTICED), toasts: (window.__toasts || []).slice(), chip: document.getElementById('score-chip')?.textContent ?? '',
+        signs: g.gymLive.of('part:wobble').info().bookSigns, signsShown: g.gymLive.of('part:wobble').info().bookSignsShown };
+    });
+    const a = await where();
+    t.ok(a.region === 'lab' && a.fromEntry < 2 && !a.practiced && a.toasts.some(m => /Practice Book/.test(m) && /gate/.test(m)) && /Practice Book/.test(a.chip) && a.signs >= 30 && a.signsShown,
+      `${tag}a first-timer comes down the Paper Door into the Practice Book's entrance (${a.fromEntry} from it), told what to do (${a.toasts.join(' / ')}), the chip says so (${a.chip}), ${a.signs} station signs`);
+    await page.evaluate(() => { const p = window.pokecraft.player; p.pitch = -0.05; }); await frames(page, 4);
+    await shot(page, `${pre}entrance.png`);
+    // the head turned along the guide's arrow, once a frame (in the page); signs passed within 4 blocks are counted
+    const steer = on => page.evaluate(async on => {
+      const g = window.pokecraft, L = await import('/src/wobbleland.js');
+      window.__steer = on; window.__passed ??= [];
+      if (!on) return;
+      const signs = g.gymLive.of('part:wobble').info().signs;
+      const f = () => {
+        if (!window.__steer) return;
+        const p = g.player, aim = L.wobbleAim(g.world, p.pos, g);
+        if (aim) { p.yaw = Math.atan2(-(aim.x - p.pos.x), -(aim.z - p.pos.z)); p.pitch = -0.1; }
+        for (const q of signs) if (Math.hypot(q.x - p.pos.x, q.z - p.pos.z) < 6 && !window.__passed.includes(q.id)) window.__passed.push(q.id);
+        requestAnimationFrame(f);
+      };
+      f();
+    }, on);
+    let cdp = null, joy = null;
+    if (ipad) { cdp = await page.context().newCDPSession(page); joy = await page.evaluate(() => { const r = document.getElementById('joystick').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); }
+    const walk = async on => {
+      if (!ipad) { if (on) await page.keyboard.down('w'); else await page.keyboard.up('w'); return; }
+      if (on) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: joy[0], y: joy[1], id: 1 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: joy[0], y: joy[1] - 60, id: 1 }] }); }
+      else await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    await steer(true); await walk(true);
+    await waitFor(page, () => window.pokecraft.player.pos.x > 72, null, 400000).catch(() => {});
+    await walk(false); await steer(false); await frames(page, 3);
+    const mid = await where(), passed1 = await page.evaluate(() => window.__passed.slice());
+    await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = Math.PI / 2; p.pitch = -0.15; }); await frames(page, 4);
+    await shot(page, `${pre}stations.png`);
+    t.ok(mid.x > 72 && mid.region === 'lab' && passed1.length >= 2, `${tag}walking along the arrow (${ipad ? 'the joystick' : 'W'}) past the stations (${passed1.join(', ')}) to x ${mid.x}, still in the book`);
+    // a reload in the middle: back in the book where you were, not done yet
+    await page.evaluate(() => window.pokecraft.save?.(true));
+    await page.reload();
+    await page.waitForFunction(() => window.pokecraft?.world, null, { timeout: 120000 });
+    await page.evaluate(() => [...document.querySelectorAll('#title-buttons button')].find(b => /Continue/.test(b.textContent))?.click());
+    await placeIs(page, 'wobble');
+    await page.evaluate(() => window.pokecraft.being.setMe(true)); await hookToasts(); await frames(page, 6);
+    if (ipad) { cdp = await page.context().newCDPSession(page); joy = await page.evaluate(() => { const r = document.getElementById('joystick').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); }
+    const back = await where();
+    t.ok(back.region === 'lab' && Math.hypot(back.x - mid.x, back.z - mid.z) < 2 && !back.practiced, `${tag}a reload in the middle: back in the Practice Book where you were (${back.x}, ${back.z}), not done yet`);
+    // on along the arrow and out through the big gate north
+    await page.evaluate(() => { window.__passed = []; });
+    await steer(true); await walk(true);
+    await waitFor(page, () => window.pokecraft.player.pos.z < 221, null, 400000).catch(() => {});
+    await walk(false); await steer(false); await frames(page, 6);
+    const out = await where(), saved = await page.evaluate(async () => { const P = await import('/src/practicebook.js'), raw = Object.keys(localStorage).filter(k => /pokecraft-save/.test(k)).map(k => localStorage.getItem(k)).join(); return raw.includes(P.PRACTICED); });
+    t.ok(out.z < 221 && out.region === 'meadow' && out.practiced && saved && out.toasts.some(m => /Off you go/.test(m)), `${tag}out through the big gate (z ${out.z}, ${out.region}): "${out.toasts.at(-1)}", PRACTICED saved at once (${saved})`);
+    await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = Math.PI; p.pitch = -0.05; }); await frames(page, 4);
+    await shot(page, `${pre}gate.png`);
+    // up the Paper Door and down again: now you arrive at Inkpot Camp
+    await page.evaluate(() => { const g = window.pokecraft; g.realms.leave(); });
+    await placeIs(page, 'swirl');
+    await waitFor(page, () => window.pokecraft.portal.info?.()?.paper, null, 30000).catch(() => {});
+    await page.evaluate(async () => { const g = window.pokecraft, { paperDoor } = await import('/src/wobbleland.js'), c = paperDoor(g.world).cells[4]; g.portal.use({ x: c[0], y: c[1], z: c[2], id: g.world.get(...c) }); });
+    await placeIs(page, 'wobble'); await frames(page, 4);
+    const again = await where();
+    t.ok(again.fromCamp < 6 && again.region === 'meadow', `${tag}down the Paper Door again: now you arrive at Inkpot Camp (${again.fromCamp} from it)`);
+    if (!ipad) { // the book from above (an orthographic camera over its middle, once) and a station close up
+      await page.evaluate(async () => { const g = window.pokecraft, P = await import('/src/practicebook.js'), B = P.BOOK; g.player.pos.set((B.x0 + B.x1) / 2, 11, (B.z0 + B.z1) / 2); g.player.vel.set(0, 0, 0); g.being.setMe(true); });
+      await frames(page, 30);
+      const png = await page.evaluate(async () => {
+        const g = window.pokecraft, THREE = await import('three'), P = await import('/src/practicebook.js'), B = P.BOOK, cx = (B.x0 + B.x1 + 1) / 2, cz = (B.z0 + B.z1 + 1) / 2;
+        const w = (B.x1 - B.x0 + 9) / 2, h = (B.z1 - B.z0 + 9) / 2, cv = g.renderer.domElement, k = cv.width / cv.height;
+        const hw = Math.max(w, h * k), hh = hw / k, cam = new THREE.OrthographicCamera(-hw, hw, hh, -hh, 1, 200);
+        cam.position.set(cx, 80, cz); cam.up.set(0, 0, -1); cam.lookAt(cx, 0, cz); cam.updateMatrixWorld();
+        const fog = g.scene.fog; g.scene.fog = null; g.world.cull(new THREE.Vector3(cx, 11, cz), 400);
+        g.renderer.render(g.scene, cam); const url = cv.toDataURL('image/png');
+        g.scene.fog = fog; return url;
+      });
+      const fs = await import('node:fs');
+      fs.writeFileSync(path.join(SHOTS, 'practice-overview.png'), Buffer.from(png.split(',')[1], 'base64'));
+      t.ok(png.length > 20000, `the Practice Book from above: practice-overview.png (${Math.round(png.length / 1024)} kB)`);
+      await page.evaluate(async () => { const g = window.pokecraft, S = g.gymLive.of('part:wobble').info().signs.find(q => q.id === 'glassmaze'); g.player.pos.set(S.x - 3, 11, S.z - 3); g.player.lookAt({ x: S.x, y: 12.6, z: S.z }); });
+      await frames(page, 8);
+      await shot(page, `${pre}sign.png`);
+    }
+    t.ok(!page.errors.length, `${tag}no page errors (${page.errors.join(' | ')})`);
+    await page.context().close();
+  }
+
   if (want('door')) {
     // owner 2026-12-05: open for everyone: without ?preview the Ally has the realm and the door too
     {
@@ -764,7 +873,7 @@ export default async function ({ browser, base, t }) {
     await intoSwirl(page, { ally: false });
     const before = await page.evaluate(async () => { const g = window.pokecraft, { paperDoor } = await import('/src/wobbleland.js'), c = paperDoor(g.world).cells[4]; const used = g.portal.use({ x: c[0], y: c[1], z: c[2], id: g.world.get(...c) }); return { paper: g.portal.info?.()?.paper, prompt: g.portal.prompt?.({ x: c[0], y: c[1], z: c[2], id: g.world.get(...c) }, 'tap'), place: g.place }; });
     t.ok(!before.paper && before.place === 'swirl', `not yet the Wizard's Ally: no Paper Door, and its wall does not take you anywhere (${JSON.stringify(before)})`);
-    await page.evaluate(() => { const g = window.pokecraft; g.studio.won = true; g.studio.ally = true; });
+    await page.evaluate(async () => { const g = window.pokecraft; g.studio.won = true; g.studio.ally = true; g.beaten.push((await import('/src/practicebook.js')).PRACTICED); }); // (one who did the Practice Book: the `practice` part plays a first-timer)
     await waitFor(page, () => window.pokecraft.portal.info?.()?.paper, null, 30000).catch(() => {});
     const door = await page.evaluate(async () => { const g = window.pokecraft, { paperDoor } = await import('/src/wobbleland.js'), pd = paperDoor(g.world); const s = pd.stand; g.player.pos.set(s[0], s[1], s[2]); g.player.yaw = 0; g.player.pitch = 0.1; return { paper: g.portal.info?.()?.paper, cells: pd.cells.map(c => g.world.get(...c)) }; });
     await frames(page, 6);

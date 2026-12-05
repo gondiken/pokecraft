@@ -53,6 +53,10 @@
 //   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,marsh, WAYS_ROWS=..., GIANT_ROWS=..., MARSH_ROWS=...)
 import { wobbleEnv } from './wobblenode.mjs';
 import { hutBrain, walkBrain, hushBrain } from './sneaksensebrains.mjs'; // (Sneak and Sense: shared with the spec, which plays them in the page)
+import { shiftOf } from '../src/practicebook.js';
+// overnight 2026-12-05: the places moved into the Practice Book; a bot's own points (written for the old spots) move with their place
+const SL = shiftOf('sluice', [124, 82]), SK = shiftOf('sky', [154, 31]);
+const mv = ([x, y, z], d) => [x + d[0], y, z + d[1]];
 
 const RIDE = { // riding.js RIDE
   land: { kind: 'land', speed: 7.0, sprint: 9.5, jump: 11.2 },
@@ -186,8 +190,8 @@ export async function runSluice({ tries = 6, fps = [60, 20] } = {}) {
   const start = [S.plate.x + 0.5, 11, S.plate.z + 0.5];
   if (process.env.SLUICE_OPEN) S.shut = 99; // (tuning: how long each one takes)
   const yM = 6.6;
-  const jets = [[128.5, 9.5, 90.2], [131.5, yM, 88.6], [141.5, yM, 88.7], [147.6, yM, 88.6], [147.6, yM, 99.5], [147.5, yM, 102.2]];
-  const straight = [[128.5, 9.5, 90.2], [132, yM, 86.5], [145, yM, 86.5], [145, yM, 99.5], [145, yM, 102.2]];
+  const jets = [[128.5, 9.5, 90.2], [131.5, yM, 88.6], [141.5, yM, 88.7], [147.6, yM, 88.6], [147.6, yM, 99.5], [147.5, yM, 102.2]].map(q => mv(q, SL));
+  const straight = [[128.5, 9.5, 90.2], [132, yM, 86.5], [145, yM, 86.5], [145, yM, 99.5], [145, yM, 102.2]].map(q => mv(q, SL));
   const rows = {
     naive: { body: B.swimmer, brain: sluiceBot(straight), want: 'never' },
     skilled: { body: B.swimmer, brain: sluiceBot(jets), want: 'always' },
@@ -196,7 +200,7 @@ export async function runSluice({ tries = 6, fps = [60, 20] } = {}) {
     onFoot: { body: null, brain: sluiceBot(jets), want: 'never' },
     flier: { body: B.flier, brain: sluiceBot(jets), want: 'never' },
     climber: { body: B.climber, brain: sluiceBot(jets), want: 'never' },
-    mixFlierWalker: { body: B.flier, brain: (E2, tr, t, st) => { const k = sluiceBot(jets)(E2, tr, t); if (!st.did && E2.player.pos.z < 90.5) { st.did = true; st.swap = E2.B.walker; } return k; }, want: 'never' }, // (flies to the pond, then sinks as a walker)
+    mixFlierWalker: { body: B.flier, brain: (E2, tr, t, st) => { const k = sluiceBot(jets)(E2, tr, t); if (!st.did && E2.player.pos.z < 90.5 + SL[1]) { st.did = true; st.swap = E2.B.walker; } return k; }, want: 'never' }, // (flies to the pond, then sinks as a walker)
   };
   for (const [name, r] of Object.entries(rows).filter(([n]) => !process.env.WAYS_ROWS || process.env.WAYS_ROWS.split(',').includes(n))) for (const f of fps) {
     let wins = 0, times = [];
@@ -742,46 +746,16 @@ export async function runZap({ fps = [60, 20], tries = 6 } = {}) {
   const without = { sprinter: B.sprinter, parkour: B.parkour, flier: B.flier, climber: B.climber, digger: B.digger, pusher: B.pusher, burner: B.burner, freezer: B.freezer, squeezer: B.squeezer, passer: B.passer, onFoot: null };
   const zappers = { zapper: B.zapper, metal: B.metal, cyber: B.cyber };
   const check = (key, won, want, what) => { out[key] = won; if (want === 'always' && !won) problems.push(`${key}: did not ${what}`); if (want === 'never' && won) problems.push(`${key}: ${what}`); };
-  // the shed: zap the coil, walk in through the door
-  { const S = ZS.machines.find(m => m.id === 'shed'), sx = Z.SHED.x, sz = Z.SHED.z, room = S.room;
-    const inside = E2 => { const q = E2.player.pos; return q.x > room.x0 && q.x < room.x1 + 1 && q.z > room.z0 && q.z < room.z1 + 1 && q.y < S.g + 2; };
-    const go = goTo([[sx + 2.5, sz + 6.2], [sx + 2.5, sz + 2.5]]);
-    for (const [name, body] of Object.entries({ ...zappers, ...without })) for (const f of fps) {
-      const res = play(E, { body, start: [sx + 2.5, standY(E, sx + 2.5, sz + 11.5), sz + 11.5], yaw: 0, phase: 0, fps: f, secs: 10, brain: machineBrain({ id: 'shed', stand: [sx + 3.5, sz + 8.4], coil: S.coils[0], go, fly: name === 'flier' }), won: inside });
-      check(`shed.${name}@${f}`, res.won, zappers[name] ? 'always' : 'never', 'got into the shed');
-    }
-  }
-  // the fan: zap the coil, stand over the fan, ride its wind up, step onto the ice cliff's top; a zapper may swap to anyone before riding
-  { const M = ZS.machines.find(m => m.id === 'fan'), F = Z.FAN, l = M.lift, cx = l.x[0] + 1, cz = l.z[0] + 1;
-    const onTop = E2 => { const q = E2.player.pos; return E2.player.onGround && q.y >= F.top + 0.9 && q.z < F.z + F.d && q.x > F.x && q.x < F.x + F.w; };
-    const go = (E2, tr, t, st) => { const p = E2.player; if (p.pos.y < F.top + 1.2) { const k = walkTo(p, cx, cz, 0.25); return k ? { ...k, Space: false } : {}; } steer(p, cx, F.z + 1.5); return { KeyW: true }; };
-    const rows = { ...zappers, swapWalker: [B.zapper, B.walker], swapClimber: [B.zapper, B.climber], ...without };
-    for (const [name, v] of Object.entries(rows)) for (const f of fps) {
-      const [body, swap] = Array.isArray(v) ? v : [v, null];
-      const res = play(E, { body, start: [cx, standY(E, cx, cz + 6), cz + 6], yaw: 0, phase: 0, fps: f, secs: 14, brain: (E2, tr, t, st) => {
-        if (name === 'flier' || name === 'climber' || name === 'parkour') { const p = E2.player; if (st.n > 150) { steer(p, cx, F.z + 1); return { KeyW: true, Space: name === 'flier' }; } } // (after trying the coil: fly / climb at the cliff)
-        return machineBrain({ id: 'fan', stand: [cx + 1, cz + 2.2], coil: M.coils[0], go, swap, fly: name === 'flier' })(E2, tr, t, st);
-      }, won: onTop });
-      check(`fan.${name}@${f}`, res.won, zappers[name] || swap ? 'always' : 'never', 'got up the ice cliff');
-    }
-  }
+  // (overnight 2026-12-05: the stone shed and the fan's ice cliff were natural spots left out of the Practice Book: zapsprint.js SHED / FAN null)
   // the sky bridge (from the Cloud Stairs' top): zap the coil, walk across to the islet; a sprinter's long jump, a flier, a climber never
   { const M = ZS.machines.find(m => m.id === 'skybridge'), S = Z.SKY_BRIDGE, P = Z.SKY.plat, T = Z.TOP;
     const onIslet = E2 => { const q = E2.player.pos; return E2.player.onGround && q.y >= T + 0.9 && q.z >= S.islet.z0 && q.z < S.islet.z1 + 1; };
-    const go = goTo([[177.5, 36], [177.5, S.islet.z0 + 2.5]], { ShiftLeft: true });
-    const jumper = (E2, tr, t, st) => { const p = E2.player; steer(p, 177.5, 60); return { KeyW: true, ShiftLeft: true, Space: p.pos.z > P.z1 + 0.55 }; }; // (a run-up across the top, a jump at its edge)
+    const go = goTo([[177.5 + SK[0], 36 + SK[1]], [177.5 + SK[0], S.islet.z0 + 2.5]], { ShiftLeft: true });
+    const jumper = (E2, tr, t, st) => { const p = E2.player; steer(p, 177.5 + SK[0], 60 + SK[1]); return { KeyW: true, ShiftLeft: true, Space: p.pos.z > P.z1 + 0.55 }; }; // (a run-up across the top, a jump at its edge)
     for (const [name, body] of Object.entries({ ...zappers, ...without })) for (const f of fps) {
-      const res = play(E, { body, start: [177.5, T + 1, P.z0 + 0.5], yaw: Math.PI, phase: 0, fps: f, secs: 10, brain: zappers[name] ? machineBrain({ id: 'skybridge', stand: [176.5, P.z1 - 1.2], coil: M.coils[0], go }) : (name === 'flier' ? (E2) => { steer(E2.player, 177.5, 60); return { KeyW: true, Space: true }; } : jumper), won: onIslet });
+      const res = play(E, { body, start: [177.5 + SK[0], T + 1, P.z0 + 0.5], yaw: Math.PI, phase: 0, fps: f, secs: 10, brain: zappers[name] ? machineBrain({ id: 'skybridge', stand: [176.5 + SK[0], P.z1 - 1.2], coil: M.coils[0], go }) : (name === 'flier' ? (E2) => { steer(E2.player, 177.5 + SK[0], 60 + SK[1]); return { KeyW: true, Space: true }; } : jumper), won: onIslet });
       check(`skybridge.${name}@${f}`, res.won, zappers[name] ? 'always' : 'never', 'got onto the islet');
     }
-  }
-  // no long jump reaches the ice cliff's top from anything high (a sprinter's jump from the sky floor down to the cliff carries ~15 blocks)
-  { const F = Z.FAN, sky = [];
-    for (const T of ZS.tumbles) for (const c of T.cells) sky.push([c[0], c[2]]);
-    for (let x = 140; x <= 200; x++) for (let z = 0; z <= 60; z++) if (E.w.get(x, Z.TOP, z) && E.w.get(x, Z.TOP + 1, z) === 0) sky.push([x, z]);
-    const near = Math.min(...sky.map(([x, z]) => Math.hypot(Math.max(F.x - x, 0, x - (F.x + F.w - 1)), Math.max(F.z - z, 0, z - (F.z + F.d - 1)))));
-    out['jump.fanGap'] = +near.toFixed(1);
-    if (near < 17) problems.push(`the ice cliff's top is only ${near.toFixed(1)} from a sky floor: a sprinter could long-jump onto it`);
   }
   // the Spark Gate: zap the coil at the mouth, swap to a sprinter at once, sprint down the lane before the dark reaches the gate
   { const M = ZS.machines.find(m => m.id === 'sparkgate'), G = Z.GATE, room = M.room;
@@ -849,8 +823,8 @@ export async function runSprint({ fps = [60, 20], tries = 6 } = {}) {
     const onIslet = E2 => { const q = E2.player.pos; return E2.player.onGround && q.y >= TOP + 0.9 && q.z < I.z1 + 1 && q.z >= I.z0; };
     const rows = { ...sprinters, standing: B.sprinter, ...without, runnerHop: B.walker };
     for (const [name, body] of Object.entries(rows)) for (const f of fps) {
-      const res = play(E, { body, start: [177.5, TOP + 1, name === 'standing' ? T.from[1] + 1.4 : 34.5], yaw: 0, phase: 0, fps: f, secs: 8,
-        brain: (E2) => { const p = E2.player; steer(p, 177.5, 0); return { KeyW: true, ShiftLeft: true, Space: name === 'flier' || (name === 'runnerHop' && p.onGround && p.pos.z < 22) }; }, won: onIslet, lost: puffed('tumble1') });
+      const res = play(E, { body, start: [177.5 + SK[0], TOP + 1, name === 'standing' ? T.from[1] + 1.4 : 34.5 + SK[1]], yaw: 0, phase: 0, fps: f, secs: 8,
+        brain: (E2) => { const p = E2.player; steer(p, 177.5 + SK[0], SK[1]); return { KeyW: true, ShiftLeft: true, Space: name === 'flier' || (name === 'runnerHop' && p.onGround && p.pos.z < 22 + SK[1]) }; }, won: onIslet, lost: puffed('tumble1') });
       out[`tumble1.${name}@${f}`] = res.won ? res.t : false;
       if (sprinters[name] || name === 'standing' ? !res.won : res.won) problems.push(`tumble1: ${name} at ${f} fps ${res.won ? 'got across' : 'did not get across'}`);
     }
@@ -1407,12 +1381,12 @@ export async function runRewind({ fps = [60, 20], tries = 6 } = {}) {
     }
   }
   // the clock plank off the Cloud Stairs: step up to it (it falls), turn it back, walk across to its islet
-  { const S = LR.SPAN, I = S.islet, path = [[S.plat.x1 + 0.5, 32.5], [I.x0 + 1.5, 32.5]];
+  { const S = LR.SPAN, I = S.islet, path = [[S.plat.x1 + 0.5, 32.5 + SK[1]], [I.x0 + 1.5, 32.5 + SK[1]]];
     const won = E2 => { const q = E2.player.pos; return E2.player.onGround && q.y >= TOP + 0.9 && q.x >= I.x0 && q.x < I.x1 + 1; };
-    const jumper = (E2) => { const p = E2.player; steer(p, I.x0 + 2, 32.5); return { KeyW: true, ShiftLeft: true, Space: p.pos.x > S.plat.x1 + 0.6 }; };
-    const rows = { ...Object.fromEntries(Object.entries(timers).map(([k, v]) => [k, [v, null, 'always']])), ...Object.fromEntries(Object.entries(without).map(([k, v]) => [k, [v, k === 'sprinter' ? jumper : k === 'flier' || k === 'lifter' ? (E2) => { steer(E2.player, I.x0 + 2, 32.5); return { KeyW: true, Space: true }; } : null, 'never']])) };
+    const jumper = (E2) => { const p = E2.player; steer(p, I.x0 + 2, 32.5 + SK[1]); return { KeyW: true, ShiftLeft: true, Space: p.pos.x > S.plat.x1 + 0.6 }; };
+    const rows = { ...Object.fromEntries(Object.entries(timers).map(([k, v]) => [k, [v, null, 'always']])), ...Object.fromEntries(Object.entries(without).map(([k, v]) => [k, [v, k === 'sprinter' ? jumper : k === 'flier' || k === 'lifter' ? (E2) => { steer(E2.player, I.x0 + 2, 32.5 + SK[1]); return { KeyW: true, Space: true }; } : null, 'never']])) };
     for (const [name, [body, brain, want]] of Object.entries(rows)) for (const f of fps) {
-      const res = play(E, { body, start: [176.5, TOP + 1, 32.5], yaw: -Math.PI / 2, phase: 0, fps: f, secs: 12, brain: brain ?? clockBrain({ id: S.id, path }), won, lost: (E2, tr) => (tr.liftrewind.counts.puffed ?? 0) > 0 });
+      const res = play(E, { body, start: [176.5 + SK[0], TOP + 1, 32.5 + SK[1]], yaw: -Math.PI / 2, phase: 0, fps: f, secs: 12, brain: brain ?? clockBrain({ id: S.id, path }), won, lost: (E2, tr) => (tr.liftrewind.counts.puffed ?? 0) > 0 });
       check(`${S.id}.${name}@${f}`, res.won, want, 'got across');
     }
   }

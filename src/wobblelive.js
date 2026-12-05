@@ -33,6 +33,7 @@ import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big 
 import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
 import { nameOf, statsFor, buildModel, animateModel, disposeModel, makeCreature } from './species.js';
+import { signSpots } from './practicebook.js'; // overnight 2026-12-05: the Practice Book's station signs
 import { SELF_PIECES } from './selfpieces.js'; // owner 2026-12-05: Hide!, Rewind! on yourself, Sense alerts (anywhere in Wobbleland)
 
 export const POT = {
@@ -2040,6 +2041,68 @@ class NeedPlaces extends Piece {
   info() { const n = this.cur; return { needAt: n?.place.id ?? null, needs: n?.needs ?? null, needHas: !!n?.has, needWho: n?.who ?? [], needShown: !!n?.shown, needTries: n ? this.game.being?.hints?.tries(n.place.id) ?? 0 : 0, needCard: !!this.card && !this.card.classList.contains('hidden'), needFolded: !!this.card?.classList.contains('folded') }; }
   dispose() { this.card?.remove(); this.card = null; super.dispose(); }
 }
+// Overnight 2026-12-05 (A1): the Practice Book's station signs (practicebook.js signSpots: one beside every place in the book): a log
+// post with a paper board showing the ability's badge and name on both faces. One atlas (a tile per ability) and two merged meshes
+// (posts, boards): 2 draw calls for every sign; far away they are not drawn (the book is one place, so all or none).
+const SIGN = { tile: 128, cols: 5, w: 1.3, h: 1.3, post: 1.6 };
+class BookSigns extends Piece {
+  constructor(scene) {
+    super(scene);
+    const w = this.s.world;
+    this.spots = w.book && w.needPlaces ? signSpots(w, b => b === B.AIR) : [];
+    if (!this.spots.length) return;
+    const ids = [...new Set(this.spots.map(q => q.needs))], T = SIGN.tile, cols = SIGN.cols, rows = Math.ceil(ids.length / cols);
+    const tileOf = id => ids.indexOf(id);
+    // the atlas: drawn in the browser only (Node has no canvas: the meshes are still built, untextured)
+    let map = null;
+    if (typeof document !== 'undefined') {
+      const cv = document.createElement('canvas'); cv.width = T * cols; cv.height = T * rows;
+      const g = cv.getContext('2d');
+      map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
+      ids.forEach((id, i) => {
+        const x = (i % cols) * T, y = Math.floor(i / cols) * T;
+        g.fillStyle = '#fbf6e8'; g.fillRect(x, y, T, T);
+        g.strokeStyle = '#2a2018'; g.lineWidth = 6; g.strokeRect(x + 3, y + 3, T - 6, T - 6);
+        g.fillStyle = '#2a2018'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(ABILITIES[id]?.name ?? id, x + T / 2, y + T - 19);
+        const img = new Image();
+        img.onload = () => { g.drawImage(img, x + (T - 84) / 2, y + 10, 84, 84); map.needsUpdate = true; };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(abilitySvg(id, 84).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+      });
+      map.needsUpdate = true;
+    }
+    // the boards: two quads a sign (front and back, each reading the right way round), merged
+    const pos = [], uv = [], idx = [];
+    const quad = (q, side, t) => {
+      const c = Math.cos(q.yaw), sn = Math.sin(q.yaw), hw = SIGN.w / 2, y0 = q.y + SIGN.post - 0.2, y1 = y0 + SIGN.h, off = 0.12 * side;
+      const u0 = (t % cols) / cols, u1 = u0 + 1 / cols, v1 = 1 - Math.floor(t / cols) / rows, v0 = v1 - 1 / rows;
+      const at = (a, y) => [q.x + c * a * side + sn * off, y, q.z - sn * a * side + c * off];
+      const n = pos.length / 3;
+      pos.push(...at(-hw, y0), ...at(hw, y0), ...at(hw, y1), ...at(-hw, y1));
+      uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
+      idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    };
+    for (const q of this.spots) { quad(q, 1, tileOf(q.needs)); quad(q, -1, tileOf(q.needs)); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+    this.boards = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : 0xfbf6e8, side: THREE.DoubleSide }));
+    this.boards.userData.keepColour = true;
+    // the posts (one log each, behind the board) and the board's wooden back
+    const post = new THREE.BoxGeometry(0.22, 1, 0.22), board = new THREE.Vector3((SIGN.w + 0.16) / 0.22, SIGN.h + 0.16, 1); // (the back: the same log box stretched)
+    this.posts = new THREE.InstancedMesh(post, new THREE.MeshLambertMaterial({ color: 0x8a5a32 }), this.spots.length * 2);
+    const m = new THREE.Matrix4(), qt = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(1, SIGN.post + SIGN.h - 0.2, 1);
+    this.spots.forEach((q, i) => {
+      e.set(0, q.yaw, 0); qt.setFromEuler(e);
+      this.posts.setMatrixAt(i * 2, m.compose(new THREE.Vector3(q.x, q.y + sc.y / 2, q.z), qt, sc));
+      this.posts.setMatrixAt(i * 2 + 1, m.compose(new THREE.Vector3(q.x, q.y + SIGN.post - 0.2 + SIGN.h / 2, q.z), qt, board));
+    });
+    this.group.add(this.boards, this.posts);
+    const b = w.book; this.mid = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2]; this.reach = Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + FAR;
+  }
+  update(dt, p) { if (this.spots.length && p) this.group.visible = Math.hypot(p.pos.x - this.mid[0], p.pos.z - this.mid[1]) < this.reach; }
+  info() { return { bookSigns: this.spots.length, bookSignsShown: !!this.spots.length && this.group.visible, signs: this.spots.map(q => ({ id: q.id, needs: q.needs, x: q.x, z: q.z })) }; }
+  dispose() { this.boards?.material?.map?.dispose(); super.dispose(); }
+}
 // Owner 2026-11-14 (a fixed sky ceiling): the cloud layer where wings stop (FLY_CEILING), drawn as flat cotton puffs over all of
 // Wobbleland, so a child sees why a flier goes no higher; the crags and the Drip Tower poke up through it. One instanced mesh.
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -2079,7 +2142,7 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, BookSigns, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
 
 export class WobbleLive {
   constructor(game, part) {

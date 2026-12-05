@@ -130,6 +130,10 @@ import path from 'node:path';
 import { devices } from 'playwright';
 import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
 import { intoWobble } from './wobble.mjs';
+import { shiftOf } from '../../src/practicebook.js';
+// overnight 2026-12-05: the ability places moved into the Practice Book; a spot written for a place's old position moves with it
+const mvp = (id, home, q) => { const d = shiftOf(id, home); return [q[0] + d[0], q[1], q[2] + d[1], ...q.slice(3)]; };
+const SLD = shiftOf('sluice', [124, 82]), SKD = shiftOf('sky', [154, 31]), SPD = shiftOf('spark', [40, 39]), GDD = shiftOf('garden', [90, 40]);
 
 const only = process.env.WAYS_ONLY;
 const want = name => !only || only.split(',').includes(name);
@@ -180,7 +184,7 @@ export default async function ({ browser, base, t }) {
       `the hint only after real tries: walking in from away 3 times (${seen}); staying ${100} s is one try (${h2.tries(place.id)}); hovering at its edge in and out 6 times is one (${h4.tries(place.id)}); mashing the button is one a ${P.HINT.gap} s (${pr} of 11 presses); never while you can (${h3.tries(place.id)}); the card folds after ${P.HINT.fold} s`);
     const E = await (await import('../wobblenode.mjs')).wobbleEnv(), ids = E.w.needPlaces.map(q => `${q.id}:${q.needs}`).join();
     const ceil = E.w.flyCeiling, tops = E.w.spots.map(q => `${q.id} ${q.top}`).join(', ');
-    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,bud1:heal,bud2:heal,hollowtree:heal,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,burrow:charm,leafhut:charm,goatshed:charm,goatlane:charm,burrowrun:dig,hurtgiant:heal,inkmarsh:heal,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
+    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound5:dig,mound6:dig,cave1:push,digpatch:dig,garden:push,thicket1:burn,icehut1:burn,icehut2:burn,rapids1:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,pencil1:pass,pencil2:pass,run:squeeze,smudge:pass,skybridge:zap,tumble1:sprint,tumblerun:sprint,sparkcoil:zap,sparklane:sprint,bud1:heal,sunsteps:heal,hut1:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,pen1:lift,glassmaze:lift,clockspan:rewind,clockbridge:rewind,burrow:charm,goatlane:charm,burrowrun:dig,hurtgiant:heal,inkmarsh:heal,crag1:climb,cloud1:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
       `places: ${ids}; one cloud ceiling for wings at ${ceil} (owner 2026-11-14): the crags' tops and the tower's roof (${W.SHAFT.roof + 1}) above it, the clouds under it and over a jump (${tops})`);
     const TH = await import('../../src/things.js'), K = await import('../../src/earthworks.js'), A = await import('../../src/abilities.js');
     const kinds = Object.entries(TH.THINGS).map(([k, v]) => `${k}:${v.needs}/${v.how}`).join(' ');
@@ -307,7 +311,7 @@ export default async function ({ browser, base, t }) {
       await page.keyboard.press('KeyV'); await frames(page, 2);
       t.ok(eyes.view === 'eyes' && !eyes.model, `V: the camera goes into its eyes (${eyes.view}), V again behind`);
       // the Drip Tower (step C, owner 2026-11-14: discovery first): as Boomwing nothing shows at first, F goes round as always
-      const T = [140.5, 11, 117.5, 0, 0.32];
+      const T = mvp('driptower', [140, 112], [140.5, 11, 117.5, 0, 0.32]);
       await tries(page, T, 1);
       const n0 = await need(page);
       await page.keyboard.press('KeyF'); await frames(page, 3);
@@ -436,7 +440,7 @@ export default async function ({ browser, base, t }) {
     await shot(page, 'ways-cloud.png');
     // the Drip Tower's ice, as Sproutle: walking into it from outside does not climb, and it says why once
     await page.keyboard.press('Digit1'); await frames(page, 3);
-    await put(page, 145.0, 11, 112.5, Math.PI / 2, 0.2); await frames(page, 2);
+    await put(page, ...mvp('driptower', [140, 112], [145.0, 11, 112.5, Math.PI / 2, 0.2])); await frames(page, 2);
     await page.keyboard.down('w'); await page.waitForTimeout(2500);
     const iceY = await page.evaluate(() => window.pokecraft.player.pos.y), ti = await toasts(page);
     await shot(page, 'ways-ice.png');
@@ -444,13 +448,13 @@ export default async function ({ browser, base, t }) {
     t.ok(iceY < 12 && /slippery/i.test(ti), `the Drip Tower's outside is glossy ice: Sproutle cannot climb it (y ${iceY.toFixed(1)}) and is told why (${ti})`);
     await page.keyboard.press('Digit2'); await frames(page, 3);
     // the Sluice Gate, as Scalewing: the card after tries, Tidalord lit; F goes to Tidalord
-    const SP = [128.5, 11, 96, 0, -0.2];
+    const SP = mvp('sluice', [124, 82], [128.5, 11, 96, 0, -0.2]);
     await tries(page, SP, 3);
     const n3 = await need(page);
     t.ok(n3.needAt === 'sluice' && n3.needs === 'swim' && n3.card && n3.lit === 'Tidalord', `the Sluice Gate as Scalewing, after 3 tries: "${n3.text}", Tidalord lit`);
     await shot(page, 'ways-sluice-without.png');
     await page.keyboard.press('KeyF'); await frames(page, 4);
-    await put(page, 128.5, 11, 93.5, 0, -0.2); await frames(page, 6);
+    await put(page, ...mvp('sluice', [124, 82], [128.5, 11, 93.5, 0, -0.2])); await frames(page, 6);
     const g1 = await live();
     t.ok((await be(page)).species === 'tidalord' && g1.gateShut === 0, `F: Tidalord; on the gold plate the gate is open (${g1.gateShut} rows shut)`);
     // after that one jump Swap goes round all three as always (owner 2026-11-15: it went back and forth between two and never reached the third)
@@ -459,8 +463,8 @@ export default async function ({ browser, base, t }) {
     t.ok(round.join() === 'sproutle,scalewing,tidalord', `at the Sluice Gate, after the jump to Tidalord, F goes round all three: ${round.join(' -> ')}`);
     await shot(page, 'ways-sluice-with.png');
     // a run with real keys (W + Shift held, Jump kicks under water): the page only turns the head toward each spot, like a child steering
-    await page.evaluate(() => {
-      const g = window.pokecraft, p = g.player, y = 6.6, pts = [[128.5, 9.5, 90.2], [131.5, y, 88.6], [141.5, y, 88.7], [147.6, y, 88.6], [147.6, y, 99.5], [147.5, y, 102.2]];
+    await page.evaluate(D => {
+      const g = window.pokecraft, p = g.player, y = 6.6, pts = [[128.5, 9.5, 90.2], [131.5, y, 88.6], [141.5, y, 88.7], [147.6, y, 88.6], [147.6, y, 99.5], [147.5, y, 102.2]].map(q => [q[0] + D[0], q[1], q[2] + D[1]]);
       let i = 0; const t0 = performance.now();
       const go = () => {
         while (i < pts.length - 1 && Math.hypot(pts[i][0] - p.pos.x, pts[i][1] - p.pos.y - 0.4, pts[i][2] - p.pos.z) < 1.1) i++;
@@ -469,11 +473,11 @@ export default async function ({ browser, base, t }) {
         if (!g.gymLive.of('part:wobble').info().through && performance.now() - t0 < 240000) requestAnimationFrame(go);
       };
       go();
-    });
+    }, SLD);
     await page.keyboard.down('Shift'); await page.keyboard.down('w');
     let kicking = true;
     const kicks = (async () => { while (kicking) { if (await page.evaluate(() => window.pokecraft.player.diving).catch(() => false)) await page.keyboard.press('Space').catch(() => {}); await page.waitForTimeout(350); } })();
-    const thru = await poll("(() => { const i = g.gymLive.of('part:wobble').info(); if (g.player.diving) window.__dived = true; if (window.__dived && !window.__shot && g.player.pos.x > 136) { window.__shot = 1; return 'shot'; } return i.through ? i : null; })()");
+    const thru = await poll("(() => { const i = g.gymLive.of('part:wobble').info(); if (g.player.diving) window.__dived = true; if (window.__dived && !window.__shot && g.player.pos.x > " + (136 + SLD[0]) + ") { window.__shot = 1; return 'shot'; } return i.through ? i : null; })()");
     if (thru === 'shot') await shot(page, 'ways-sluice-dive.png');
     const done = thru === 'shot' ? await poll("(() => { const i = g.gymLive.of('part:wobble').info(); return i.through ? i : null; })()") : thru;
     kicking = false; await kicks;
@@ -498,7 +502,7 @@ export default async function ({ browser, base, t }) {
     const E = await page.evaluate(() => { const e = window.pokecraft.world.earth; return { mounds: e.mounds, caves: e.caves.map(c => ({ id: c.id, x: c.x, z: c.z, w: c.w, d: c.d, g: c.g, h: c.h })), patch: { x0: e.patch.x0, z0: e.patch.z0, n: e.patch.n, g: e.patch.g, case: e.patch.case }, garden: { x0: e.garden.x0, z0: e.garden.z0, n: e.garden.n, g: e.garden.g } }; });
     if (want('dig') || ipad) {
       // nothing breaks in Wobbleland: at a plain wall the button says nothing (owner 2026-11-15: it said "Break")
-      await put(page, 141.5, 11, 116.6, 0, 0.1); await frames(page, 3);
+      await put(page, ...mvp('driptower', [140, 112], [141.5, 11, 116.6, 0, 0.1])); await frames(page, 3);
       const wall = await act();
       // owner 2026-11-29: any ice can be burnt (one rule everywhere): Scalewing (Drake) says "Burn!" at the tower's icy shell, but thick
       // ice only steams: the wall stays
@@ -639,7 +643,7 @@ export default async function ({ browser, base, t }) {
         }
         return g.gymLive.of('part:wobble').info().earth;
       });
-      await put(page, 94.5, E.garden.g + 1, 39.2, 0, -0.3); await frames(page, 6);
+      await put(page, 94.5 + GDD[0], E.garden.g + 1, 39.2 + GDD[1], 0, -0.3); await frames(page, 6);
       await shot(page, 'ways-garden-open.png');
       t.ok(solved.gardenOpen && solved.holesFull === 2, `both balls in their holes: the glass case opens (${JSON.stringify({ open: solved.gardenOpen, full: solved.holesFull })})`);
     }
@@ -941,71 +945,39 @@ export default async function ({ browser, base, t }) {
       else await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
     if (want('zap') || ipad) {
-      // the tin shed as Sproutle: no word at its coil, a press says why; after 3 tries the card; Swap to Ampup: "Zap!"; the door slides up
-      const S = M('shed'), c = S.coils[0], stand = [c[0] - 0.5, S.g + 1, c[2] + 2.6, 0, -0.3];
+      // overnight 2026-12-05: the Practice Book's Zap spot is the sky bridge off the Cloud Stairs (the tin shed and the fan were left out).
+      // As Sproutle: no word at its coil, a press says why; after 3 tries the card; Swap to Ampup: "Zap!"; the planks slide out; across
+      const S = M('skybridge'), c = S.coils[0], stand = [c[0] + 2.5, S.g + 1, c[2] - 0.6, Math.PI, -0.2], [dx, dy, dz] = S.cells[0];
+      await as('sproutle');
       await tries(page, stand, 3);
       await put(page, ...stand); await frames(page, 2); await look(c[0] + 0.5, c[1] + 0.5, c[2] + 0.5); await frames(page, 2);
+      const gap0 = await block(dx, dy, dz);
       const a0 = await act(); await press();
       const why = await toasts(page), n0 = await need(page);
-      t.ok(a0 === '' && /machine/i.test(why) && n0.card && n0.text === 'Needs Zap' && n0.lit === 'Ampup', `${tag}the tin shed's coil as Sproutle: no word ("${a0}"), a press says why ("${why}"), after 3 tries "${n0.text}" with ${n0.lit} lit`);
-      await shot(page, `ways-${ipad ? 'ipad-' : ''}shed-without.png`);
+      t.ok(gap0 === 0 && a0 === '' && /machine/i.test(why) && n0.card && n0.text === 'Needs Zap' && n0.lit === 'Ampup', `${tag}the sky bridge's coil as Sproutle: no bridge (block ${gap0}), no word ("${a0}"), a press says why ("${why}"), after 3 tries "${n0.text}" with ${n0.lit} lit`);
+      await shot(page, `ways-${ipad ? 'ipad-' : ''}skybridge-without.png`);
       await swap(); await look(c[0] + 0.5, c[1] + 0.5, c[2] + 0.5); await frames(page, 2);
       const a1 = await act(), who = (await be(page)).species;
       await press(); await frames(page, 2);
-      const i1 = await zi();
-      await shot(page, `ways-${ipad ? 'ipad-' : ''}shed-zapped.png`);
-      const [dx, dy, dz] = S.cells[0];
-      t.ok(who === 'ampup' && a1 === 'Zap!' && i1.zapsprint.machines.shed > 6 && await block(dx, dy, dz) === 0, `${tag}Swap goes straight to Ampup; the button says "${a1}"; a press zaps the coil (charge ${i1.zapsprint.machines.shed} s, a bolt ${i1.bolt}) and the door slides up`);
-      await put(page, dx + 0.5, S.g + 1, dz + 2.5, 0, -0.1); await frames(page, 2);
-      await hold(true); const inside = await poll(page, `g.player.pos.z < ${S.room.z1 + 0.6} && g.player.pos.z`); await hold(false); await frames(page, 3);
-      t.ok(inside, `${tag}walked in through the open door (z ${inside?.toFixed?.(1)}), the chest inside`);
-      if (!ipad) {
-        // it runs down: lamps go out one by one, the door stays open while you are inside (push bar), slides shut once you are out
-        await page.evaluate(() => { window.pokecraft.world.trials.zapsprint.machine('shed').c = 0.4; }); await frames(page, 6);
-        const still = await block(dx, dy, dz);
-        await put(page, dx + 0.5, S.g + 1, dz + 4.5, Math.PI, -0.1); await frames(page, 6);
-        await shot(page, 'ways-shed-rundown.png');
-        const shut = await block(dx, dy, dz);
-        t.ok(still === 0 && shut !== 0, `the shed's charge runs down: open while you are inside (block ${still}), shut once you are out (block ${shut})`);
-      }
+      const i1 = await zi(), gap1 = await block(dx, dy, dz);
+      t.ok(who === 'ampup' && a1 === 'Zap!' && i1.zapsprint.machines.skybridge > 6 && gap1 !== 0, `${tag}Swap goes straight to Ampup; the button says "${a1}"; a press zaps the coil (charge ${i1.zapsprint.machines.skybridge} s) and the planks slide out (block ${gap1})`);
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = Math.PI; p.pitch = -0.25; }); await frames(page, 3);
+      await shot(page, `ways-${ipad ? 'ipad-' : ''}skybridge.png`);
+      await hold(true); const across = await poll(page, `g.player.onGround && g.player.pos.z > ${S.cells.at(-1)[2] + 1.5} && g.player.pos.y > ${S.g + 0.5} && g.player.pos.z`); await hold(false); await frames(page, 2);
+      t.ok(across, `${tag}walked across to the islet (z ${across?.toFixed?.(1)})`);
     }
     if (want('zap') && !ipad) {
-      await as('ampup');
-      // the fan: zap its coil, step over it, its wind carries you up past the cloud ceiling; step onto the ice cliff
-      const F = M('fan'), c = F.coils[0], l = F.lift;
-      await put(page, c[0] + 0.5, F.g + 1, c[2] + 3, 0, -0.3); await frames(page, 2); await look(c[0] + 0.5, c[1] + 0.5, c[2] + 0.5); await frames(page, 2);
-      await press();
-      await put(page, l.x[0] + 1, F.g + 1, l.z[1] + 3.5, 0, -0.1); await frames(page, 2);
-      await page.keyboard.down('w'); await poll(page, `g.player.pos.z < ${l.z[1] + 0.9} && 1`); await page.keyboard.up('w');
-      const up = await poll(page, `g.player.pos.y > ${l.y[0] + 8} && g.player.pos.y`);
-      await page.evaluate(() => { window.pokecraft.player.pitch = -0.6; }); await frames(page, 2);
-      await shot(page, 'ways-fan-rising.png');
-      await poll(page, `g.player.pos.y > ${l.y[1] - 1.2} && 1`);
-      await page.keyboard.down('w'); const top = await poll(page, `g.player.onGround && g.player.pos.z < ${l.z[0] - 0.5} && g.player.pos.y`); await page.keyboard.up('w'); await frames(page, 3);
-      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = Math.PI; p.pitch = -0.5; }); await frames(page, 3);
-      await shot(page, 'ways-fan-top.png');
-      t.ok(up && top >= 29.9, `the fan: zapped, its wind lifts Ampup (y ${up?.toFixed?.(1)}) up past the cloud ceiling onto the ice cliff's top (y ${top})`);
-      // the sky bridge: from the Cloud Stairs' top, zap its coil: the planks slide out over the gap; walk across to the islet
-      const B = M('skybridge'), bc = B.coils[0];
-      await put(page, 177.5, 32, 32.5, Math.PI, -0.2); await frames(page, 2);
-      const gap0 = await block(177, 31, 40);
-      await look(bc[0] + 0.5, bc[1] + 0.5, bc[2] + 0.5); await frames(page, 2); await press();
-      const gap1 = await block(177, 31, 40);
-      await page.evaluate(() => { window.pokecraft.player.yaw = Math.PI; window.pokecraft.player.pitch = -0.25; }); await frames(page, 3);
-      await shot(page, 'ways-skybridge.png');
-      await page.keyboard.down('w'); const across = await poll(page, `g.player.onGround && g.player.pos.z > 49.5 && g.player.pos.y > 31.5 && g.player.pos.z`); await page.keyboard.up('w'); await frames(page, 2);
-      t.ok(gap0 === 0 && gap1 !== 0 && across, `the sky bridge: no bridge (block ${gap0}) until Ampup zaps its coil, then planks (block ${gap1}); across to the islet (z ${across?.toFixed?.(1)})`);
       // the Spark Gate: zap, then run as Ampup: the dark reaches the gate first; zap, F to Vroomlet at once, sprint: through
       const G = M('sparkgate'), gc = G.coils[0], gx = G.cells[0][0];
       const gate = async swapIt => {
         await as('ampup');
         await page.evaluate(() => { const r = window.pokecraft.world.trials.zapsprint; r.machine('sparkgate').c = 0; });
-        await put(page, 75.2, G.g + 1, 39.6, Math.PI / 2, -0.2); await frames(page, 6);
+        await put(page, 75.2 + SPD[0], G.g + 1, 39.6 + SPD[1], Math.PI / 2, -0.2); await frames(page, 6);
         await look(gc[0] + 0.5, gc[1] + 0.5, gc[2] + 0.5); await frames(page, 1); await press();
         if (swapIt) await page.keyboard.press('KeyF');
         await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = Math.PI / 2; p.pitch = -0.05; });
         await hold(true, true);
-        if (swapIt) { await poll(page, `g.player.pos.x < 62 && 1`); await shot(page, 'ways-gate-run.png'); }
+        if (swapIt) { await poll(page, `g.player.pos.x < ${62 + SPD[0]} && 1`); await shot(page, 'ways-gate-run.png'); }
         const end = await poll(page, `(g.player.pos.x < ${gx} && 'in') || (g.world.trials.zapsprint.machine('sparkgate').c === 0 && g.player.pos.x > ${gx + 0.4} && 'shut')`);
         await hold(false); await frames(page, 2);
         return { end, who: (await be(page)).species, x: await page.evaluate(() => window.pokecraft.player.pos.x) };
@@ -1018,44 +990,29 @@ export default async function ({ browser, base, t }) {
       t.ok(g1.end === 'shut' && g2.end === 'in' && g2.who === 'vroomlet', `the Spark Gate: Ampup zaps and runs: the dark reaches the gate first (${g1.end} at x ${g1.x.toFixed(1)}); zap, F to ${g2.who} at once, Shift + W: through (${g2.end})`);
     }
     if (want('sprint') || ipad) {
-      // a slam hut as Sproutle: over the gold plate, the door slides down before it gets there; after 3 tries the card; Swap to Vroomlet; through
-      await as('sproutle');
-      const H = Z.slams.find(h => h.id === 'slam2'), [px, pz] = H.plate, behind = [px + 4.5, 11, pz + 0.5, Math.PI / 2, -0.1];
-      await tries(page, behind, 3);
-      const run = async () => {
-        await page.evaluate(() => { const g = window.pokecraft, r = g.world.trials.zapsprint; for (const s of r.slams) s.since = -99; window.__dash = 0; const f = () => { window.__dash = Math.max(window.__dash, g.player.dash ?? 0); if (window.__dash < 1) requestAnimationFrame(f); }; f(); });
-        await put(page, ...behind); await frames(page, 4);
+      // overnight 2026-12-05: the Practice Book's Sprint spot is the tumble bridge off the Cloud Stairs (the slam huts were left out).
+      // As Sproutle, running: the clouds tumble down under it, it is puffed back; after 3 tries the card; Swap to Vroomlet: across
+      const T = Z.tumbles.find(d => d.id === 'tumble1'), stand = [T.from[0] + 0.5, 32, T.from[1] + 1.4, 0, -0.15];
+      const cross = async () => {
+        await page.evaluate(() => { const g = window.pokecraft; g.world.trials.zapsprint.reset(); window.__dash = 0; const f = () => { window.__dash = Math.max(window.__dash, g.player.dash ?? 0); if (window.__dash < 1) requestAnimationFrame(f); }; f(); });
+        const n0 = await page.evaluate(() => window.pokecraft.world.trials.zapsprint.counts.puffed ?? 0);
+        await put(page, ...stand); await frames(page, 4);
         await hold(true, true);
-        const r = await poll(page, `(g.player.pos.x < ${H.room.x1 + 1} && 'in') || (g.player.pos.x < ${px} && !g.world.trials.zapsprint.slams[1].on && 'shut')`);
+        const r = await poll(page, `(g.player.onGround && g.player.pos.z < ${T.islet.z1 + 1} && g.player.pos.y > 31.5 && 'across') || ((g.world.trials.zapsprint.counts.puffed ?? 0) > ${n0} && 'puffed')`);
         await hold(false); await frames(page, 2);
         return r;
       };
-      const r0 = await run(), n0 = await need(page);
-      await shot(page, `ways-${ipad ? 'ipad-' : ''}slam-shut.png`);
-      t.ok(r0 === 'shut' && n0.card && n0.text === 'Needs Sprint' && n0.lit === 'Vroomlet', `${tag}a slam hut as Sproutle: over the plate, the door slides shut before it gets there (${r0}); "${n0.text}" with ${n0.lit} lit`);
+      await as('sproutle');
+      await tries(page, stand, 3);
+      const r0 = await cross(), n0 = await need(page);
+      await shot(page, `ways-${ipad ? 'ipad-' : ''}tumble-without.png`);
+      t.ok(r0 === 'puffed' && n0.card && n0.text === 'Needs Sprint' && n0.lit === 'Vroomlet', `${tag}the tumble bridge as Sproutle: the clouds tumble down under it (${r0}); "${n0.text}" with ${n0.lit} lit`);
       await swap();
-      const who = (await be(page)).species, r1 = await run(), d1 = await page.evaluate(() => window.__dash);
-      t.ok(who === 'vroomlet' && r1 === 'in' && d1 > 0.9, `${tag}Swap to ${who}; running (${ipad ? 'the joystick pushed all the way' : 'Shift + W'}) it builds up speed (run-up ${d1.toFixed(2)}) and gets in before the door shuts (${r1})`);
-      if (!ipad) { await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = -Math.PI / 2; p.pitch = -0.2; }); await frames(page, 3); await shot(page, 'ways-slam-inside.png'); }
+      const who = (await be(page)).species, r1 = await cross(), d1 = await page.evaluate(() => window.__dash);
+      if (r1 === 'across') { await page.evaluate(() => { window.pokecraft.player.yaw = Math.PI; window.pokecraft.player.pitch = -0.35; }); await frames(page, 2); await shot(page, `ways-${ipad ? 'ipad-' : ''}tumble-behind.png`); }
+      t.ok(who === 'vroomlet' && r1 === 'across' && d1 > 0.9, `${tag}Swap to ${who}; running (${ipad ? 'the joystick pushed all the way' : 'Shift + W'}) it builds up speed (run-up ${d1.toFixed(2)}) and gets across before the clouds tumble (${r1})`);
     }
     if (want('sprint') && !ipad) {
-      // the tumble bridge from the Cloud Stairs' top: Ampup runs: the clouds tumble down under it, a cloud puffs it back; Vroomlet: across
-      const T = Z.tumbles.find(d => d.id === 'tumble1');
-      const cross = async sp => {
-        await as(sp);
-        const n0 = await page.evaluate(() => { const r = window.pokecraft.world.trials.zapsprint; r.reset(); return r.counts.puffed ?? 0; });
-        await put(page, 177.5, 32, 33.5, 0, -0.15); await frames(page, 4);
-        await hold(true, true);
-        const r = await poll(page, `(g.player.onGround && g.player.pos.z < ${T.islet.z1 + 1} && g.player.pos.y > 31.5 && 'across') || ((g.world.trials.zapsprint.counts.puffed ?? 0) > ${n0} && 'puffed')`);
-        await hold(false);
-        if (r === 'across') { await page.evaluate(() => { window.pokecraft.player.yaw = Math.PI; window.pokecraft.player.pitch = -0.35; }); await frames(page, 1); await shot(page, 'ways-tumble-behind.png'); } // (looking back: the bridge has tumbled down behind it)
-        await frames(page, 2);
-        return r;
-      };
-      const t1 = await cross('ampup'), t2 = await cross('vroomlet');
-      await page.evaluate(() => { window.pokecraft.player.pitch = -0.3; }); await frames(page, 2);
-      await shot(page, 'ways-tumble-across.png');
-      t.ok(t1 === 'puffed' && t2 === 'across', `a tumble bridge: Ampup running is caught by the tumbling clouds and puffed back up (${t1}); Vroomlet sprints across to the islet (${t2})`);
       // the Tumble Run as Vroomlet: never jumping, a hurdle stops it and the clouds catch it; jumping each hurdle at the right moment: across
       const R = Z.tumbles.find(d => d.id === 'tumblerun');
       const n1 = await page.evaluate(() => { const r = window.pokecraft.world.trials.zapsprint; r.reset(); return r.counts.puffed ?? 0; });
@@ -1651,7 +1608,7 @@ export default async function ({ browser, base, t }) {
     if (want('lift') || ipad) {
       // a glass pen as Scalewing: no word at the stone, a press says why; after 3 tries the card (Needs Lift, Thinkit lit); Swap: "Lift!",
       // the stone floats up glowing, "Drop!"; steered up over the glass, across and down over the bowl, Drop!: the case opens, the chest
-      const S = LR.stones.find(q => q.id === (ipad ? 'pen2' : 'pen1')), Bw = LR.bowls.find(q => q.id === S.id), h = S.home;
+      const S = LR.stones.find(q => q.id === 'pen1'), Bw = LR.bowls.find(q => q.id === S.id), h = S.home;
       const stand = [(h.x + Bw.x) / 2, h.y - 0.35, h.z + 6, 0, -0.2];
       await tries(page, stand, 3);
       await put(page, ...stand); await frames(page, 2); await look(h.x, h.y, h.z); await frames(page, 2);
@@ -1716,53 +1673,39 @@ export default async function ({ browser, base, t }) {
       await page.keyboard.press('KeyE'); await frames(page, 3); await page.keyboard.press('Digit2'); await frames(page, 3);
     }
     if (want('rewind') || ipad) {
-      // a clock hut as Scalewing: the door slams as it comes near; no word, a press says why; after 3 tries the card (Needs Rewind,
-      // Flipsand lit); far away it opens again; Swap to Flipsand, back to the door: it slams; "Rewind!": the hand spins back, it opens; in
-      const H = LR.groups.find(g => g.id === (ipad ? 'clockhut2' : 'clockhut1')), [fx, fz] = H.face, d = H.door;
-      const stand = [d.x + fx * 4.5, H.g + 1, d.z + fz * 4.5, Math.atan2(fx, fz), -0.1], doorAt = [d.x, H.g + 2, d.z];
+      // overnight 2026-12-05: the Practice Book's Rewind spot is the clock plank off the Cloud Stairs (the clock huts were left out).
+      // As Scalewing: no word at the plank's dial, a press says why; after 3 tries the card (Needs Rewind, Flipsand lit); Swap; the plank
+      // falls as Flipsand steps up to it, its dial pale blue; Rewind!: back; running on, across to its islet
+      const SP = await page.evaluate(async () => (await import('/src/liftrewind.js')).SPAN), TOPY = 31;
+      const mid = [(SP.x0 + SP.x1 + 1) / 2 - 4, TOPY + 0.9, (SP.z0 + SP.z1 + 1) / 2], stand = [SP.plat.x1 - 0.5, TOPY + 1, mid[2], -Math.PI / 2, -0.25];
+      const cdp2 = ipad ? await page.context().newCDPSession(page) : null, joy2 = ipad ? await page.evaluate(() => { const r = document.getElementById('joystick').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }) : null;
       await as('scalewing');
       await tries(page, stand, 3);
-      await put(page, ...stand); await frames(page, 4);
-      const slam = await block(Math.floor(d.x), H.g + 1, Math.floor(d.z));
-      await look(...doorAt); await frames(page, 2);
-      const a0 = await act(); if (ipad) await tapAt(...doorAt); else await press();
+      await put(page, ...stand); await frames(page, 3); await look(...mid); await frames(page, 2);
+      const a0 = await act(); if (ipad) await tapAt(...mid); else await press();
       const why = await toasts(page), n0 = await need(page);
-      t.ok(slam === 64 && a0 === '' && /clockwork/i.test(why) && n0.card && n0.text === 'Needs Rewind' && n0.lit === 'Flipsand', `${tag}a clock hut as Scalewing: the door slams as it comes near (block ${slam}); no word ("${a0}"), a press says why ("${why}"), after 3 tries "${n0.text}" with ${n0.lit} lit`);
-      if (!ipad) await shot(page, 'ways-clockhut-slam.png');
+      t.ok(a0 === '' && /clockwork/i.test(why) && n0.card && n0.text === 'Needs Rewind' && n0.lit === 'Flipsand', `${tag}the clock plank as Scalewing: no word ("${a0}"), a ${ipad ? 'tap' : 'press'} says why ("${why}"), after 3 tries "${n0.text}" with ${n0.lit} lit`);
       await swap();
       const who = (await be(page)).species;
-      await put(page, d.x + fx * 20, H.g + 1, d.z + fz * 20); await frames(page, 4);
-      const healed = await block(Math.floor(d.x), H.g + 1, Math.floor(d.z));
-      await put(page, ...stand); await frames(page, 4); await look(...doorAt); await frames(page, 2);
-      const a1 = await act();
-      if (ipad) await tapAt(...doorAt); else await press();
-      await frames(page, 2);
-      if (!ipad) await shot(page, 'ways-clockhut-rewind.png');
-      const opened = await poll(page, `g.world.get(${Math.floor(d.x)}, ${H.g + 1}, ${Math.floor(d.z)}) === 0 && 1`);
-      t.ok(who === 'flipsand' && healed === 0 && a1 === 'Rewind!' && opened, `${tag}far away the door opens again (block ${healed}); Swap goes to ${who}; back at the door it slams; the button says "${a1}"; ${ipad ? 'a tap on the door' : 'a press'}: the door's last 3 s turn back, it is open`);
-      // in through it (W / the joystick... the walk) to the chest, open it
-      const cubes0 = await page.evaluate(() => window.pokecraft.cubes);
-      await page.evaluate(([x, z]) => { const p = window.pokecraft.player; p.yaw = Math.atan2(-(x - p.pos.x), -(z - p.pos.z)); p.pitch = -0.1; }, [d.x - fx, d.z - fz]);
-      await page.keyboard.down('w'); const inside = await poll(page, `((${fx} * (g.player.pos.x - ${d.x}) + ${fz} * (g.player.pos.z - ${d.z})) < -1.2) && 1`); await page.keyboard.up('w'); await frames(page, 2);
-      const C = H.chest; await look(C[0] + 0.5, C[1] + 0.5, C[2] + 0.5); await frames(page, 2); await press(); await frames(page, 3);
-      const cubes1 = await page.evaluate(() => window.pokecraft.cubes), chest = await block(...C);
-      if (!ipad) await shot(page, 'ways-clockhut-in.png');
-      t.ok(inside && chest === 48 && cubes1 === cubes0 + 3, `${tag}Flipsand walks in before the hand comes round again and opens the chest (+${cubes1 - cubes0} cubes)`);
-    }
-    if (want('rewind') && !ipad) {
-      // the clock plank off the Cloud Stairs: it falls as Flipsand steps up to it; its dial pale blue; Rewind!: back; across to its islet
-      const SP = await page.evaluate(async () => (await import('/src/liftrewind.js')).SPAN), TOPY = 31;
-      const mid = [(SP.x0 + SP.x1 + 1) / 2 - 4, TOPY + 0.9, (SP.z0 + SP.z1 + 1) / 2];
-      await put(page, 176.5, TOPY + 1, 32.5, -Math.PI / 2, -0.25); await frames(page, 4); await look(...mid); // (looking at the plank while stepping up to it)
-      await page.keyboard.down('w'); await poll(page, `g.world.trials.liftrewind.info().clocks.clockspan === 'down' && 1`); await page.keyboard.up('w');
-      const fell = (await li()).clocks.clockspan; await look(...mid);
-      const a = await act(); await press();
-      await shot(page, 'ways-span-rewind.png');
+      await page.evaluate(() => window.pokecraft.world.trials.liftrewind.reset?.()); await put(page, ...stand); await frames(page, 4); await look(...mid);
+      if (ipad) { await cdp2.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: joy2[0], y: joy2[1], id: 1 }] }); await cdp2.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: joy2[0], y: joy2[1] - 30, id: 1 }] }); }
+      else await page.keyboard.down('w');
+      await poll(page, `g.world.trials.liftrewind.info().clocks.clockspan === 'down' && 1`);
+      if (ipad) await cdp2.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else await page.keyboard.up('w');
+      const fell = (await li()).clocks.clockspan; await look(...mid); await frames(page, 2);
+      const a = await act(); if (ipad) await tapAt(...mid); else await press();
+      if (!ipad) await shot(page, 'ways-span-rewind.png');
       await poll(page, `g.world.trials.liftrewind.info().clocks.clockspan === 'up' && 1`);
       await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = -Math.PI / 2; p.pitch = -0.2; });
-      await page.keyboard.down('Shift'); await page.keyboard.down('w'); const across = await poll(page, `(g.player.onGround && g.player.pos.x > ${SP.islet.x0 + 0.5} && g.player.pos.y > ${TOPY + 0.5} && 1) || ((g.world.trials.liftrewind.counts.puffed ?? 0) > 0 && -1)`); await page.keyboard.up('w'); await page.keyboard.up('Shift'); await frames(page, 3);
-      await shot(page, 'ways-span-across.png');
-      t.ok(fell === 'down' && a === 'Rewind!' && across === 1, `the clock plank off the Cloud Stairs: it falls as Flipsand steps up to it (${fell}); "${a}": it flies back up; running on (Shift + W) Flipsand is across before its hand comes round (${across})`);
+      if (ipad) { await cdp2.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: joy2[0], y: joy2[1], id: 1 }] }); await cdp2.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: joy2[0], y: joy2[1] - 110, id: 1 }] }); }
+      else { await page.keyboard.down('Shift'); await page.keyboard.down('w'); }
+      const across = await poll(page, `(g.player.onGround && g.player.pos.x > ${SP.islet.x0 + 0.5} && g.player.pos.y > ${TOPY + 0.5} && 1) || ((g.world.trials.liftrewind.counts.puffed ?? 0) > 0 && 2)`);
+      if (ipad) await cdp2.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else { await page.keyboard.up('w'); await page.keyboard.up('Shift'); }
+      if (!ipad) await shot(page, 'ways-span-across.png');
+      t.ok(who === 'flipsand' && fell === 'down' && a === 'Rewind!' && across === 1, `${tag}Swap goes to ${who}; the plank falls as it steps up to it (${fell}); "${a}": it flies back up; running on, Flipsand is across before its hand comes round (${across})`);
+    }
+    if (want('rewind') && !ipad) {
+      const TOPY = 31;
       // the Clock Bridge: walking straight on (W) falls and is puffed back; turning each plank back as it falls and stepping on only when
       // its hand is far from the top (a player through the game's own keys) gets across
       const BR = await page.evaluate(async () => { const M = await import('/src/liftrewind.js'); return M.BRIDGE; });
@@ -1827,8 +1770,8 @@ export default async function ({ browser, base, t }) {
     const CHW = await page.evaluate(async () => { const C = window.pokecraft.world.charm, M = await import('/src/charm.js'); return { groups: C.groups.map(G => ({ id: G.id, kind: G.kind, g: G.g, chest: G.chest, door: G.door, grumps: G.grumps.map(q => ({ id: q.id, x: q.x, y: q.y, z: q.z, yaw: q.yaw, head: M.headY(q) })) })), LANE: M.LANE }; });
     // wait (in the page) until a grumpy one is in `want` ('on': its eyes on you; 'away': looking away, no turn coming within 0.6 s)
     const waitFor2 = (id, want2) => page.evaluate(([id, want2]) => new Promise(res => { const R = window.pokecraft.world.trials.charm, Q = R.grumps.find(q => q.g.id === id), t0 = performance.now(); const go = () => { const ok = want2 === 'on' ? R.onYou(Q) : Q.ph.kind === 'away' && Q.ph.t1 - R.t > 0.6; if (ok || performance.now() - t0 > 240000) res(ok); else requestAnimationFrame(go); }; go(); }), [id, want2]);
-    // the door huts: the burrow (desktop) or the leaf hut (iPad)
-    const H = CHW.groups.find(G => G.id === (ipad ? 'leafhut' : 'burrow')), Gr = H.grumps[0], head = [Gr.x, Gr.head, Gr.z];
+    // the burrow (overnight 2026-12-05: the Practice Book's one charm hut, desktop and iPad)
+    const H = CHW.groups.find(G => G.id === 'burrow'), Gr = H.grumps[0], head = [Gr.x, Gr.head, Gr.z];
     const stand = [H.door.x, H.g + 1, H.door.z + 3, 0, -0.1];
     await tries(page, stand, 3);
     await put(page, ...stand); await frames(page, 3); await look(...head); await frames(page, 2);
@@ -2141,7 +2084,7 @@ export default async function ({ browser, base, t }) {
     t.ok(a.species === 'scalewing' && a.flying && !rideShown && l1.place === 'Swap' && l1.jump === 'Up', `iPad: you are Scalewing by itself; no Creature / Me button (Ride hidden: ${!rideShown}), the Place button says ${l1.place}, Jump says ${l1.jump}`);
     await shot(page, 'ways-ipad.png');
     // the Drip Tower on the iPad: the card after tries, one tap on Swap, the joystick pushed into the shaft's wall climbs
-    await tries(page, [140.5, 11, 117.5, 0, 0.32], 3);
+    await tries(page, mvp('driptower', [140, 112], [140.5, 11, 117.5, 0, 0.32]), 3);
     const n1 = await need(page);
     t.ok(n1.card && n1.badge && n1.lit === 'Sproutle' && n1.next === 'Sproutle', `iPad: at the Drip Tower as Scalewing, after 3 tries, the card shows the Climb badge and lights Sproutle`);
     await shot(page, 'ways-ipad-need-without.png');
@@ -2149,7 +2092,7 @@ export default async function ({ browser, base, t }) {
     const n2 = await need(page), l2 = await label();
     t.ok((await be(page)).species === 'sproutle' && !n2.card && l2.act !== 'Climb!', `iPad: one tap on Swap = Sproutle; no button word (${l2.act})`);
     await shot(page, 'ways-ipad-need-with.png');
-    await put(page, 140.5, 11, 112.5, 0, 0);
+    await put(page, ...mvp('driptower', [140, 112], [140.5, 11, 112.5, 0, 0]));
     await frames(page, 3);
     const cdp = await page.context().newCDPSession(page);
     const joy = await page.evaluate(() => { const r = document.getElementById('joystick').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });

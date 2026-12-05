@@ -88,6 +88,9 @@ export function faceOf(cells, f, k) {
 
 const at = (w, x, y, z) => w.index(x, y, z);
 // The blocks (wayland.js waysLand, after the other places). Registers world.things (the way's earth), world.burrow; returns the place.
+// (overnight 2026-12-05: the Practice Book packs places close; the levelling stops under the sky places that hang over its box, the
+// Echo Bridge's islet among them)
+const CLEAR_TOP = 28;
 export function burrowLand(world, put, heightAt) {
   const R = BURROW, g = heightAt(R.start[0], R.start[1]), f = g + 1, cells = burrowCells();
   const things = world.things ??= new Map(), spots = world.colourSpots ??= [];
@@ -96,7 +99,7 @@ export function burrowLand(world, put, heightAt) {
   const top = (x, z) => { const d = Math.min(x - R.x0, R.x1 - x, z - R.z0, R.z1 - z); return f + 2 + Math.min(3, d); };
   for (let x = R.x0; x <= R.x1; x++) for (let z = R.z0 - 2; z <= R.z1 + 3; z++) {
     const hill = z >= R.z0 && z <= R.z1, h = hill ? top(x, z) : g;
-    for (let y = g - 2; y <= 40; y++) put(x, y, z, y > h ? 0 : y === h ? B.GRASS : y >= f - 1 && hill ? B.STONE : y === g ? B.GRASS : B.DIRT);
+    for (let y = g - 2; y <= CLEAR_TOP; y++) put(x, y, z, y > h ? 0 : y === h ? B.GRASS : y >= f - 1 && hill ? B.STONE : y === g ? B.GRASS : B.DIRT);
     if (world.ground) world.ground[x + z * W] = h;
   }
   // the way: soft earth (two high), registered as this place's earth
@@ -106,7 +109,7 @@ export function burrowLand(world, put, heightAt) {
   const Rm = R.room;
   for (let x = Rm.x0; x <= Rm.x1; x++) for (let z = Rm.z0; z <= Rm.z1; z++) {
     for (let y = f; y <= f + 1; y++) put(x, y, z, 0);
-    if (Math.abs(x - R.chest[0]) <= 1) { put(x, f + 2, z, B.GLASS); for (let y = f + 3; y <= 40; y++) put(x, y, z, 0); if (world.ground) world.ground[x + z * W] = f + 2; }
+    if (Math.abs(x - R.chest[0]) <= 1) { put(x, f + 2, z, B.GLASS); for (let y = f + 3; y <= CLEAR_TOP; y++) put(x, y, z, 0); if (world.ground) world.ground[x + z * W] = f + 2; }
   }
   const doorCells = [[R.door[0], f, R.door[1]], [R.door[0], f + 1, R.door[1]]];
   for (const [x, y, z] of doorCells) put(x, y, z, B.PLANKS);
