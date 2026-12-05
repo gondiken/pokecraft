@@ -18,6 +18,11 @@ const installHelpers = page => page.evaluate(async () => {
   for (const [id, m] of Object.entries(S.MOVES)) if (m.power && !m.sig && !firstMove[m.type]) firstMove[m.type] = id;
   const sigs = Object.entries(S.MOVES).filter(([, m]) => m.sig).map(([id]) => id);
   g.creatures.update = () => {}; // no wild creatures spawning or leaving while we count geometries
+  // The clock stands still at noon while we count geometries: the checks take about two game hours, and at
+  // nightfall (game.time 0.5064, realms.js isNight) the night gyms' people and saucers are drawn for the first
+  // time (npc.js setNight), which added ~45 geometries to whichever effect was running then (it used to look
+  // like a leak in the Swirl Seal). Effects never read the clock.
+  Object.defineProperty(g, 'time', { configurable: true, get: () => 0.25, set: () => {} });
   const H = window.H = { types, firstMove, sigs, idle: 0 };
   H.frames = n => new Promise(res => {
     const f0 = r.info.render.frame;

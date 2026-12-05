@@ -11,14 +11,31 @@ async function waitFor(page, fn, arg, ms = 25000) {
   try { await page.waitForFunction(fn, arg, { timeout: ms, polling: 150 }); return true; } catch { return false; }
 }
 
-// A 5x5 stone platform high in the air at dx / dz from the spawn point; stands the player there.
-const standAt = (page, dx, dz = 0) => page.evaluate(([dx, dz]) => {
-  const g = window.pokecraft, s = g.spawnPoint, y = 42;
-  const cx = Math.floor(s.x) + dx, cz = Math.floor(s.z) + dz;
+// Where the test plays: the spawn point, or the nearest spot along x / z from it where the whole strip the test uses
+// (dx -24..44, dz -3..3, y 40..46) is outside every gym's, the Tower's and keep's box. The world seed is random, and
+// for some seeds (e.g. 556018767) the Champion's Tower box starts 1.5 blocks east of the spawn: Kid then stood "in a
+// gym", was busy and said no to the first invite. Both players share the world, so both pick the same spot.
+const ORIGIN = () => {
+  const g = window.pokecraft, w = g.world, s = g.spawnPoint;
+  if (window.__hsOrigin?.seed === w.seed) return window.__hsOrigin;
+  const clear = (ox, oz) => {
+    for (let x = ox - 24; x <= ox + 44; x++) for (let z = oz - 3; z <= oz + 3; z++) for (let y = 40; y <= 46; y++) if (w.fenceAt(x, y, z)) return false;
+    return ox - 30 > 0 && ox + 50 < w.W && oz - 10 > 0 && oz + 10 < w.D;
+  };
+  const sx = Math.floor(s.x), sz = Math.floor(s.z);
+  let o = { seed: w.seed, x: sx, z: sz };
+  search: for (let r = 0; r <= 120; r += 4) for (const [ax, az] of [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]]) if (clear(sx + ax * r, sz + az * r)) { o = { seed: w.seed, x: sx + ax * r, z: sz + az * r }; break search; }
+  return (window.__hsOrigin = o);
+};
+
+// A 5x5 stone platform high in the air at dx / dz from the test's spot (ORIGIN); stands the player there.
+const standAt = (page, dx, dz = 0) => page.evaluate(([dx, dz, origin]) => {
+  const g = window.pokecraft, s = (0, eval)(`(${origin})`)(), y = 42;
+  const cx = s.x + dx, cz = s.z + dz;
   for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) g.world.set(cx + x, y, cz + z, 3);
   g.player.pos.set(cx + 0.5, y + 1, cz + 0.5);
   g.player.vel.set(0, 0, 0);
-}, [dx, dz]);
+}, [dx, dz, ORIGIN.toString()]);
 
 async function startShare(A, B) {
   await A.fill('#mp input[placeholder="Your name"]', 'Dad');
@@ -146,7 +163,7 @@ export default async function ({ browser, base, t }) {
   t.ok(a3.role === 'hider' && b3.role === 'seeker' && (b3.phase !== 'hide' || (b3.frozen && b3.dark)), `roles swapped: Kid seeks behind the dark screen, Dad hides ${JSON.stringify([a3, b3])}`);
   // 7a. Bump: after the head start Dad (hider) walks right up to Kid
   t.ok(await waitFor(A, () => window.pokecraft.hideSeek.state().phase === 'seek') && await waitFor(B, () => window.pokecraft.hideSeek.state().phase === 'seek'), 'round 2 seek phase');
-  await A.evaluate(() => { const g = window.pokecraft; const s = g.spawnPoint; g.player.pos.set(Math.floor(s.x) + 4.5, 43, Math.floor(s.z) + 0.5); });
+  await A.evaluate(() => { const g = window.pokecraft; const s = window.__hsOrigin; g.player.pos.set(s.x + 4.5, 43, s.z + 0.5); });
   t.ok(await waitFor(B, () => window.pokecraft.hideSeek.state().phase === 'brk') && await waitFor(A, () => window.pokecraft.hideSeek.state().phase === 'brk'), 'bumping into the hider finds them');
   const sc2 = await A.evaluate(() => { const s = window.pokecraft.hideSeek.state(); return Object.values(s.score).join(','); });
   t.ok(sc2 === '1,1', `score is 1 - 1 (${sc2})`);
