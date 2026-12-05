@@ -33,6 +33,7 @@ import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big 
 import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
 import { nameOf, statsFor, buildModel, animateModel, disposeModel, makeCreature } from './species.js';
+import { CampFriends } from './campfriendslive.js'; // overnight 2026-12-05/06: rescued friends wait at the Camp
 import { SELF_PIECES } from './selfpieces.js'; // owner 2026-12-05: Hide!, Rewind! on yourself, Sense alerts (anywhere in Wobbleland)
 
 export const POT = {
@@ -2079,7 +2080,7 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
 
 export class WobbleLive {
   constructor(game, part) {
