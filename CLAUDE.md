@@ -1003,6 +1003,7 @@ Other test tools: `tests/scribblemeasure.mjs` (the scribble fight's measurements
   the owner was asked to delete them under Authentication → Users.
 - The `touch` spec's check "flying: Jump says Up in the same place; no Down button" fails on `main` as of 2026-11-29 (before photo mode too); not looked into. Its "the action button breaks a block" and "after a reset the joystick walks again" failed once each in four runs (timing).
 - The `hide-seek` spec's first invite failed twice when it ran right after `friend-games` in one `run.mjs` call ("Kid is asked" never came), and passed alone five times and once in that same order; not understood yet. The spec now prints both players' toasts and Kid's state when it happens.
+- The `fx` spec's "all 120 effects ... removed" and "no geometries or textures leak" fail on `main` as of 2026-12-05 (sig swirlseal leaves ~89 geometries); not looked into.
 - The real Supabase Realtime path for play-together hasn't been exercised by automated tests
   (WebSockets blocked); the game logic around it has.
 - Late gyms (levels 25–30) still need a fair amount of training; wild creatures top out lower until 16 badges (then +10 levels), and Coach Dex in the Champion's Tower gives double XP.
