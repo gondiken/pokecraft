@@ -3,7 +3,7 @@
 // use(p), info(), dispose()), with their own tiny base so this file never imports wobblelive.js. Nothing is saved; play together reads
 // `game.selfState()` (multiplayer.js `be`).
 import * as THREE from 'three';
-import { HIDE, SELF_REWIND, SENSE_ALERT, pickLook, Hiding, Trail, Rewinds, SenseAlerts, arrowAngle } from './selfabilities.js';
+import { HIDE, SELF_REWIND, SENSE_ALERT, pickLook, Hiding, Trail, Rewinds, SenseAlerts, arrowAngle3 } from './selfabilities.js';
 import { HoleSync } from './friendholes.js';
 import { Disguise } from './disguise.js';
 import { senseLookOf } from './abilities.js';
@@ -236,7 +236,7 @@ export class SensePiece extends SelfPiece {
     const v = new THREE.Vector3(), hex = '#' + colour.toString(16).padStart(6, '0');
     for (const m of marks) {
       if (cam) { v.set(m.x, m.y + 1, m.z).project(cam); if (v.z < 1 && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.9) continue; }
-      const a = arrowAngle(p.pos.x, p.pos.z, p.yaw, m.x, m.z), r = 42; // (% of the half screen)
+      const a = arrowAngle3(p.pos.x, p.pos.y + 1, p.pos.z, p.yaw, p.pitch, m.x, m.y, m.z), r = 42; // (% of the half screen)
       const x = 50 + Math.sin(a) * r, y = 50 - Math.cos(a) * r;
       html += `<div class="sense-arrow" style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%) rotate(${a}rad);opacity:${m.fade};font-size:38px;color:${hex};text-shadow:0 0 4px #2a2018,0 0 2px #2a2018;">▲</div>`;
     }

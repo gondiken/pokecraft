@@ -1,6 +1,6 @@
 // Chapter 3 (owner 2026-12-05): the pure rules of the abilities that act on YOU (src/selfabilities.js): Hide, Rewind, Sense alerts.
 // node tests/selfcheck.mjs -> prints problems, exits 1 if any. Also used by the spec `self`.
-import { Rewinds, HIDE, SELF_REWIND, SENSE_ALERT, hideable, pickLook, Hiding, Trail, SenseAlerts, arrowAngle } from '../src/selfabilities.js';
+import { Rewinds, HIDE, SELF_REWIND, SENSE_ALERT, hideable, pickLook, Hiding, Trail, SenseAlerts, arrowAngle, arrowAngle3 } from '../src/selfabilities.js';
 import { B } from '../src/blocks.js';
 import { HoleSync } from '../src/friendholes.js';
 
@@ -55,6 +55,11 @@ export function selfProblems() {
   S.step(echo, SENSE_ALERT.show + 1, targets); ok(S.list.size === 0, 'old marks dropped');
   ok(Math.abs(arrowAngle(0, 0, 0, 0, -5)) < 1e-9, 'arrow: straight ahead = up');
   ok(arrowAngle(0, 0, 0, 5, 0) > 1.5, 'arrow: right of you = right');
+  ok(Math.abs(arrowAngle3(0, 0, 0, 0, 0, 1, 12, 3)) < 0.2, 'arrow 3D: high over you (even a little behind) = up');
+  ok(Math.abs(Math.abs(arrowAngle3(0, 0, 0, 0, 0, 0, -12, 3)) - Math.PI) < 0.2, 'arrow 3D: far below you = down');
+  ok(Math.abs(arrowAngle3(0, 0, 0, 0, 0, 5, 0.5, 0) - arrowAngle(0, 0, 0, 5, 0)) < 1e-9, 'arrow 3D: a level mark = the flat arrow');
+  { const s3 = new SenseAlerts(), got = s3.step({ x: 0, y: 0, z: 0, t: 0 }, 1, [{ id: 'up', kind: 'wild', x: 1, y: SENSE_ALERT.r - 2, z: 1 }]); ok(got.length === 1, 'Sense reaches a creature right over you (3D)'); }
+  { const tr = new Trail(); tr.replay = { t: 0, path: [{ t: 0, x: 1, y: 2, z: 3, yaw: 0 }] }; const r = tr.at(0.2); ok(r && r.x === 1 && r.z === 3, 'a rewind path of one point (a long stall) still replays'); }
   // owner 2026-12-05: Rewind! takes everything near you back too (a trail per thing), at 60 and 20 fps the same 3 s
   for (const fps of [60, 20]) {
     const R = new Rewinds(), a = { k: 'a' }, b = { k: 'b' }; let t = 0;

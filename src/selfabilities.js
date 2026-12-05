@@ -94,7 +94,7 @@ export class Trail {
     const R = this.replay;
     if (!R) return null;
     const k = Math.min(1, (t - R.t) / SELF_REWIND.replay), P = R.path;
-    const f = k * (P.length - 1), i = Math.min(P.length - 2, Math.floor(f)), u = f - i, a = P[i], b = P[i + 1] ?? a;
+    const f = k * (P.length - 1), i = Math.max(0, Math.min(P.length - 2, Math.floor(f))), u = Math.min(1, f - i), a = P[i], b = P[i + 1] ?? a; // (a path of one point: a long stall left only it)
     const out = { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u, yaw: u < 0.5 ? a.yaw : b.yaw, k, done: k >= 1 };
     if (out.done) this.replay = null;
     return out;
@@ -151,4 +151,12 @@ export function arrowAngle(px, pz, yaw, x, z) {
   while (d > Math.PI) d -= 2 * Math.PI;
   while (d < -Math.PI) d += 2 * Math.PI;
   return -d; // (screen: right is positive)
+}
+// owner 2026-12-05 ("sense/echo should be 3 dimensional"): the same arrow, but a mark well above you (or below) points up (down),
+// measured against where you look up or down (pitch); a level mark keeps arrowAngle's way
+export function arrowAngle3(px, py, pz, yaw, pitch, x, y, z) {
+  const h = arrowAngle(px, pz, yaw, x, z), flat = Math.hypot(x - px, z - pz);
+  const e = Math.atan2(y - py, flat) - (pitch || 0), w = Math.min(1, Math.max(0, (Math.abs(e) - 0.4) / 0.5));
+  const sx = Math.sin(h) * (1 - w), sy = Math.cos(h) * (1 - w) + Math.sign(e) * w; // (sy: up on the screen)
+  return Math.hypot(sx, sy) < 1e-6 ? h : Math.atan2(sx, sy);
 }

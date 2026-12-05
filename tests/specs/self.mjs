@@ -102,8 +102,11 @@ export default async function ({ browser, base, t }) {
     });
     const before = await page.evaluate(() => window.pokecraft.player.pos.z), wz0 = await page.evaluate(() => window.__walker.pos.z);
     const w = await word(page);
+    await lock(page); await frames(page, 2); // (a full run is busy: a lost mouse lock pauses the game, and the replay's clock with it)
     await page.keyboard.press('KeyE');
-    await waitFor(page, () => !window.pokecraft.gymLive.of('part:wobble').info().rewinding, null, 30000);
+    const ended = await waitFor(page, () => !window.pokecraft.gymLive.of('part:wobble').info().rewinding, null, 60000).then(() => true, () => false);
+    if (!ended) console.log('  SELF_DEBUG rewind stuck:', JSON.stringify(await page.evaluate(() => ({ locked: !!document.pointerLockElement, playing: window.pokecraft.playing?.(), info: window.pokecraft.gymLive.of('part:wobble').info() }))));
+    t.ok(ended, 'the rewind ends by itself');
     await frames(page, 3);
     const after = await page.evaluate(() => window.pokecraft.player.pos.z), i = await live(page), wz1 = await page.evaluate(() => window.__walker.pos.z);
     const filled = hole && await page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), hole);
@@ -121,15 +124,19 @@ export default async function ({ browser, base, t }) {
       const g = window.pokecraft, p = g.player.pos, W = g.world;
       const put = (dx, dz) => { const x = Math.floor(p.x + dx), z = Math.floor(p.z + dz); let y = 40; while (y > 0 && !W.isSolid(x, y - 1, z)) y--; return g.creatures.spawnAt('fluffin', x, y, z); };
       const a = put(0, -5), b = put(0, 6), c = put(0, -25); // ahead, behind, far
-      for (const w of [a, b, c]) if (w) w.frozen = true;
-      return [a, b, c].map(w => !!w);
+      const u = g.creatures.spawnAt('fluffin', Math.floor(p.x) + 2, Math.floor(p.y) + 10, Math.floor(p.z) + 1); // (owner 2026-12-05: 3D: high over you)
+      for (const w of [a, b, c, u]) if (w) w.frozen = true;
+      if (u) { window.__high = u; const hold = () => { u.pos.y = Math.floor(p.y) + 10; requestAnimationFrame(hold); }; hold(); } // (kept up there)
+      return [a, b, c, u].map(w => !!w);
     });
     const w = await word(page);
     await page.keyboard.press('KeyE');
-    await waitFor(page, () => window.pokecraft.gymLive.of('part:wobble').info().senseMarks.length >= 2, null, 30000).catch(() => {});
+    const shell = await page.evaluate(() => window.pokecraft.gymLive.of('part:wobble').info().shell);
+    await waitFor(page, () => window.pokecraft.gymLive.of('part:wobble').info().senseMarks.length >= 3, null, 30000).catch(() => {});
     const i = await live(page), arrows = await page.evaluate(() => document.querySelectorAll('#sense-arrows .sense-arrow').length);
-    t.ok(ids.every(Boolean) && w === 'Sense!' && i.senseMarks.length === 2 && i.sensed.length === 2, `Sense!: the ring marks the two creatures it reaches, not the one 25 blocks away (${JSON.stringify(i.senseMarks)})`);
-    t.ok(arrows === 1, `the one behind you gets an arrow at the screen's edge (${arrows})`);
+    t.ok(ids.every(Boolean) && w === 'Sense!' && i.senseMarks.length === 3 && i.sensed.length === 3, `Sense!: the echo marks the three creatures it reaches (ahead, behind, 10 blocks over you), not the one 25 blocks away (${JSON.stringify(i.senseMarks)})`);
+    t.ok(shell, 'the echo is a growing bubble too (3D), not only a ring on the ground');
+    t.ok(arrows >= 1, `the one behind you gets an arrow at the screen's edge (${arrows})`);
     await page.waitForTimeout(500);
     t.ok(!page.errors.length, `no page errors (${page.errors.join(' | ')})`);
     await page.context().close();

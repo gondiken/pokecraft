@@ -1208,7 +1208,10 @@ class SneakSense extends Piece {
     for (let i = 0; i < most; i++) this.stones.setColorAt(i, SENSE_COLOURS.get(SENSE_LOOKS.echo).stone);
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false;
-    this.group.add(this.guards, this.cones, this.cap, this.lifts, this.stones, this.ring, ...Object.values(this.marks));
+    // owner 2026-12-05 ("sense/echo should be 3 dimensional"): the echo is a growing bubble of lines too, so above and below are seen to count
+    this.shell = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.3, depthWrite: false, wireframe: true }));
+    this.shell.visible = false;
+    this.group.add(this.guards, this.cones, this.cap, this.lifts, this.stones, this.ring, this.shell, ...Object.values(this.marks));
     this.group.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
   }
   // the big button's word: "Echo!" when the creature you are can sense and its echo is back (not while you look at a chest: that opens it)
@@ -1281,6 +1284,8 @@ class SneakSense extends Piece {
     const e = R.echo, se = e ? R.t - e.t : 9;
     this.ring.visible = !!e && se < ECHO.ring + 0.35 && !far(e.x, e.z);
     if (this.ring.visible) { const r = Math.max(0.3, ECHO.r * Math.min(1, se / ECHO.ring)); this.ring.position.set(e.x, e.y - 0.4, e.z); this.ring.scale.set(r, r, 1); this.ring.material.color.copy(LK.ring); this.ring.material.opacity = 0.85 * Math.min(1, (ECHO.ring + 0.35 - se) / 0.35); }
+    this.shell.visible = this.ring.visible;
+    if (this.shell.visible) { const r = Math.max(0.3, ECHO.r * Math.min(1, se / ECHO.ring)); this.shell.position.set(e.x, e.y, e.z); this.shell.scale.setScalar(r); this.shell.rotation.y = se * 1.5; this.shell.material.color.copy(LK.ring); this.shell.material.opacity = 0.3 * Math.min(1, (ECHO.ring + 0.35 - se) / 0.35); }
   }
   event(e) {
     const snd = n => { try { sound.play(n); } catch { /* optional */ } };
@@ -1301,7 +1306,7 @@ class SneakSense extends Piece {
   }
   info() {
     if (!this.run) return {};
-    return { sneaksense: this.run.info(), stonesDrawn: this.stones.count, ring: this.ring.visible, ringColour: this.ring.material.color.getHex(), senseName: (this.look ?? null)?.name ?? null, lightCells: this.coneCells, mark: Object.keys(this.marks).find(k => this.marks[k].visible) ?? null };
+    return { sneaksense: this.run.info(), stonesDrawn: this.stones.count, ring: this.ring.visible, shell: this.shell.visible, ringColour: this.ring.material.color.getHex(), senseName: (this.look ?? null)?.name ?? null, lightCells: this.coneCells, mark: Object.keys(this.marks).find(k => this.marks[k].visible) ?? null };
   }
 }
 

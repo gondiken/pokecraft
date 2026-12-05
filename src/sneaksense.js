@@ -29,7 +29,7 @@ export const TOP = 31;            // the hush stones' block: you stand at 32, ov
 // Sneak: a sneaker within `near` of a watcher is seen in its light; running = faster than `run` blocks a second (eased over `ease` s)
 export const SNEAK = { near: 2.5, run: 8.2, ease: 0.12, angle: 0.65, calm: 0.6 };
 // Sense: the ring reaches `r` in `ring` s; a stone stays lit `show` s after the echo (the last `fade` s fading); the next echo after `cool` s
-export const ECHO = { r: 9, ring: 0.35, show: 1.5, fade: 0.5, cool: 3.0 };
+export const ECHO = { r: 13, ring: 0.45, show: 1.5, fade: 0.5, cool: 3.0 };
 // hush stones: one holds you `drop` s in all (it shakes from `shake`), a dropped one floats back `back` s later; a fall `fall` under the
 // stones = puffed back to the start
 export const HUSH = { drop: 1.2, shake: 0.5, back: 5, fall: 0.5 };

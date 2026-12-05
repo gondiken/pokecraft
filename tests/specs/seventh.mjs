@@ -65,12 +65,14 @@ export default async function ({ browser, base, t }) {
       const where = Object.entries(SPAWN_TABLES).flatMap(([biome, list]) => list.filter(e => e[0] === id).map(e => ({ biome, w: e[1], when: e[2] })));
       if (!where.length) bad(id, 'is in no SPAWNS table');
       for (const e of where) {
+        if (e.w > 1.5) bad(id, `weight ${e.w} in ${e.biome} is over 1.5`);
+        // Chapter 3: Wobbleland's freed creatures live beside their own patch ('near:<spot>'), not by the main world's biomes.
+        if (String(e.when).startsWith('near:')) continue;
         if (s.type === 'ice' && !['snow', 'taiga', 'peak'].includes(e.biome)) bad(id, `ice in ${e.biome}`);
         if (s.type === 'cosmic' && e.when !== 'night') bad(id, `cosmic in ${e.biome} not at night`);
         if (s.type === 'ghost' && e.when !== 'night' && e.biome !== 'cave') bad(id, `ghost in ${e.biome} by day`);
         if (s.type === 'rainbow' && e.when !== 'day') bad(id, `rainbow in ${e.biome} not by day`);
         if (s.waterOnly && e.biome !== 'water') bad(id, `waterOnly in ${e.biome}`);
-        if (e.w > 1.5) bad(id, `weight ${e.w} in ${e.biome} is over 1.5`);
       }
       // moves
       const c = S.makeCreature(id, 5);
