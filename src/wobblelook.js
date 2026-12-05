@@ -130,7 +130,7 @@ export function createWobbleLook(game, { materials, scene, camera }) {
     refresh() {
       if (typeof document === 'undefined') return;
       if (!btn) {
-        const sound = document.getElementById('sound-btn');
+        const sound = document.getElementById('fx-btn'); // under ⚙️ More (owner 2026-12-05)
         if (!sound) return;
         btn = document.createElement('button'); btn.id = 'curl-btn';
         btn.addEventListener('click', e => { e.stopPropagation(); api.toggleCurl(); api.refresh(); });

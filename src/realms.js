@@ -226,7 +226,7 @@ if (worldOpen('wizard')) REALMS.wizard = pictureRealm({ id: 'wizard', name: "Wiz
 // Chapter 3 (plans/chapter3-world.md; open for everyone since 2026-12-05, plans/chapter3-multiplayer.md): the Wizard's very first drawing,
 // under his tower. Its Paper Door (portal.js) is drawn only for the Wizard's Ally. The whole page is a
 // keep (nothing can be built: no realm edits). A lost fight rests you at Inkpot Camp (`lose: 'stay'`, world.rests).
-REALMS.wobble = pictureRealm({ id: 'wobble', locked: false /* chapter 3: its own keep rules */, name: 'Wobbleland', seedSalt: 0x30bb1e, size: [WOBBLE_PAGE.W, WOBBLE_PAGE.D], terrain: 'wobbleLand',
+REALMS.wobble = pictureRealm({ id: 'wobble', locked: false /* chapter 3: its own keep rules */, name: 'Wobbleland', liveAim: 'part:wobble', seedSalt: 0x30bb1e, size: [WOBBLE_PAGE.W, WOBBLE_PAGE.D], terrain: 'wobbleLand',
   version: 2, convert: { 1: [224, 224] }, // owner 2026-12-05: the page grew east and south (an opened chest's edit moves with its cell; nothing old moved)
   arrive: [WOBBLE_CAMP.x, WOBBLE_CAMP.z + 2], arriveYaw: 0, biome: 'wobble', entrance: 'paper', spawns: { wobble: FREED_SPAWNS, wobbleHills: [], wobbleLab: [], wobbleBlank: [], wobbleLake: freedSpawns('lake'), wobbleCave: freedSpawns('cave'), cave: [] }, wild: { max: 8, every: 1.5 }, // (owner 2026-11-11: more creatures)
   walk: [B.GRASS, B.SNOW, B.ICE, B.GRAVEL], crewAim: false, be: true /* chapter 3: be your creature here (being.js) */, zoneNames: { wobble: 'Wobbleland · Puddle Meadow', wobbleHills: 'Wobbleland · Bumpy Hills', wobbleLab: 'Wobbleland · Practice Pages', wobbleBlank: 'Wobbleland · Blank Page', wobbleLake: 'Wobbleland · Slippy Lake', wobbleCave: 'Wobbleland · Glowcap Caves' }, // B (owner 2026-11-11): riding and flying allowed
@@ -770,6 +770,7 @@ export function createRealms(game, { createWorld, save, size }) {
     aim(p) {
       const w = game.world, wake = w?.wake;
       if (w?.realm?.parent && w.realm.crewAim !== false && game.bosses?.crewAim) { const c = game.bosses.crewAim(p); if (c) return c; } // owner 2026-10-27: the Boss waits for his helpers (crewAim: false = the terrain's own aim knows them: Cube Planets)
+      if (w?.realm?.liveAim) { const live = game.gymLive?.of?.(w.realm.liveAim)?.aim?.(p); if (live) return live; } // owner 2026-12-05: a live part points first (Wobbleland: Mossback's glowing thorn)
       const own = TERRAIN_AIMS[w?.realm?.terrain]?.(w, p, game); // T38a
       if (own) return own;
       if (w?.realm?.parent && (w.bosses?.length || w.doors?.length)) return game.gymLive?.aim?.(p) ?? pictureAim(w, p, { stars: game.stars, via: self.via }); // T40: a live part (a race) may point the arrow first

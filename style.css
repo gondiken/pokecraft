@@ -704,8 +704,11 @@ body.touch #nav .nav-tile { min-height: 76px; font-size: 14px; }
 #ink-meter .ink-mon { position: relative; width: 52px; height: 44px; border-radius: 8px; overflow: hidden; background: #fff; border: 2px solid #2a2140; }
 #ink-meter .ink-mon img { display: block; }
 #ink-meter .ink-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(42,24,64,.88); border-top: 3px solid #5a3a8a; transition: height .2s linear; }
-#ink-meter .ink-eyes { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed #ff3f9a; }
-#ink-meter.low .ink-mon { animation: inkshake .3s ease-in-out infinite; }
+#ink-meter .ink-hp { position: absolute; left: 3px; right: 3px; bottom: 3px; height: 6px; background: #2a2140; border-radius: 3px; overflow: hidden; z-index: 1; }
+#ink-meter .ink-hp b { display: block; height: 100%; width: 100%; background: #5ad15a; transition: width .2s linear; }
+#ink-meter .ink-hp b.amber { background: #f2c23a; } #ink-meter .ink-hp b.red { background: #ff4a4a; }
+#ink-meter .ink-mon.out img { filter: grayscale(1); opacity: .45; }
+#ink-meter .ink-mon.low { animation: inkshake .3s ease-in-out infinite; }
 @keyframes inkshake { 50% { transform: translateX(2px); } }
 #ink-meter .ink-heal { position: relative; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; line-height: 0; filter: grayscale(.8); opacity: .6; }
 #ink-meter .ink-heal svg { position: relative; z-index: 1; }

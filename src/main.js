@@ -656,6 +656,15 @@ levelBtn.addEventListener('click', e => {
 showLevel();
 Object.defineProperty(game, 'difficulty', { get: () => DIFFICULTY.current, set: d => { setDifficulty(d); showLevel(); }, configurable: true }); // (tests: game.difficulty = 'easy')
 document.getElementById('menu').addEventListener('click', e => { e.stopPropagation(); goToMenu(); });
+// Owner 2026-12-05 ("too many settings ... the ones I most use are sound, difficulty, play together"): the rest fold under ⚙️ More,
+// shut again whenever the pause screen opens
+{
+  const moreRow = document.getElementById('pause-more'), keys = document.getElementById('pause-keys'), moreBtn = document.getElementById('more-btn');
+  const setMore = on => { moreRow.classList.toggle('hidden', !on); keys.classList.toggle('hidden', !on); moreBtn.textContent = on ? '⚙️ Less' : '⚙️ More'; };
+  moreBtn.addEventListener('click', e => { e.stopPropagation(); setMore(moreRow.classList.contains('hidden')); });
+  new MutationObserver(() => { if (pauseEl.classList.contains('hidden')) setMore(false); }).observe(pauseEl, { attributes: true, attributeFilter: ['class'] });
+  game.pauseMore = setMore;
+}
 for (const [id, fn] of [['pb-team', toggleTeam], ['pb-blocks', toggleBlocks], ['pb-book', toggleBook],
   ['pb-missions', () => game.openMissions('view')], ['pb-where', () => game.openNav()], ['pb-home', () => game.openHome()]]) {
   document.getElementById(id).addEventListener('click', e => { e.stopPropagation(); pauseEl.classList.add('hidden'); fn(); });

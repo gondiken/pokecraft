@@ -4,18 +4,19 @@
 //
 //   On Glowcap Caves' hilltop, along its east edge: a long marsh of the Scribble's ink between two walls of frozen ink (ice nobody grips,
 //   higher than wings go), open only at its north end; the chest on a clean island at the far south end.
-//   * Inside, the ink creeps up your team all the time, even outside fights: the HUD's three portraits fill up with ink from the bottom
-//     (the marsh meter). It is the marsh's OWN meter (INK.life s from clean to all inky), never your creatures' real HP: a child's team is
-//     never hurt by walking somewhere, nothing is saved, and the Scribble fights stay as they are.
+//   * Inside, the ink hurts your team all the time, even outside fights: owner 2026-12-05 ("why would you set up yet another hp for ink?
+//     ... just use the regular HPs that our creatures have. and if all die, we respawn back ... to the beginning of that ink splash area"):
+//     it takes your three creatures' REAL HP (each loses its max HP in INK.life s; the HUD's portraits fill with ink as they lose it).
+//     The creature you are faints = you hop into the next one that still has HP; all three fainted = a puff back to the marsh's mouth with
+//     the team rested (like a lost battle in a Picture World). Leaving the marsh stops the ink; it heals nothing by itself.
 //   * The ink is sticky: everyone wades at INK.cap blocks a second (walking, riding, flying), so it takes about a minute to cross, about
 //     twice what a clean team lasts.
-//   * Heal's ONE rule: the big button "Heal!" (only a healer; anywhere in the marsh) washes the team clean after INK.cast s; then your
-//     healer needs INK.rest s before it can heal again (its badge on the meter refills). Once the ink is over the eyes (INK.eyes) it is too
-//     late: your healer cannot see to heal. So heal in time, not too early (a wasted heal leaves you waiting) and not too late.
+//   * Heal's ONE rule: the big button "Heal!" (only a healer; anywhere in the marsh) washes the team clean after INK.cast s: every creature
+//     that has not fainted is back to its full HP; then your healer needs INK.rest s before it can heal again (its badge refills). A fainted
+//     healer heals nobody (you are another creature then). So heal in time, not too early (a wasted heal leaves you waiting) and not too late.
 //   * Ink geysers in rows across the marsh bubble (INK.warn s: a dark bubbling ring) and splash (INK.splash s): a splash adds a lot of
 //     ink at once (INK.hit). Wait until the one ahead has just splashed, then wade through.
-//   * All inky = a puff out to the marsh's mouth, clean again (never a lost battle). Leaving the marsh cleans you, but the only way out is
-//     back at its mouth, so it never helps.
+//   * The ink is the real HP, so a team that walks in hurt has less time.
 import { B } from './blocks.js';
 
 // lane: the marsh between its walls (x0..x1 inclusive cells; walls at x0 - 1 and x1 + 1; z0..z1 its walls' run, the south wall z1 + 1;
@@ -26,7 +27,7 @@ import { B } from './blocks.js';
 // radius, high: how high it reaches over the ground, period / warn / splash / hit: each geyser's clock and how much ink a splash adds
 export const INK = {
   id: 'inkmarsh', x0: 209, x1: 220, z0: 122, z1: 220, ink0: 124, ink1: 211, y: 21, mouth: [214.5, 120.6], chest: [214, 217],
-  life: 28, eyes: 0.22, rest: 10, cast: 0.8, clean: 2, cap: 2.0, top: 28, lowTo: 144, lowTop: 22,
+  life: 28, rest: 10, cast: 0.8, clean: 2, cap: 2.0, top: 28, lowTo: 144, lowTop: 22,
   rows: Array.from({ length: 14 }, (_, i) => 128.5 + 6 * i), cols: [211, 215, 219], r: 2.0, high: 7, period: 3.4, warn: 1.2, splash: 0.5, hit: 0.3,
 };
 const SURFACE = 20; // (the hilltop's grass over Glowcap Caves, as hurtgiant.js)
@@ -59,22 +60,40 @@ export function marshLand(world, put) {
   return [{ id: I.id, needs: 'heal', box: { x0: I.x0 - 1, x1: I.x1 + 2, y0: y0 - 1, y1: y0 + 10, z0: I.z0 - 3, z1: I.z1 + 2 } }];
 }
 
-// The rules, one step after the player moved. -> events [{ kind: 'enter' | 'casting' | 'washed' | 'tooinky' | 'resting' | 'splash' |
-// 'splashed' | 'fainted' | 'heavy', ... }]
+// The rules, one step after the player moved. -> events [{ kind: 'enter' | 'casting' | 'washed' | 'resting' | 'splash' | 'splashed' |
+// 'swap' (the creature you are fainted: you are creature `to` now) | 'fainted' (all three) | 'heavy', ... }]
+// The team: `teamOf()` -> the creatures whose HP the ink takes ({ hp, maxHp }, changed in place; the game: your three, being.js `squad`),
+// `youOf()` -> which of them you are, `swapTo(i)` -> become creature i, `rest(team)` -> after all fainted (the game: full HP). Without them
+// (Node bots) the run keeps three of its own with 100 HP.
 export class MarshRun {
   constructor(world) {
     this.w = world; this.t = 0; this.events = []; this.log = []; this.counts = {};
     this.R = world.marsh ?? null;
+    this.teamOf = null; this.youOf = null; this.swapTo = null; this.rest = null;
+    this.own = [0, 1, 2].map(() => ({ hp: 100, maxHp: 100 })); this.ownYou = 0;
+    this.acc = new WeakMap(); // (the part of a point of HP not taken yet: HP stays whole)
     this.reset();
   }
   reset() {
-    this.meter = 1; this.casting = null; this.restUntil = -1; this.inside = false; this.hits = new Set(); this.wasIn = false;
+    this.casting = null; this.restUntil = -1; this.inside = false; this.hits = new Set(); this.wasIn = false;
+  }
+  team() { return this.teamOf?.() ?? this.own; }
+  you() { return this.youOf ? this.youOf() : this.ownYou; }
+  maxOf(c) { return Math.max(1, typeof c.maxHp === 'function' ? c.maxHp() : c.maxHp ?? 1); }
+  // the lowest HP fraction of the creatures that have not fainted (1 = clean), 0 when all fainted
+  get meter() { const L = this.team().filter(c => c.hp > 0); return L.length ? Math.min(...L.map(c => c.hp / this.maxOf(c))) : 0; }
+  // take `amount` HP (may be fractional: kept until a whole point) from creature c
+  hurt(c, amount) {
+    if (c.hp <= 0) return;
+    const a = (this.acc.get(c) ?? 0) + amount, whole = Math.floor(a);
+    this.acc.set(c, a - whole);
+    if (whole > 0) c.hp = Math.max(0, c.hp - whole);
   }
   ready() { return !this.casting && this.t >= this.restUntil; }
   restLeft() { return Math.max(0, this.restUntil - this.t); }
   // the big button: "Heal!" anywhere in the marsh for a healer that can heal now. -> { kind, word, anywhere } or null
   aimed(p, abilities) {
-    if (!this.R || !inMarsh(p.pos) || !(abilities || []).includes('heal') || !this.ready() || this.meter < INK.eyes) return null;
+    if (!this.R || !inMarsh(p.pos) || !(abilities || []).includes('heal') || !this.ready()) return null;
     return { kind: 'wash', word: 'Heal!', anywhere: true, t: 0, off: 0 };
   }
   use(p, abilities) {
@@ -82,7 +101,6 @@ export class MarshRun {
     if (!(abilities || []).includes('heal')) { this.events.push({ kind: 'heavy', what: 'marsh' }); return true; }
     if (this.casting) return false;
     if (!this.ready()) { this.events.push({ kind: 'resting', left: this.restLeft() }); return true; }
-    if (this.meter < INK.eyes) { this.events.push({ kind: 'tooinky' }); return true; }
     this.casting = { at: this.t + INK.cast }; this.events.push({ kind: 'casting' });
     return true;
   }
@@ -93,9 +111,14 @@ export class MarshRun {
     const t = this.t, pos = p.pos, here = inMarsh(pos);
     if (here && !this.wasIn) ev.push({ kind: 'enter' });
     this.wasIn = here;
-    if (this.casting && t >= this.casting.at) { this.casting = null; this.restUntil = t + INK.rest; this.meter = 1; ev.push({ kind: 'washed' }); }
-    if (!here) { this.meter = Math.min(1, this.meter + dt / INK.clean); return this.done(ev); }
-    this.meter -= dt / INK.life;
+    const team = this.team();
+    if (this.casting && t >= this.casting.at) {
+      this.casting = null; this.restUntil = t + INK.rest;
+      for (const c of team) if (c.hp > 0) { c.hp = this.maxOf(c); this.acc.set(c, 0); }
+      ev.push({ kind: 'washed' });
+    }
+    if (!here) return this.done(ev);
+    for (const c of team) this.hurt(c, this.maxOf(c) * dt / INK.life);
     // the geysers: a splash on you adds ink (once a splash)
     const r = INK.r + 0.3;
     INK.rows.forEach((z, i) => {
@@ -106,15 +129,23 @@ export class MarshRun {
         if (g.st !== 'splash') return;
         const id = `${i},${j},${Math.floor((t - geyserPhase(i, j)) / INK.period)}`;
         if (this.hits.has(id)) return;
-        this.hits.add(id); this.meter -= INK.hit;
+        this.hits.add(id); for (const c of team) this.hurt(c, this.maxOf(c) * INK.hit);
         ev.push({ kind: 'splashed', x: pos.x, y: pos.y, z: pos.z });
       });
     });
     if (this.hits.size > 64) this.hits = new Set([...this.hits].slice(-16));
-    if (this.meter <= 0) {
+    const living = team.map((c, i) => (c.hp > 0 ? i : -1)).filter(i => i >= 0);
+    if (!living.length) { // all three fainted: back to the mouth, rested
       p.pos.set(INK.mouth[0], INK.y, INK.mouth[1]); p.vel?.set?.(0, 0, 0); p.yaw = Math.PI; p.climbing = false; p.carry = null;
+      if (this.rest) this.rest(team); else for (const c of team) c.hp = this.maxOf(c);
+      for (const c of team) this.acc.set(c, 0);
       ev.push({ kind: 'fainted' });
       this.reset(); this.wasIn = false;
+    } else if (team[this.you()] && team[this.you()].hp <= 0) { // the creature you are fainted: into the next one with HP
+      const y = this.you(), to = living.find(i => i > y) ?? living[0];
+      if (this.casting) this.casting = null;
+      if (this.swapTo) this.swapTo(to); else this.ownYou = to;
+      ev.push({ kind: 'swap', from: y, to });
     }
     return this.done(ev);
   }
@@ -123,5 +154,7 @@ export class MarshRun {
     this.log.push(...ev); if (this.log.length > 96) this.log.splice(0, this.log.length - 96);
     return ev;
   }
-  info() { return { meter: +this.meter.toFixed(3), casting: !!this.casting, rest: +this.restLeft().toFixed(2), ready: this.ready(), inMarsh: this.wasIn }; }
+  // tests: every creature at fraction f of its HP (the one you are at `youF`)
+  setAll(f, youF = f) { this.team().forEach((c, i) => { c.hp = Math.max(1, Math.round(this.maxOf(c) * (i === this.you() ? youF : f))); this.acc.set(c, 0); }); }
+  info() { return { meter: +this.meter.toFixed(3), hp: this.team().map(c => c.hp), you: this.you(), casting: !!this.casting, rest: +this.restLeft().toFixed(2), ready: this.ready(), inMarsh: this.wasIn }; }
 }

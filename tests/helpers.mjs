@@ -70,8 +70,17 @@ export async function openPair(browser, base, { contextOptions = {} } = {}) {
 }
 
 // Real mouse click at the centre of an element (catches overlays that block clicks).
+// opens the pause screen's ⚙️ More row (a no-op when it is open)
+export async function openMore(page) {
+  await page.evaluate(() => { if (document.getElementById('pause-more')?.classList.contains('hidden')) document.getElementById('more-btn')?.click(); });
+}
+
 export async function click(page, selector) {
-  const box = await page.locator(selector).first().boundingBox();
+  let box = await page.locator(selector).first().boundingBox();
+  // owner 2026-12-05: the pause screen's rarer buttons fold under ⚙️ More
+  if (!box && await page.evaluate(s => !!document.querySelector(s)?.closest('#pause-more, #pause-keys'), selector)) {
+    await openMore(page); box = await page.locator(selector).first().boundingBox();
+  }
   if (!box) throw new Error(`not visible: ${selector}`);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }

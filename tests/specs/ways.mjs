@@ -118,8 +118,9 @@
 //           standing still pressing E: the ring stops on you, thump, back to the start (giant-ring.png); the model player through the
 //           game's loop: all five thorns (giant-heal.png), it smiles (giant-well.png), onto the pad, it swims you across (giant-ride.png),
 //           into the Ice Fort, the chest (giant-chest.png), out of the gate: back to the shore
-//   marsh:  real keys: into the marsh as Blazehound (the meter, the ink rising, the line, the card; E says why) (marsh-in.png); Swap to
-//           Snugbun, E: Heal!, clean, the badge resting (marsh-heal.png); too inky to heal (marsh-low.png); all inky: puffed to the edge;
+//   marsh:  real keys: into the marsh as Blazehound (the meter, the ink rising, the card; E says why) (marsh-in.png); Swap to
+//           Snugbun, E: Heal!, full HP, the badge resting (marsh-heal.png); the ink takes REAL HP: low (marsh-low.png), the creature you are
+//           faints and the next takes over, all fainted: puffed to the edge, rested;
 //           a geyser bubbling and splashing on you (marsh-bubble.png, marsh-splash.png); walking straight on: splashed; the model player
 //           through the game's loop over the last rows to the clean island and the chest (marsh-chest.png)
 //   healipad2: an emulated iPad: the action button at Mossback without Heal (why), Swap, a tap on the glowing thorn heals it; the marsh's
@@ -1219,7 +1220,7 @@ export default async function ({ browser, base, t }) {
     const as = async sp => { for (let k = 0; k < 3 && (await be(page)).species !== sp; k++) await page.keyboard.press(['Digit1', 'Digit2', 'Digit3'][['scalewing', 'blazehound', 'snugbun'].indexOf(sp)]).then(() => frames(page, 3)); };
     const cubes = () => page.evaluate(() => window.pokecraft.cubes);
     const G = await page.evaluate(async () => (await import('/src/hurtgiant.js')).GIANT), I = await page.evaluate(async () => (await import('/src/inkmarsh.js')).INK);
-    const fresh = (meter = 0.6, z = 125.5) => page.evaluate(([I, meter, z]) => { const g = window.pokecraft, R = g.world.trials.marsh, p = g.player; g.creatures.clear(); R.reset(); R.meter = meter; R.wasIn = true; p.pos.set(I.mouth[0], I.y, z); p.vel.set(0, 0, 0); p.yaw = Math.PI; p.pitch = -0.1; }, [I, meter, z]); // (looking along the marsh at nothing: E still says why, gymLive.pressWhy; z 125.5 is clear of the first geysers' splash)
+    const fresh = (meter = 0.6, z = 125.5) => page.evaluate(([I, meter, z]) => { const g = window.pokecraft, R = g.world.trials.marsh, p = g.player; g.creatures.clear(); R.reset(); R.setAll(meter); R.wasIn = true; p.pos.set(I.mouth[0], I.y, z); p.vel.set(0, 0, 0); p.yaw = Math.PI; p.pitch = -0.1; }, [I, meter, z]); // (looking along the marsh at nothing: E still says why, gymLive.pressWhy; z 125.5 is clear of the first geysers' splash)
     // the model player of the Hurt Giant (tests/waysbots.mjs giantBrain 'skilled'), through the game's loop: key events, its look set as a
     // mouse would. mode: 'well' (until all five are healed), 'cast' (until a heal is under way), 'stand' (stands still pressing E: thumped)
     const giantRun = (mode, base = null) => page.evaluate(async ([mode, base]) => {
@@ -1352,21 +1353,23 @@ export default async function ({ browser, base, t }) {
       t.ok(a1 === 'Heal!' && washed && m1.marsh.meter > 0.9 && m1.marsh.rest > 0 && !m1.meter.ready && /rest/i.test(rest), `${tag}Swap to Snugbun: "${a1}", washed clean (${m1.marsh.meter}), its badge resting ${m1.marsh.rest} s ("${rest}")`);
     }
     if (want('marsh') && !ipad) {
-      // too inky to heal; all inky: puffed to the edge
-      const f0 = await page.evaluate(() => window.pokecraft.world.trials.marsh.counts.fainted ?? 0), ti0 = await page.evaluate(() => window.pokecraft.world.trials.marsh.counts.tooinky ?? 0);
-      await fresh(0.16); await frames(page, 2);
-      const lowSeen = await poll(page, `document.querySelector('#ink-meter.low:not(.hidden)') && 1`); // (the slow test browser may take a frame or two)
-      await fresh(0.16); await frames(page, 1); // (again: the poll may have let the ink run out)
-      const f1 = await page.evaluate(() => window.pokecraft.world.trials.marsh.counts.fainted ?? 0);
-      const a2 = await act(), m2 = await wi(); await page.keyboard.press('KeyE'); await frames(page, 3);
-      const ti = await page.evaluate(() => window.pokecraft.world.trials.marsh.counts.tooinky ?? 0) - ti0;
-      const inky = ti ? await toastLike(page, /Too inky/) : '';
+      // owner 2026-12-05: the ink is the team's real HP. Low: the portraits shake; the creature you are faints: the next takes over; all
+      // fainted: back to the edge, rested (full HP)
+      const f0 = await page.evaluate(() => window.pokecraft.world.trials.marsh.counts.fainted ?? 0), sw0 = await page.evaluate(() => window.pokecraft.world.trials.marsh.counts.swap ?? 0);
+      const you0 = (await be(page)).species;
+      await page.evaluate(() => { const R = window.pokecraft.world.trials.marsh; R.setAll(0.2, 0.06); }); await frames(page, 2);
+      const lowSeen = await poll(page, `document.querySelector('#ink-meter.low:not(.hidden)') && 1`);
       await pic('marsh-low.png');
-      const z2 = await poll(page, `(g.world.trials.marsh.counts.fainted ?? 0) > ${f1} && g.player.pos.z`);
-      const faint = await page.evaluate(() => window.pokecraft.toldOnce?.has('thing:inkfaint')) && !(await toasts(page)).includes('All inky') ? '(All inky: told once already)' : await toastLike(page, /All inky/);
-      t.ok(a2 === '' && lowSeen && m2.meter?.low && /Too inky/.test(inky) && z2 < I.ink0 && /All inky/.test(faint), `the ink at the eyes: no word ("${a2}"), "Too inky" (${ti} ${inky.split(' | ').pop()}); all inky: back to the edge (z ${z2?.toFixed?.(1)}${z2 ? '' : ' ' + JSON.stringify(await page.evaluate(() => { const g = window.pokecraft; return { battle: g.inBattle, asking: !!g.ui.asking, playing: g.playing(), panel: g.ui.panel ?? null, scribble: g.scribble?.info?.()?.phase ?? null, pos: [g.player.pos.x, g.player.pos.y, g.player.pos.z].map(v => +v.toFixed(1)), R: g.world.trials.marsh.info(), carry: !!g.player.carry }; }))}, "${faint.split(' | ').pop()}")`);
+      const swapped = await poll(page, `(g.world.trials.marsh.counts.swap ?? 0) > ${sw0} && g.being.info().species`);
+      const swapLine = await page.evaluate(() => window.pokecraft.toldOnce?.has('thing:inkswap')) && !(await toasts(page)).includes('Fainted') ? '(told once already)' : await toastLike(page, /Fainted in the ink/);
+      const hpReal = await page.evaluate(() => { const g = window.pokecraft; return g.being.squad().map(c => c.hp); });
+      const z2 = await poll(page, `(g.world.trials.marsh.counts.fainted ?? 0) > ${f0} && g.player.pos.z`);
+      const faint = await page.evaluate(() => window.pokecraft.toldOnce?.has('thing:inkfaint')) && !(await toasts(page)).includes('All fainted') ? '(told once already)' : await toastLike(page, /All fainted/);
+      const full = await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); return g.being.squad().every(c => c.hp === S.statsFor(c).maxHp); });
+      t.ok(lowSeen && swapped && swapped !== you0 && hpReal.some(h => h === 0) && z2 < I.ink0 && full && /All fainted/.test(faint), `the ink takes REAL HP (${JSON.stringify(hpReal)}): low = the portraits shake; ${you0} faints, ${swapped} takes over ("${swapLine}"); all fainted: back to the edge (z ${z2?.toFixed?.(1)}), rested ("${faint}")`);
+      await as('snugbun');
       // a geyser bubbling and splashing on you
-      await page.evaluate(([I]) => { const g = window.pokecraft, R = g.world.trials.marsh, p = g.player; R.reset(); p.pos.set(I.cols[1], I.y, I.rows[2] - 0.5); p.vel.set(0, 0, 0); p.yaw = Math.PI; p.pitch = -0.5;
+      await page.evaluate(([I]) => { const g = window.pokecraft, R = g.world.trials.marsh, p = g.player; R.reset(); R.setAll(1); p.pos.set(I.cols[1], I.y, I.rows[2] - 0.5); p.vel.set(0, 0, 0); p.yaw = Math.PI; p.pitch = -0.5;
         const ph = (((2 * 0.41 + 0.27) % 1) + 1) % 1 * I.period; R.t = ph + I.period - I.warn * 0.4; }, [I]);
       await frames(page, 2); const b1 = await wi();
       await page.evaluate(() => { window.pokecraft.player.yaw = 0; window.pokecraft.player.pos.z -= 3.4; }); await frames(page, 1);
@@ -1381,7 +1384,7 @@ export default async function ({ browser, base, t }) {
         const g = window.pokecraft, p = g.player, R = g.world.trials.marsh, IM = await import('/src/inkmarsh.js');
         const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
         let w = false; const W = on => { if (on !== w) { key('KeyW', on); w = on; } };
-        R.reset(); p.pos.set(215, I.y, I.rows[12] - I.r - 0.4); p.vel.set(0, 0, 0); R.wasIn = true;
+        R.reset(); R.setAll(1); p.pos.set(215, I.y, I.rows[12] - I.r - 0.4); p.vel.set(0, 0, 0); R.wasIn = true;
         const s0 = R.counts.splashed ?? 0, f0 = R.counts.fainted ?? 0, w0 = R.counts.washed ?? 0, hit = [];
         return await new Promise(res => {
           const t0 = performance.now();
@@ -1408,9 +1411,9 @@ export default async function ({ browser, base, t }) {
       await pic('marsh-chest.png');
       const k0 = await cubes(); await page.keyboard.press('KeyE'); await frames(page, 3);
       const opened = await page.evaluate(([x, z]) => window.pokecraft.world.get(x, 21, z), I.chest), k1 = await cubes(), m3 = await wi();
-      t.ok(run.z > I.ink1 + 1.2 && !run.splashed && !run.fainted && opened === 48 && k1 === k0 + 3 && (!m3.meter || parseInt(m3.meter.fill) === 0), `the model player through the game's loop: waiting for each geyser to splash, over the last rows to the clean island (${JSON.stringify(run)}); clean again there; the chest (+${k1 - k0} cubes)`);
+      t.ok(run.z > I.ink1 + 1.2 && !run.splashed && !run.fainted && opened === 48 && k1 === k0 + 3 && m3.marsh.hp.every(h => h > 0), `the model player through the game's loop: waiting for each geyser to splash, over the last rows to the clean island (${JSON.stringify(run)}); all still standing; the chest (+${k1 - k0} cubes)`);
       // walking straight on (W held, real key) through the first rows: splashed
-      await page.evaluate(([I]) => { const g = window.pokecraft, R = g.world.trials.marsh, p = g.player; R.reset(); p.pos.set(215, I.y, I.ink0 + 0.5); p.vel.set(0, 0, 0); p.yaw = Math.PI; }, [I]);
+      await page.evaluate(([I]) => { const g = window.pokecraft, R = g.world.trials.marsh, p = g.player; R.reset(); R.setAll(1); p.pos.set(215, I.y, I.ink0 + 0.5); p.vel.set(0, 0, 0); p.yaw = Math.PI; }, [I]);
       const s1 = await page.evaluate(() => window.pokecraft.world.trials.marsh.counts.splashed ?? 0);
       await page.keyboard.down('w');
       const zs = await poll(page, `(g.world.trials.marsh.counts.splashed ?? 0) > ${s1} && g.player.pos.z`);
@@ -2165,7 +2168,7 @@ export default async function ({ browser, base, t }) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await frames(page, 2);
     t.ok(y2 > y0 + 3, `iPad: holding the Jump button rises (${y0.toFixed(1)} -> ${y2.toFixed(1)}), no other button`);
     await page.tap('#btn-pause'); await page.waitForTimeout(500);
-    await page.tap('#beme-btn'); await frames(page, 3);
+    await page.tap('#more-btn'); await page.tap('#beme-btn'); await frames(page, 3);
     t.ok(!(await be(page)).on, 'iPad: the pause screen\'s "Be me" = me mode');
     t.ok(!page.errors.length, `iPad: no page errors (${page.errors.join('; ')})`);
     await page.context().close();

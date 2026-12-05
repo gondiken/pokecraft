@@ -10,7 +10,7 @@
 // PHOTO_ONLY=rules|desktop|ipad; screenshots photo-*.png
 import fs from 'node:fs';
 import { devices } from 'playwright';
-import { ROOT, openGame, seedSave, continueGame, waitFor, click, pause } from '../helpers.mjs';
+import { ROOT, openGame, seedSave, continueGame, waitFor, click, pause, openMore } from '../helpers.mjs';
 import { PHOTO, SHOTS, shotCreatures, firstShot, groupLayout, rowsFor, fitDistance, BACKDROPS, fileName } from '../../src/photoshots.js';
 
 const OUT = `${ROOT}/tests/screenshots`;
@@ -119,6 +119,7 @@ async function desktop(t, browser, base) {
   await continueGame(p);
   await pause(p);
   const before = await p.evaluate(() => { const g = window.pokecraft; const same = c => ({ ...c, hp: 0 }); return JSON.stringify([g.party.map(same), g.box.map(same), g.cubes, g.world.edits.size]); }); // (hp: creatures rest by themselves while you play)
+  await openMore(p);
   t.ok(await p.evaluate(() => { const b = document.getElementById('photo-btn'); const r = b.getBoundingClientRect(); return r.width > 40 && b.textContent.includes('Photo') && !document.getElementById('pause').classList.contains('hidden'); }), 'the pause screen has a Photo button');
   await click(p, '#photo-btn');
   await waitFor(p, () => window.pokecraft.photo.isOpen && window.pokecraft.photo.info().count > 0);
@@ -260,7 +261,7 @@ async function ipad(t, browser, base) {
   await p.waitForTimeout(400);
   await p.tap('#btn-pause');
   await waitFor(p, () => !document.getElementById('pause').classList.contains('hidden'));
-  await p.tap('#photo-btn');
+  await p.tap('#more-btn'); await p.tap('#photo-btn');
   await waitFor(p, () => window.pokecraft.photo.isOpen && window.pokecraft.photo.info().count > 0);
   const fits = () => p.evaluate(() => {
     const vh = window.innerHeight, vw = window.innerWidth, r = id => document.getElementById(id).getBoundingClientRect();
@@ -345,7 +346,7 @@ async function ipad(t, browser, base) {
   await q.waitForTimeout(400);
   await q.tap('#btn-pause');
   await waitFor(q, () => !document.getElementById('pause').classList.contains('hidden'));
-  await q.tap('#photo-btn');
+  await q.tap('#more-btn'); await q.tap('#photo-btn');
   await waitFor(q, () => window.pokecraft.photo.isOpen && window.pokecraft.photo.info().count > 0);
   f = await q.evaluate(() => {
     const vh = window.innerHeight, vw = window.innerWidth, r = id => document.getElementById(id).getBoundingClientRect();

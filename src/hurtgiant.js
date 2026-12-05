@@ -5,11 +5,14 @@
 //   On Glowcap Caves' hilltop (the big hill over the cave, east of the meadow) an old tortoise as big as a house lies by a lake: Mossback,
 //   a stone shell with moss on it. The Scribble stuck five glowing scribble thorns in it (the sore spots) and it thrashes in pain.
 //   Heal's ONE rule, unchanged: look at what is hurt and press the big button ("Heal!"; only a healer). Here:
-//   * the sore spots glow ONE AT A TIME, each across its body from the last (tail, neck, back left leg, right side, front left leg); only
-//     the glowing one can be healed, only from its own side (where the thorn sticks out, within GIANT.reach), and a heal takes a moment
+//   * the sore spots glow ONE AT A TIME, each across its body from the last (tail, neck, back left leg, right side, front left leg); owner
+//     2026-12-05 ("I don't know what's supposed to happen ... nothing changed"): the glowing one stays lit until it is healed (it used to
+//     hop on after 2.6 s), and a row of five hearts over its shell fills one by one (charm.js' hearts); only the glowing one can be healed, only from its own side (where the thorn sticks out, within GIANT.reach), and a heal takes a moment
 //     (GIANT.cast: its sparkles going in) while you keep still: running past mashing never heals;
 //   * it thrashes at you: a red ring on the ground follows where you are GOING (GIANT.track s), then stops still (GIANT.lock s) and its
-//     tail or its foot slams down there. In the ring = a soft puff back to where you came up the hill, and every thorn is back (never harm).
+//     tail or its foot slams down there. In the ring = a soft puff back to where you came up the hill, and the last healed thorn is back (one heart goes
+//     dark, GIANT.undo; a heal now takes 1.3 s (it was 0.8): with a steady glow, walking to each thorn and healing whatever the ring does
+//     won unless the heal is long enough for a ring to come; owner 2026-12-05: it used to bring every thorn back, which read as "nothing changed").
 //     Standing still: it lands on you. Walking on: it lands where you walk. Step out of the ring once it stops: safe;
 //   * each healed thorn calms it a little (a longer rest between slams); with all five healed it smiles, lowers its head, and a step onto
 //     the pad in front of it (a gold glow) puts you on its back: it swims you across the lake to the Ice Fort (walls of ice nobody grips,
@@ -30,9 +33,9 @@ import { aimBall } from './aimrule.js';
 // fort; speed: how fast it swims (blocks a second); back: how high you sit on its shell
 export const GIANT = {
   id: 'hurtgiant', x: 196.5, z: 100.5, y: 21, a: 4.4, b: 2.9, start: [185.5, 100.5], box: { x0: 181, x1: 223, z0: 89, z1: 112 },
-  reach: 4.5, glow: 2.6, dark: 1.6, cast: 0.8, still: 0.6, track: 0.3, lock: 0.9, ring: 2.0, lead: 7, gap: 1.4, calm: 0.45, range: 10.5, away: 30, awayFor: 3,
+  reach: 4.5, glow: 2.6, dark: 1.6, cast: 1.3, still: 0.6, track: 0.3, lock: 0.9, ring: 2.0, lead: 7, gap: 1.6, calm: 0.2, range: 10.5, away: 30, awayFor: 3,
   lake: { x0: 208, x1: 222, z0: 96, z1: 111 }, fort: { x0: 215, x1: 221, z0: 97, z1: 103, top: 28 }, gate: { x: 215, z0: 99, z1: 101, h: 3 },
-  chest: [219, 100], pad: 6.1, dock: 209.5, speed: 2.6, back: 2.5,
+  chest: [219, 100], undo: 1, pad: 6.1, dock: 209.5, speed: 2.6, back: 2.5,
 };
 // The sore spots in the giant's own frame (lx forward, lz to its right side = +z), h: how high over the ground, n: the way it sticks out
 // (you heal it from that side). They glow in ORDER: always across the body from the last one (you must go round it).
@@ -112,7 +115,7 @@ export class GiantRun {
   reset() {
     if (this.seat?.rider) this.seat.rider.carry = null;
     this.seat = null;
-    this.healed = SORES.map(() => false);
+    this.healed = SORES.map(() => false); this.order = []; // (the healed thorns in the order you healed them)
     this.state = 'hurt'; this.gx = GIANT.x;
     this.cur = -1; this.until = 0; this.nextGlow = this.t + 0.4; this.last = -1; this.casting = null;
     this.atk = null; this.nextAtk = this.t + 1.2;
@@ -141,7 +144,7 @@ export class GiantRun {
   }
   healDone() {
     const k = this.casting.k, c = soreAt(k, this.gx);
-    this.casting = null; this.healed[k] = true; this.cur = -1; this.nextGlow = this.t + GIANT.dark;
+    this.casting = null; this.healed[k] = true; this.order.push(k); this.cur = -1; this.nextGlow = this.t + GIANT.dark;
     this.events.push({ kind: 'healed', k, n: this.nHealed, x: c.x, y: c.y, z: c.z });
     if (this.nHealed === SORES.length) { this.state = 'well'; this.atk = null; this.events.push({ kind: 'well' }); }
   }
@@ -168,8 +171,14 @@ export class GiantRun {
   puff(p, ev) {
     p.pos.set(GIANT.start[0], GIANT.y, GIANT.start[1]); p.vel?.set?.(0, 0, 0); p.yaw = -Math.PI / 2; p.climbing = false;
     if (p.ride?.kind === 'sky') p.vel.y = 0;
-    ev.push({ kind: 'thumped' });
-    this.reset();
+    // the last healed thorn comes back (glowing: heal it again); the others stay healed
+    let back = null;
+    for (let i = 0; i < GIANT.undo && this.order.length; i++) { back = this.order.pop(); this.healed[back] = false; ev.push({ kind: 'thornback', k: back }); }
+    if (this.cur >= 0) ev.push({ kind: 'dim', k: this.cur });
+    this.casting = null; this.atk = null; this.nextAtk = this.t + 1.2;
+    this.cur = back ?? -1; this.last = this.cur; this.nextGlow = this.t + 0.4;
+    if (this.cur >= 0) ev.push({ kind: 'glow', k: this.cur });
+    ev.push({ kind: 'thumped', back: back ?? null });
   }
   step(p, dt) {
     this.t += dt;
@@ -207,10 +216,9 @@ export class GiantRun {
       else if (t >= C.at) this.healDone();
     }
     // the thorns glow one at a time, each across the body from the last
-    if (this.cur >= 0 && t >= this.until) { ev.push({ kind: 'dim', k: this.cur }); this.cur = -1; this.nextGlow = t + G.dark; }
     if (this.cur < 0 && t >= this.nextGlow) {
       this.cur = nextSore(this.healed, this.last);
-      this.last = this.cur; this.until = t + G.glow;
+      this.last = this.cur;
       ev.push({ kind: 'glow', k: this.cur });
     }
     // it thrashes at you (only when you are close): the ring follows where you are going, stops, the slam
@@ -267,5 +275,5 @@ export class GiantRun {
     this.log.push(...ev); if (this.log.length > 96) this.log.splice(0, this.log.length - 96);
     return ev;
   }
-  info() { return { state: this.state, healed: this.nHealed, glowing: this.cur, ring: this.ring(), gx: this.gx, gate: this.gateOpen, riding: !!this.seat }; }
+  info() { return { state: this.state, healed: this.nHealed, order: [...this.order], glowing: this.cur, ring: this.ring(), gx: this.gx, gate: this.gateOpen, riding: !!this.seat }; }
 }

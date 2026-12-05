@@ -53,7 +53,7 @@ export function worldsHere(game) {
 // The pause screen's button (only with ?preview). opts.save(): the game's save; opts.preview: tests may force it.
 export function createWorldReset(game, { save, preview = PREVIEW } = {}) {
   const pauseEl = typeof document !== 'undefined' && document.getElementById('pause');
-  const row = pauseEl?.querySelector('.pause-btns');
+  const row = typeof document !== 'undefined' && document.getElementById('pause-more'); // under ⚙️ More (owner 2026-12-05)
   const self = {
     preview,
     // shown while paused in a Picture World (?preview only)

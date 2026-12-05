@@ -195,7 +195,7 @@ export function createBeing(game, { scene }) {
       if (typeof document === 'undefined') return;
       if (!styled && here()) { styled = true; const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); }
       if (!btn) {
-        const sound = document.getElementById('sound-btn');
+        const sound = document.getElementById('fx-btn'); // under ⚙️ More (owner 2026-12-05)
         if (!sound) return;
         btn = document.createElement('button'); btn.id = 'becam-btn';
         btn.addEventListener('click', e => { e.stopPropagation(); being.toggleView(); });

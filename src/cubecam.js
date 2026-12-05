@@ -43,7 +43,7 @@ export function createCubeCam(game) {
     refresh() {
       if (typeof document === 'undefined') return;
       if (!btn) {
-        const sound = document.getElementById('sound-btn');
+        const sound = document.getElementById('fx-btn'); // under ⚙️ More (owner 2026-12-05)
         if (!sound) return;
         btn = document.createElement('button'); btn.id = 'cam-btn';
         btn.addEventListener('click', e => { e.stopPropagation(); cam.toggle(false); });

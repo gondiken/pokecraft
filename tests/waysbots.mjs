@@ -48,8 +48,8 @@
 //   giant (owner 2026-12-05, src/hurtgiant.js): healing Mossback's glowing thorn from its own side, keeping still while it heals and stepping
 //   out of the red ring once it stops always (Snugbun, Food, Pixie, Grass, a kid 0.3 s late); standing still, never dodging, circling while
 //   mashing, 0.7 s late never; a walker, flier, swimmer, climber, freezer, parkour runner or you on foot never reach the fort (its gate shut).
-//   marsh (owner 2026-12-05, src/inkmarsh.js): healing when the ink nears the eyes and waiting for each geyser to splash always (a kid 0.35 s
-//   late too); healing too late / at once, walking straight on, dawdling 1 s at each row never; non-healers (flier, sprinter...) never.
+//   marsh (owner 2026-12-05, src/inkmarsh.js; the ink takes real HP): healing in time and waiting for each geyser to splash always (a kid 0.35 s
+//   late too, and healing only at the last moment); healing only at the start, walking straight on, dawdling 1 s at each row never; non-healers (flier, sprinter...) never.
 //   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,marsh, WAYS_ROWS=..., GIANT_ROWS=..., MARSH_ROWS=...)
 import { wobbleEnv } from './wobblenode.mjs';
 import { hutBrain, walkBrain, hushBrain } from './sneaksensebrains.mjs'; // (Sneak and Sense: shared with the spec, which plays them in the page)
@@ -1164,7 +1164,7 @@ export function marshBrain(kind, { at = 0.7, startSecs = 6, phase = 0, delay = 0
     if (!st.init) { st.init = true; R.t = phase; }
     const heal = () => { if (R.aimed(p, ab(E))) R.use(p, ab(E)); };
     if (kind === 'skilled' || kind === 'noDodge' || kind === 'cross') { if (R.meter < at && E.IM.inMarsh(pos)) heal(); }
-    else if (kind === 'late') { if (R.meter < I.eyes && E.IM.inMarsh(pos)) R.use(p, ab(E)); }
+    else if (kind === 'late') { if (R.meter < 0.12 && E.IM.inMarsh(pos)) R.use(p, ab(E)); } // (owner 2026-12-05: no "too inky" any more; the ink is real HP)
     else if (kind === 'start') { if (t < startSecs) R.use(p, ab(E)); }
     const x = 215, row = I.rows.findIndex(z => z + I.r + 0.35 > pos.z); // (the next row ahead, or none)
     steer(p, x, I.chest[1] + 0.5);
@@ -1180,7 +1180,7 @@ export async function runMarsh({ fps = [60, 20], tries = 6 } = {}) {
   const E = await healSetup(), problems = [], out = {}, B = E.B, I = E.IM.INK;
   const rows = {
     skilled: [B.healer, 'skilled', {}, 'always'], food: [B.food, 'skilled', {}, 'always'], pixie: [B.pixie, 'skilled', {}, 'always'], grass: [B.climber, 'skilled', {}, 'always'], early: [B.healer, 'skilled', { at: 1.01 }, 'any'], kid: [B.healer, 'skilled', { delay: 0.35 }, 'always'], dawdle: [B.healer, 'skilled', { delay: 1.0 }, 'never'],
-    late: [B.healer, 'late', {}, 'never'], start: [B.healer, 'start', {}, 'never'], noDodge: [B.healer, 'noDodge', {}, 'never'],
+    late: [B.healer, 'late', {}, 'any'], start: [B.healer, 'start', {}, 'never'], noDodge: [B.healer, 'noDodge', {}, 'never'],
     walker: [B.walker, 'cross', {}, 'never'], flier: [B.flier, 'cross', {}, 'never'], sprinter: [B.sprinter, 'cross', {}, 'never'], swimmer: [B.swimmer, 'cross', {}, 'never'], climber: [B.flyBug, 'cross', {}, 'never'], onFoot: [null, 'cross', {}, 'never'],
   };
   const want = process.env.MARSH_ROWS?.split(',');

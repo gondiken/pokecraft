@@ -122,3 +122,39 @@ Leaks into our world, flags, eggs and the workshop (STORY.md) come with or after
 2. Bumpy Hills first?
 3. Should a region's knot wait until its journey is done (like a Boss's crew), or can a child fight it any time?
 4. The Practice Pages stay open from the start (to practise), and their chests stay. OK?
+
+## 6. The owner's notes after playing (2026-12-05, evening) and what came of them
+
+| Note | Done / proposed |
+| --- | --- |
+| 1. "Can't the practice page be slightly smaller by making all these practice obstacles closer to each other? The blank distance is huge at times." | **Proposed (needs the owner's yes, it moves ~70 places):** see "A compact Practice Book" below |
+| 2. No strong opinion on which region first, or whether a knot waits for its journey; "mix & match ... whatever makes the game more fun" | **Decided:** Bumpy Hills first; fights are part of the journey, some before a step, some after, the knot at the end |
+| 3. The Practice Pages should be open, "maybe it should be the first thing players go through"; the current layout (meadow and ice on one side, the lab in the middle, the cave on the other) is "a bit messy" | Goes with 1 (below) |
+| 4. The Ink Marsh: "why another HP for ink? ... just use the regular HPs ... if all die, respawn at the beginning" | **Built:** the ink takes the three creatures' real HP; the one you are faints = the next takes over; all fainted = back to the mouth, rested. "Too inky to heal" is gone (a fainted healer simply cannot heal). Bots: dodging + healing in time always, a kid 0.35 s late too; healing only at the start, walking straight on, dawdling, every non-healer never |
+| 5. "Team being 6 normally and 3 in this world is confusing. Should we swap between 6?" | **Proposed:** see below |
+| 6. Mossback: "I tried to heal it ... saw those green dots ... nothing changed" | **Built:** the glowing thorn stays lit until healed (it used to hop on every 4 s, so you chased it round), five hearts over its shell fill one by one, the guide arrow leads a healer to the glowing thorn's side, a thump takes back only the last heal (it took all of them: "nothing changed"), a heal takes 1.3 s (it was 0.8: with a steady glow, ignoring the ring won otherwise). Bots: dodging always, a kid 0.3 s late too; standing still, ignoring the ring, circling, 0.7 s late never |
+| 7. "Too many settings in the main menu ... most used: sound, difficulty, play together, resume" | **Built:** Resume, Sound, the level and ⚙️ More; More holds Photo, Effects, Main menu, the page curl, the creature camera, Be me (and the keys help) |
+
+### A compact Practice Book (proposal for 1 and 3)
+
+Today the Practice Pages are ~70 places spread over 224 x 72 plus the middle (x 62..163, z 72..133): about 22 000 columns, many of them
+empty paper between places, and four or five copies of some (mounds 1-6, boulder caves 1-3, thickets 1-3...).
+
+- **One station per ability idea, close together:** for each ability its skill place (Burrow Run, Glass Maze, Goat Lane...) and ONE small
+  natural spot (one mound, one boulder cave, one thicket...), not three to six. About 18 skill places + 18 small spots.
+- **Packed along one loop path** (like Portal's test chambers: one after another, a sign with the ability's badge at each door), 3-6
+  blocks of grass between neighbours instead of 20-40 of blank paper. Estimate: it fits in about **100 x 100** (a third of today's area).
+- **The first thing you meet:** the Paper Door's arrival moves to the Practice Book's gate (or the Camp stays and the Practice Book is right
+  beside it), so a new player walks through a few stations first, then out through a big gate into the main game.
+- **What it frees:** the north band and the middle become main-game land: Slippy Lake, the meadow and Glowcap Caves join up into one
+  world (no lab between them), with room for regions without growing the page further.
+- **What it costs:** every place's coordinates move (11 place files, their specs and bots); the old saves' opened chests in the lab are
+  dropped once (a realm version bump), so a chest there gives its 3 Capture Cubes again. About one long session.
+
+### 6 creatures or 3 (proposal for 5)
+
+My view: **swap between all six in Wobbleland.** Your team is the six you chose, everywhere else in the game; "the first three" is a rule a
+child cannot see. Swap (F / the Place button) and 1-6 go round all six; the "Needs ..." card's 🔍 still finds one in the box. The scribble
+fight keeps three on the field at once (the screen and the iPad's buttons), but they are the creature you are and the next two of your six,
+and Swap in a fight goes round all six too. Cost: being.js' `squad` (3) -> the team (6), the fight's swap, the HUD's creature list in
+Wobbleland, the Ink Marsh's portraits (6), bots that count on three.
