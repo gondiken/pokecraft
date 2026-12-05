@@ -25,6 +25,8 @@ import { ECHO, HUSH, WALK, TOP } from './sneaksense.js'; // step D (night 2026-1
 import { FLOAT, REWIND, shutterBox } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
 import { CHARM, KINDS } from './charm.js'; // step D (night 2026-11-29/30): Charm
 import { BURROW, faceOf } from './burrowrun.js'; // owner 2026-12-05: the Burrow Run (Dig)
+import { GIANT, SORES, soreAt } from './hurtgiant.js'; // owner 2026-12-05: Heal's two places: the Hurt Giant
+import { INK, geyserAt, inMarsh, inLane } from './inkmarsh.js'; // and the Ink Marsh
 import { ABILITIES, senseLookOf, SENSE_LOOKS } from './abilities.js'; // (owner 2026-12-05: Sense's look by type)
 import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big button's one aim rule
 import { abilitySvg } from './abilityicons.js';
@@ -1659,6 +1661,261 @@ class Charm extends Piece {
 // `world.needPlaces` data + the tries) and knows no ability. Owner 2026-11-14: discovery first, so nothing shows at first (no badges,
 // no button word: abilities work with the usual controls). Only after a few tries without what a place needs (being.js `hints`) a card
 // shows at the top: the badge, "Needs Climb", and your three, the ones that can lit, the one Swap goes to ringed.
+// Owner 2026-12-05, Heal's two places. A merged mesh from parts (vertex colours): [[geometry, [x, y, z], colour, [sx, sy, sz]?, [rx, ry, rz]?]]
+function mergedParts(list) {
+  const pos = [], nor = [], col = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  for (const [geo, at, c, sc = [1, 1, 1], rot = [0, 0, 0]] of list) {
+    const g = geo.toNonIndexed(); g.applyMatrix4(m.compose(new THREE.Vector3(...at), q.setFromEuler(e.set(...rot)), new THREE.Vector3(...sc)));
+    const P = g.attributes.position.array, N = g.attributes.normal.array, cc = new THREE.Color(c);
+    for (let i = 0; i < P.length; i++) { pos.push(P[i]); nor.push(N[i]); }
+    for (let i = 0; i < P.length / 3; i++) col.push(cc.r, cc.g, cc.b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+const HG_THORN = new THREE.Color(0x2a2a34), HG_HOT = new THREE.Color(0xff3f9a), HG_GOLD = new THREE.Color(0xffd84a), HG_HEAL = new THREE.Color(0x7dffb0), HG_WHITE = new THREE.Color(0xffffff), HG_BLACK = new THREE.Color(0x15151a), HG_PINK = new THREE.Color(0xff8fb8);
+// The Hurt Giant (hurtgiant.js; the rules are wayland.js Trials' GiantRun): Mossback, a giant old tortoise with a mossy stone shell (three
+// merged meshes: shell + legs, head, tail), the five scribble thorns (dark ink; the one you can heal now glows hot pink and pulses, with
+// sparkles round it), its face (sad brows while it hurts, a smile once well), the slam's ring on the ground (faint while it follows where
+// you are going, bright red and filling once it stops: then the tail or a front foot comes down there), healing sparkles flowing in, the
+// gold glow on the pad by its head once it is well (the same ring, gold), the chest's sparkles. It rears (a foot) or lifts its tail while
+// it winds up, shakes less with every healed thorn, swims low in the lake. Far away: hidden (FAR). Its "Heal!" is an aimed offer.
+class GiantLook extends Piece {
+  constructor(scene) {
+    super(scene);
+    this.run = this.s.world.trials?.giant ?? null;
+    if (!this.run) return;
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const sph = new THREE.SphereGeometry(1, 18, 12), cyl = new THREE.CylinderGeometry(1, 1, 1, 12);
+    const shell = [[sph, [0, 0.8, 0], 0x8a8f86, [4.3, 1.7, 2.8]], [new THREE.CylinderGeometry(1, 1, 0.35, 24), [0, 0.35, 0], 0x6e6a55, [4.4, 1, 2.95]]];
+    for (const [x, z, r] of [[-1.2, -0.8, 1.2], [1.0, 0.9, 1.0], [-2.3, 1.1, 0.8], [0.5, -1.6, 0.9], [2.4, -0.2, 0.8], [-0.2, 0.2, 1.3]]) shell.push([sph, [x, 2.15 + (1 - Math.hypot(x / 4.3, z / 2.8)) * 0.3, z], 0x5f9a3c, [r, 0.32, r * 0.8]]); // moss
+    for (const [x, z] of [[-2.8, -1.4], [2.6, 1.4], [-0.6, -2.2], [1.6, 2.1], [-3.2, 1.0]]) shell.push([sph, [x, 1.3, z * 1.05], 0x6e736b, [0.7, 0.45, 0.6]]); // stone plates
+    for (const [x, z] of [[2.4, -2.3], [2.4, 2.3], [-2.4, -2.3], [-2.4, 2.3]]) shell.push([cyl, [x, 0.4, z], 0x9c9a7a, [0.85, 1.3, 0.85]], [sph, [x + 0.25, 0.05, z], 0x8a876a, [0.95, 0.3, 0.9]]); // legs and feet
+    this.body = new THREE.Mesh(mergedParts(shell), mat);
+    this.head = new THREE.Mesh(mergedParts([[cyl, [0.7, 0.15, 0], 0x9c9a7a, [0.75, 1.6, 0.75], [0, 0, -1.2]], [sph, [1.6, 0.55, 0], 0xa4a283, [1.15, 0.9, 1.0]],
+      [sph, [2.1, 0.75, -0.55], 0xffffff, [0.28, 0.3, 0.2]], [sph, [2.1, 0.75, 0.55], 0xffffff, [0.28, 0.3, 0.2]], [sph, [2.3, 0.75, -0.6], 0x15151a, [0.13, 0.16, 0.1]], [sph, [2.3, 0.75, 0.6], 0x15151a, [0.13, 0.16, 0.1]]]), mat);
+    this.tail = new THREE.Mesh(mergedParts([[new THREE.ConeGeometry(0.55, 2.0, 10), [-1.0, 0, 0], 0x9c9a7a, [1, 1, 1], [0, 0, Math.PI / 2]]]), mat);
+    this.model = new THREE.Group(); this.headPivot = new THREE.Group(); this.tailPivot = new THREE.Group();
+    this.headPivot.position.set(4.0, 1.0, 0); this.headPivot.add(this.head);
+    this.tailPivot.position.set(-4.1, 0.55, 0); this.tailPivot.add(this.tail);
+    this.model.add(this.body, this.headPivot, this.tailPivot); this.group.add(this.model);
+    // thorns, its face's marks (instanced, unlit), the sparkles (unlit), the ring (outline + fill)
+    this.marks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 64);
+    this.fx = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.14, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), 48);
+    for (const m of [this.marks, this.fx]) { m.frustumCulled = false; m.count = 0; m.setColorAt(0, HG_WHITE); this.group.add(m); }
+    this.ringLine = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 40), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    this.ringFill = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    for (const m of [this.ringLine, this.ringFill]) { m.rotation.x = -Math.PI / 2; m.renderOrder = 2; this.group.add(m); }
+    this.d = new THREE.Object3D(); this.clock = 0; this.slamT = -9; this.slamKind = 'foot'; this.m4 = new THREE.Matrix4(); this.v = new THREE.Vector3();
+  }
+  ab() { return this.game.player?.be?.abilities ?? []; }
+  near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
+  offer(p) { return offerOf(this.run?.aimed(p, p.be?.abilities ?? [])); }
+  tapOffer(o, d) { const p = this.game.player; return this.run && p?.be ? offerOf(this.run.aimedRay(o, d, p.be.abilities, GIANT.reach + o.distanceTo(p.eyePos), p.pos)) : null; }
+  use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
+  hit() { const p = this.game.player; return !!this.run && !!p && this.run.why(p.eyePos, p.forward, p.be?.abilities ?? []); } // (E at the giant without Heal: why, once)
+  pressWhy(p) { return !!this.run && this.run.why(p.eyePos, p.forward, p.be?.abilities ?? [], 12); } // (E at the giant from further than a block's reach)
+  tap(origin, dir) {
+    const p = this.game.player;
+    if (!this.run || !p) return false;
+    const reach = GIANT.reach + origin.distanceTo(p.eyePos), ab = p.be?.abilities ?? [];
+    return this.run.useRay(origin, dir, ab, reach, p.pos) || this.run.why(origin, dir, ab, reach + 3);
+  }
+  update(dt) {
+    if (!this.run) return;
+    this.clock += dt;
+    const R = this.run, G = GIANT, T = this.clock, me = this.game.player?.pos, d = this.d;
+    for (const e of R.log.splice(0)) this.event(e);
+    const on = !!me && Math.hypot(me.x - (G.x + G.dock) / 2, me.z - G.z) < FAR + 12;
+    this.group.visible = on;
+    if (!on) return;
+    const n = R.nHealed, hurt = R.state === 'hurt', ring = R.ring(), swim = Math.min(1, Math.max(0, (R.gx - G.x) / 3));
+    // the body: shakes while it hurts (less with each healed thorn), rears / lifts its tail while it winds up, drops on a slam; swims low
+    const shake = hurt ? (1 - n / 5) : 0, sinceSlam = T - this.slamT;
+    let rear = 0, tailUp = 0, turn = 0;
+    if (ring) { const k = ring.phase === 'lock' ? 0.4 + 0.6 * ring.k : 0.4 * ring.k; if (ring.kind === 'tail') tailUp = k * 1.1; else rear = k * 0.22; turn = Math.max(-0.25, Math.min(0.25, Math.atan2(-(ring.z - G.z), ring.x - R.gx) * (ring.kind === 'tail' ? -0.08 : 0.12))); }
+    if (sinceSlam < 0.25) { const k = 1 - sinceSlam / 0.25; if (this.slamKind === 'tail') tailUp = -0.25 * k; else rear = -0.05 * k; }
+    this.model.position.set(R.gx, G.y - 0.55 * swim + (sinceSlam < 0.25 ? -0.08 * (1 - sinceSlam / 0.25) : 0), G.z);
+    this.model.rotation.set(Math.sin(T * 9) * 0.035 * shake, turn + Math.sin(T * 2.3) * 0.03 * shake, rear + Math.sin(T * 7.3) * 0.02 * shake);
+    this.tailPivot.rotation.set(0, Math.sin(T * (hurt ? 6 : 1.5)) * (hurt ? 0.25 : 0.12), tailUp);
+    const well = !hurt, low = R.state === 'well' || R.state === 'docked' ? 0.35 + Math.sin(T * 1.6) * 0.05 : 0;
+    this.headPivot.rotation.set(0, Math.sin(T * 1.1) * 0.1, -low + (hurt ? Math.sin(T * 5) * 0.06 * shake : 0));
+    this.model.updateMatrixWorld(true);
+    const put = (m, i, x, y, z, sx, sy, sz, c, rx = 0, ry = 0, rz = 0, parent = null) => {
+      d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix();
+      if (parent) d.matrix.premultiply(parent.matrixWorld);
+      m.setMatrixAt(i, d.matrix); m.setColorAt(i, c);
+    };
+    let mi = 0, fi = 0;
+    // the thorns: a little scribble of three spikes sticking out, in the body's frame; the glowing one pink and pulsing
+    SORES.forEach((S, k) => {
+      if (R.healed[k]) return;
+      const hot = R.cur === k, pulse = hot ? 1 + 0.25 * Math.sin(T * 10) : 1, yaw = Math.atan2(-S.n[1], S.n[0]);
+      for (let j = 0; j < 3; j++) {
+        const a = j * 2.1 + k, len = (0.9 + 0.25 * j) * pulse, tilt = 0.5 * Math.sin(a);
+        put(this.marks, mi++, S.lx + S.n[0] * len * 0.35, S.h + 0.15 * Math.cos(a), S.lz + S.n[1] * len * 0.35, len, 0.09 * pulse, 0.09 * pulse, hot ? HG_HOT : HG_THORN, 0, yaw + tilt * 0.6, tilt, this.model);
+      }
+    });
+    // its face: brows sad while it hurts, a smile once well (in the head's frame)
+    for (const s of [-1, 1]) put(this.marks, mi++, 2.15, 1.12, s * 0.55, 0.06, 0.07, 0.42, HG_BLACK, (well ? 0 : s * 0.45), 0, 0, this.head);
+    if (well) put(this.marks, mi++, 2.55, 0.35, 0, 0.05, 0.08, 0.6, HG_PINK, 0, 0, 0, this.head);
+    // the glowing thorn's sparkles; the heal flowing in
+    if (hurt && R.cur >= 0) {
+      const c = soreAt(R.cur, R.gx);
+      for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2 + T * 2.5, r = 0.75 + 0.15 * Math.sin(T * 6 + j); put(this.fx, fi++, c.x + Math.cos(a) * r, c.y + Math.sin(a * 1.3) * 0.35, c.z + Math.sin(a) * r, 1, 1, 1, R.casting ? HG_HEAL : HG_HOT, 0, a, 0); }
+      if (R.casting && me) for (let j = 0; j < 10; j++) { const u = (T * 2.2 + j / 10) % 1, ox = Math.sin(j * 2.3) * 0.25, oz = Math.cos(j * 1.7) * 0.25; put(this.fx, fi++, me.x + (c.x - me.x) * u + ox, me.y + 1 + (c.y - me.y - 1) * u, me.z + (c.z - me.z) * u + oz, 0.9, 0.9, 0.9, HG_HEAL, 0, T * 4 + j, 0); }
+    }
+    // the chest in the fort: sparkles while it is shut
+    const [chx, chz] = G.chest;
+    if (this.s.world.get(chx, G.y, chz) === B.CHEST) for (let j = 0; j < 8; j++) { const a = j / 8 * Math.PI * 2 + T * 0.9, u = (T * 0.6 + j / 8) % 1; put(this.fx, fi++, chx + 0.5 + Math.cos(a) * 0.9, G.y + 0.4 + u * 1.6, chz + 0.5 + Math.sin(a) * 0.9, 1, 1, 1, HG_GOLD, 0, T * 3 + j, 0); }
+    // the ring: the slam's (red), or the gold pad by its head once it is well
+    let rx = null, rz = 0, rr = 1, col = 0xff2a2a, aLine = 0, aFill = 0;
+    if (ring) { rx = ring.x; rz = ring.z; rr = ring.r; aLine = ring.phase === 'lock' ? 0.95 : 0.35; aFill = ring.phase === 'lock' ? 0.15 + 0.3 * ring.k : 0.06; }
+    else if (R.state === 'well' || R.state === 'docked') { rx = R.gx + G.pad; rz = G.z; rr = 1.3; col = 0xffd84a; aLine = 0.7 + 0.3 * Math.sin(T * 4); aFill = 0.25; if (R.state === 'docked') rx = null; }
+    for (const [m, a] of [[this.ringLine, aLine], [this.ringFill, aFill]]) {
+      m.visible = rx != null;
+      if (rx == null) continue;
+      m.position.set(rx, G.y + 0.04 + (m === this.ringLine ? 0.01 : 0), rz); m.scale.set(rr, rr, 1); m.material.color.setHex(col); m.material.opacity = a;
+    }
+    this.marks.count = mi; this.fx.count = fi;
+    for (const m of [this.marks, this.fx]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
+  event(e) {
+    const snd = n => { try { sound.play(n); } catch { /* optional */ } };
+    const G = GIANT, near = (() => { const q = this.game.player?.pos; return !!q && Math.hypot(q.x - G.x, q.z - G.z) < 18; })();
+    if (e.kind === 'glow' && near) whyOnce(this.game, 'giantglow', 'Mossback is hurt! Heal the glowing thorn. Step out of the red ring!');
+    else if (e.kind === 'slam') { this.slamT = this.clock; this.slamKind = e.what; snd('crumble'); this.s.puff({ x: e.x, y: G.y, z: e.z, colour: 0x8a8f86 }); }
+    else if (e.kind === 'thumped') { snd('boing'); whyOnce(this.game, 'giantthump', 'Thump! Step out of the red ring once it stops.'); }
+    else if (e.kind === 'healing') snd('heal');
+    else if (e.kind === 'fizzle') whyOnce(this.game, 'giantfizzle', 'Keep still while you heal!');
+    else if (e.kind === 'healed') { snd('flowerpop'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0x7dffb0 }); }
+    else if (e.kind === 'well') { snd('win'); whyOnce(this.game, 'giantwell', 'Mossback feels better! Step on the gold glow by its head.'); }
+    else if (e.kind === 'board') snd('whoosh');
+    else if (e.kind === 'docked' || e.kind === 'home') snd('doorchime');
+    else if (e.kind === 'heavy') whyOnce(this.game, 'giant', 'Mossback is hurt. A creature that can Heal could help it.');
+  }
+  info() {
+    if (!this.run) return {};
+    return { giant: this.run.info(), giantShown: this.group.visible, giantThorns: this.marks.count, giantRing: this.ringLine.visible ? this.ringLine.material.opacity : 0, giantWord: this.game.player ? this.near(this.game.player) : null };
+  }
+}
+
+// The Ink Marsh (inkmarsh.js; the rules are wayland.js Trials' MarshRun): the frozen-ink walls' dark skin, scribble reeds, ink puddles and
+// the geysers' vents (static, instanced), each geyser's bubbles while it warns and its splash column (instanced), the healing ring round
+// you; and the marsh meter on the HUD (`#ink-meter`, DOM): your three creatures' portraits with the ink rising over them, a dashed line at
+// their eyes, your healer's badge filling up while it rests. "Heal!" is an anywhere offer in the marsh (a healer that can heal now).
+class MarshLook extends Piece {
+  constructor(scene) {
+    super(scene);
+    this.run = this.s.world.trials?.marsh ?? null;
+    if (!this.run) return;
+    const I = INK, y = I.y, d = new THREE.Object3D(), put = (m, i, x, yy, z, sx, sy, sz, c, ry = 0, rz = 0) => { d.position.set(x, yy, z); d.rotation.set(0, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, c); };
+    const h = (i, a) => ((Math.sin(i * 12.9898 + a * 78.233) * 43758.5453) % 1 + 1) % 1;
+    // the walls' skin (frozen ink): planes over both faces of each wall
+    const skin = [], wy = I.top + 1 - y, wallFace = (x, z0, z1, side, h = wy) => skin.push([new THREE.PlaneGeometry(z1 - z0, h), [x, y + h / 2, (z0 + z1) / 2], 0x2a2140, [1, 1, 1], [0, side * Math.PI / 2, 0]]);
+    for (const x of [I.x0 - 1, I.x1 + 1]) for (const side of [-1, 1]) { const fx = side < 0 ? x - 0.02 : x + 1.02; wallFace(fx, I.z0, I.lowTo, side, I.lowTop + 1 - y); wallFace(fx, I.lowTo, I.z1 + 2, side); } // (low by the mouth)
+    skin.push([new THREE.PlaneGeometry(I.x1 - I.x0 + 3, wy), [(I.x0 + I.x1 + 1) / 2, y + wy / 2, I.z1 + 0.98], 0x2a2140, [1, 1, 1], [0, Math.PI, 0]], [new THREE.PlaneGeometry(I.x1 - I.x0 + 3, wy), [(I.x0 + I.x1 + 1) / 2, y + wy / 2, I.z1 + 2.02], 0x2a2140]);
+    this.walls = new THREE.Mesh(mergedParts(skin), new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide }));
+    // reeds (scribble strokes in clumps by the walls), puddles and the vents
+    this.reeds = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 1, 0.07), new THREE.MeshLambertMaterial({ color: 0xffffff }), 200);
+    let ri = 0;
+    for (let z = I.ink0; z <= I.ink1 && ri < 196; z += 2.3) for (const side of [0, 1]) {
+      const bx = side ? I.x1 + 0.7 : I.x0 + 0.3;
+      for (let j = 0; j < 2; j++) { const k = ri + j, hh = 1.1 + h(k, 1) * 1.2; put(this.reeds, ri++, bx + (h(k, 2) - 0.5) * 0.5, y + hh / 2, z + h(k, 3) * 1.5, 1, hh, 1, new THREE.Color(h(k, 4) > 0.5 ? 0x3a2a55 : 0x24242c), 0, (h(k, 5) - 0.5) * 0.4); }
+    }
+    this.reeds.count = ri;
+    this.puddles = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 0.03, 18), new THREE.MeshLambertMaterial({ color: 0xffffff }), 120);
+    let pi = 0;
+    I.rows.forEach(z => I.cols.forEach(x => put(this.puddles, pi++, x, y + 0.02, z, 0.7, 1, 0.7, new THREE.Color(0x1a1424))));
+    for (let k = 0; k < 60; k++) { const x = I.x0 + 0.8 + h(k, 7) * (I.x1 - I.x0 - 0.6), z = I.ink0 + h(k, 8) * (I.ink1 - I.ink0), r = 0.4 + h(k, 9) * 0.9; put(this.puddles, pi++, x, y + 0.015, z, r, 1, r * (0.6 + h(k, 6) * 0.5), new THREE.Color(0x2c2238), h(k, 3) * 3); }
+    this.puddles.count = pi;
+    // the geysers: bubbles (warning), the splash column; the heal ring's sparkles
+    this.bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshLambertMaterial({ color: 0x3d2c5c, emissive: 0x1a0f2a }), I.rows.length * I.cols.length * 4);
+    this.splash = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.7, 1, 1, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0x3b2660, transparent: true, opacity: 0.85, side: THREE.DoubleSide }), I.rows.length * I.cols.length);
+    this.fx = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), 40);
+    for (const m of [this.reeds, this.puddles, this.bubbles, this.splash, this.fx]) { m.frustumCulled = false; if (m.instanceColor == null) m.setColorAt(0, HG_WHITE); }
+    this.bubbles.count = 0; this.splash.count = 0; this.fx.count = 0;
+    this.group.add(this.walls, this.reeds, this.puddles, this.bubbles, this.splash, this.fx);
+    this.d = d; this.clock = 0; this.washT = -9; this.meterKey = null; this.meter = null;
+  }
+  inMarsh(p) { return !!p && inMarsh(p.pos); }
+  near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
+  offer(p) { const a = this.run?.aimed(p, p.be?.abilities ?? []); return a ? { word: a.word, t: 0, off: 0, anywhere: true } : null; }
+  use(p) { return !!this.run && this.inMarsh(p) && this.run.use(p, p.be?.abilities ?? []); }
+  hit() { const p = this.game.player; return !!this.run && this.inMarsh(p) && this.run.use(p, p.be?.abilities ?? []); } // (E in the marsh: heal, or why / too inky / resting)
+  tap() { const p = this.game.player; return !!this.run && this.inMarsh(p) && this.run.use(p, p.be?.abilities ?? []); }
+  pressWhy(p) { return !!this.run && this.inMarsh(p) && this.run.use(p, p.be?.abilities ?? []); } // (E looking along the marsh at nothing)
+  update(dt) {
+    if (!this.run) return;
+    this.clock += dt;
+    const R = this.run, I = INK, T = this.clock, me = this.game.player?.pos, d = this.d;
+    for (const e of R.log.splice(0)) this.event(e);
+    const cz = me ? Math.max(I.z0, Math.min(I.z1, me.z)) : 0, on = !!me && Math.hypot(me.x - (I.x0 + I.x1) / 2, me.z - cz) < FAR;
+    this.group.visible = on;
+    this.showMeter(on && this.s.playing() && (inLane(me) || R.meter < 0.999) ? R : null);
+    if (!on) return;
+    let bi = 0, si = 0, fi = 0;
+    const put = (m, i, x, y, z, sx, sy, sz, c) => { d.position.set(x, y, z); d.rotation.set(0, 0, 0); d.scale.set(sx, sy, sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); if (c) m.setColorAt(i, c); };
+    I.rows.forEach((z, i) => I.cols.forEach((x, j) => {
+      if (Math.abs(z - me.z) > 40) return;
+      const g = geyserAt(i, j, R.t);
+      if (g.st === 'bubble') for (let k = 0; k < 4; k++) { const u = (g.k * 3 + k * 0.25) % 1, a = k * 1.6 + i + j, r = 0.4 + 0.9 * g.k; put(this.bubbles, bi++, x + Math.cos(a) * r * (0.4 + u * 0.6), I.y + 0.1 + u * 0.5 * g.k, z + Math.sin(a) * r * (0.4 + u * 0.6), 0.5 + g.k, 0.5 + g.k, 0.5 + g.k); }
+      if (g.st === 'splash') { const hgt = I.high * Math.sin(Math.min(1, g.k * 1.4) * Math.PI / 2) * (1 - Math.max(0, g.k - 0.7) / 0.3 * 0.6); put(this.splash, si++, x, I.y + hgt / 2, z, I.r * 0.75, Math.max(0.1, hgt), I.r * 0.75); }
+    }));
+    // healing: a ring of green sparkles round you while your healer washes the team, then a burst
+    if (R.casting || T - this.washT < 0.6) {
+      const k = R.casting ? 1 - (R.casting.at - R.t) / I.cast : 1 + (T - this.washT) * 3;
+      for (let j = 0; j < 18; j++) { const a = j / 18 * Math.PI * 2 + T * 3, r = 0.6 + k * 1.2; put(this.fx, fi++, me.x + Math.cos(a) * r, me.y + 0.3 + (j % 3) * 0.4 * k, me.z + Math.sin(a) * r, 1, 1, 1, HG_HEAL); }
+    }
+    this.bubbles.count = bi; this.splash.count = si; this.fx.count = fi;
+    for (const m of [this.bubbles, this.splash, this.fx]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
+  // the marsh meter (DOM, browser only): redrawn only when what it shows changes (in steps of 2 %)
+  showMeter(R) {
+    if (typeof document === 'undefined') return;
+    const squad = this.game.being?.squad?.() ?? (this.game.party || []).slice(0, 3);
+    const ab = this.game.player?.be?.abilities ?? [], healer = ab.includes('heal');
+    const key = R ? `${Math.round(R.meter * 50)}|${R.casting ? 'c' : Math.ceil(R.restLeft() * 4)}|${healer}|${squad.map(c => c.uid ?? c.species).join()}` : '';
+    if (key === this.meterKey) return;
+    const build = !this.meter || (this.meterSquad !== squad.map(c => c.uid ?? c.species).join());
+    this.meterKey = key;
+    if (!this.meter) { this.meter = document.createElement('div'); this.meter.id = 'ink-meter'; document.body.appendChild(this.meter); }
+    this.meter.classList.toggle('hidden', !R);
+    if (!R) return;
+    if (build) {
+      this.meterSquad = squad.map(c => c.uid ?? c.species).join();
+      this.meter.innerHTML = `<div class="ink-mons">${squad.map(c => `<div class="ink-mon"><img src="${portrait(c.species, 64, 54, false, c.paint)}" width="52" height="44" alt=""><div class="ink-fill"></div><div class="ink-eyes"></div></div>`).join('')}</div><div class="ink-heal">${abilitySvg('heal', 30)}<i></i></div>`;
+    }
+    const ink = Math.round((1 - Math.max(0, R.meter)) * 100), low = R.meter < INK.eyes;
+    this.meter.querySelectorAll('.ink-fill').forEach(f => { f.style.height = ink + '%'; });
+    this.meter.querySelectorAll('.ink-eyes').forEach(f => { f.style.bottom = Math.round((1 - INK.eyes) * 100) + '%'; });
+    this.meter.classList.toggle('low', low);
+    const hb = this.meter.querySelector('.ink-heal'), rest = R.casting ? 1 : R.restLeft() / INK.rest;
+    hb.classList.toggle('none', !healer); hb.classList.toggle('ready', healer && R.ready() && !low);
+    hb.querySelector('i').style.height = Math.round(rest * 100) + '%';
+  }
+  event(e) {
+    const snd = n => { try { sound.play(n); } catch { /* optional */ } };
+    const me = this.game.player?.pos;
+    if (e.kind === 'enter') whyOnce(this.game, 'marsh', 'Ink! It creeps up your team. Heal before it reaches their eyes!');
+    else if (e.kind === 'casting') snd('heal');
+    else if (e.kind === 'washed') { this.washT = this.clock; snd('flowerpop'); }
+    else if (e.kind === 'tooinky') { snd('twinbonk'); whyOnce(this.game, 'tooinky', 'Too inky to heal! Heal sooner next time.'); }
+    else if (e.kind === 'resting') whyOnce(this.game, 'inkrest', 'Your healer needs a rest. Watch its badge fill up!');
+    else if (e.kind === 'splashed') { snd('piesplat'); if (me) this.s.puff({ x: me.x, y: me.y + 1, z: me.z, colour: 0x2a1840 }); }
+    else if (e.kind === 'fainted') { snd('boing'); whyOnce(this.game, 'inkfaint', 'All inky! Back to the edge, all clean again.'); }
+    else if (e.kind === 'heavy') whyOnce(this.game, 'marshheal', 'Only a creature that can Heal can wash the ink off.');
+  }
+  info() {
+    if (!this.run) return {};
+    const m = this.meter, shown = !!m && !m.classList.contains('hidden');
+    return { marsh: this.run.info(), marshShown: this.group.visible, marshSplash: this.splash.count, marshBubbles: this.bubbles.count, marshWord: this.game.player ? this.near(this.game.player) : null,
+      inkMeter: shown ? { fill: m.querySelector('.ink-fill')?.style.height ?? '', mons: m.querySelectorAll('.ink-mon').length, low: m.classList.contains('low'), ready: !!m.querySelector('.ink-heal.ready') } : null };
+  }
+  dispose() { this.meter?.remove(); this.meter = null; super.dispose(); }
+}
+
 class NeedPlaces extends Piece {
   constructor(scene) { super(scene); this.cardKey = null; this.card = null; this.cur = null; }
   update() {
@@ -1737,7 +1994,7 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
 
 export class WobbleLive {
   constructor(game, part) {
@@ -1783,6 +2040,7 @@ export class WobbleLive {
   holds(p) { return this.playing() && p === this.game.player && this.pieces.some(x => x.near?.(p) && x.holds?.(p)); }
   release(p) { return this.pieces.some(x => x.release?.(p)); }
   hit(block) { return this.playing() && this.pieces.some(x => x.hit?.(block)); } // (step D: a tap on a thing you cannot act on says why)
+  pressWhy(p) { return this.playing() && p === this.game.player && this.pieces.some(x => x.pressWhy?.(p)); } // (a press at nothing: the Hurt Giant / the Ink Marsh say why)
   // (step D: a tap on a thing that is no block, or further than a block: a sunflower, a Root Shield stone). Owner 2026-12-05: the same aim
   // rule as a press: the piece whose thing is closest to the tap's ray goes first (its own tap acts, or says why)
   tap(origin, dir) {

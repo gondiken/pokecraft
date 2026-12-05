@@ -1,0 +1,127 @@
+// Owner 2026-12-05 (plans/chapter3-abilities-build.md section 9, "Heal's two places"; ?preview only, Wobbleland): THE INK MARSH, Heal's
+// second deeper place. Pure, Node-runnable (wayland.js builds it into the land, its Trials steps MarshRun; tests/waysbots.mjs plays it with
+// the real Player). Nothing is saved but the chest (the game's own, +3 Capture Cubes).
+//
+//   On Glowcap Caves' hilltop, along its east edge: a long marsh of the Scribble's ink between two walls of frozen ink (ice nobody grips,
+//   higher than wings go), open only at its north end; the chest on a clean island at the far south end.
+//   * Inside, the ink creeps up your team all the time, even outside fights: the HUD's three portraits fill up with ink from the bottom
+//     (the marsh meter). It is the marsh's OWN meter (INK.life s from clean to all inky), never your creatures' real HP: a child's team is
+//     never hurt by walking somewhere, nothing is saved, and the Scribble fights stay as they are.
+//   * The ink is sticky: everyone wades at INK.cap blocks a second (walking, riding, flying), so it takes about a minute to cross, about
+//     twice what a clean team lasts.
+//   * Heal's ONE rule: the big button "Heal!" (only a healer; anywhere in the marsh) washes the team clean after INK.cast s; then your
+//     healer needs INK.rest s before it can heal again (its badge on the meter refills). Once the ink is over the eyes (INK.eyes) it is too
+//     late: your healer cannot see to heal. So heal in time, not too early (a wasted heal leaves you waiting) and not too late.
+//   * Ink geysers in rows across the marsh bubble (INK.warn s: a dark bubbling ring) and splash (INK.splash s): a splash adds a lot of
+//     ink at once (INK.hit). Wait until the one ahead has just splashed, then wade through.
+//   * All inky = a puff out to the marsh's mouth, clean again (never a lost battle). Leaving the marsh cleans you, but the only way out is
+//     back at its mouth, so it never helps.
+import { B } from './blocks.js';
+
+// lane: the marsh between its walls (x0..x1 inclusive cells; walls at x0 - 1 and x1 + 1; z0..z1 its walls' run, the south wall z1 + 1;
+// walls to `top`, only to `lowTop` before z `lowTo`);
+// ink: where the ink is (z from ink0 to ink1), the clean island after it; mouth: where you start (and are puffed back to); life: s from clean
+// to all inky; eyes: the healer cannot heal once the meter is under this; rest: s between two heals; cast: a heal's washing; clean: s to
+// get clean outside the marsh; cap: the sticky ink's speed (blocks a second); rows / cols: the geysers (z middles, x middles), r: a splash's
+// radius, high: how high it reaches over the ground, period / warn / splash / hit: each geyser's clock and how much ink a splash adds
+export const INK = {
+  id: 'inkmarsh', x0: 209, x1: 220, z0: 122, z1: 220, ink0: 124, ink1: 211, y: 21, mouth: [214.5, 120.6], chest: [214, 217],
+  life: 28, eyes: 0.22, rest: 10, cast: 0.8, clean: 2, cap: 2.0, top: 28, lowTo: 144, lowTop: 22,
+  rows: Array.from({ length: 14 }, (_, i) => 128.5 + 6 * i), cols: [211, 215, 219], r: 2.0, high: 7, period: 3.4, warn: 1.2, splash: 0.5, hit: 0.3,
+};
+const SURFACE = 20; // (the hilltop's grass over Glowcap Caves, as hurtgiant.js)
+// geyser (i, j)'s next eruption after time t (its own phase) and its state at t: 'still' | 'bubble' (k 0..1) | 'splash' (k 0..1)
+export const geyserPhase = (i, j) => (((i * 0.41 + j * 0.27) % 1) + 1) % 1 * INK.period;
+export function geyserAt(i, j, t) {
+  const P = INK.period, s = ((t - geyserPhase(i, j)) % P + P) % P; // (s = time since its last eruption began)
+  if (s < INK.splash) return { st: 'splash', k: s / INK.splash, since: s };
+  if (s > P - INK.warn) return { st: 'bubble', k: (s - (P - INK.warn)) / INK.warn, since: s };
+  return { st: 'still', k: 0, since: s };
+}
+export const inMarsh = pos => pos.x >= INK.x0 && pos.x < INK.x1 + 1 && pos.z >= INK.ink0 && pos.z < INK.ink1 + 1 && pos.y < SURFACE + 12;
+export const inLane = pos => pos.x >= INK.x0 - 1 && pos.x < INK.x1 + 2 && pos.z >= INK.z0 && pos.z < INK.z1 + 2 && pos.y < SURFACE + 12;
+// world.stickyAt (player.js): the most you move per second in the ink, or null
+export const stickyAt = pos => (inMarsh(pos) ? INK.cap : null);
+
+// The blocks (wayland.js waysLand): levelled to the hilltop, mud, the frozen-ink walls, the clean island and its chest. Registers world.marsh.
+export function marshLand(world, put) {
+  const I = INK, y0 = SURFACE, x0 = I.x0 - 3, x1 = 223, z0 = I.z0 - 2, z1 = 222;
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+    const lane = x >= I.x0 && x <= I.x1 && z >= I.z0 && z <= I.z1, ink = lane && z >= I.ink0 && z <= I.ink1;
+    put(x, y0, z, ink ? B.MUD : B.GRASS);
+    for (let y = y0 + 1; y <= 32; y++) put(x, y, z, 0);
+    const wall = (x === I.x0 - 1 || x === I.x1 + 1) && z >= I.z0 && z <= I.z1 + 1 || z === I.z1 + 1 && x >= I.x0 - 1 && x <= I.x1 + 1;
+    if (wall) for (let y = y0 + 1; y <= (z < I.lowTo ? I.lowTop : I.top); y++) put(x, y, z, B.ICE); // (ice: nobody grips it; to `top` 28, over the wings' cloud ceiling, but only two high by the mouth (z < lowTo): going in there is going into the ink anyway, and the low walls keep its corner of the hill out of the Camp's view (draw calls))
+  }
+  put(I.chest[0], y0 + 1, I.chest[1], B.CHEST);
+  world.marsh = { ...I };
+  (world.colourSpots ??= []).push([(I.x0 + I.x1 + 1) / 2, (I.z0 + I.z1) / 2, 10]);
+  return [{ id: I.id, needs: 'heal', box: { x0: I.x0 - 1, x1: I.x1 + 2, y0: y0 - 1, y1: y0 + 10, z0: I.z0 - 3, z1: I.z1 + 2 } }];
+}
+
+// The rules, one step after the player moved. -> events [{ kind: 'enter' | 'casting' | 'washed' | 'tooinky' | 'resting' | 'splash' |
+// 'splashed' | 'fainted' | 'heavy', ... }]
+export class MarshRun {
+  constructor(world) {
+    this.w = world; this.t = 0; this.events = []; this.log = []; this.counts = {};
+    this.R = world.marsh ?? null;
+    this.reset();
+  }
+  reset() {
+    this.meter = 1; this.casting = null; this.restUntil = -1; this.inside = false; this.hits = new Set(); this.wasIn = false;
+  }
+  ready() { return !this.casting && this.t >= this.restUntil; }
+  restLeft() { return Math.max(0, this.restUntil - this.t); }
+  // the big button: "Heal!" anywhere in the marsh for a healer that can heal now. -> { kind, word, anywhere } or null
+  aimed(p, abilities) {
+    if (!this.R || !inMarsh(p.pos) || !(abilities || []).includes('heal') || !this.ready() || this.meter < INK.eyes) return null;
+    return { kind: 'wash', word: 'Heal!', anywhere: true, t: 0, off: 0 };
+  }
+  use(p, abilities) {
+    if (!this.R || !inMarsh(p.pos)) return false;
+    if (!(abilities || []).includes('heal')) { this.events.push({ kind: 'heavy', what: 'marsh' }); return true; }
+    if (this.casting) return false;
+    if (!this.ready()) { this.events.push({ kind: 'resting', left: this.restLeft() }); return true; }
+    if (this.meter < INK.eyes) { this.events.push({ kind: 'tooinky' }); return true; }
+    this.casting = { at: this.t + INK.cast }; this.events.push({ kind: 'casting' });
+    return true;
+  }
+  step(p, dt) {
+    this.t += dt;
+    const ev = this.events; this.events = [];
+    if (!this.R) return ev;
+    const t = this.t, pos = p.pos, here = inMarsh(pos);
+    if (here && !this.wasIn) ev.push({ kind: 'enter' });
+    this.wasIn = here;
+    if (this.casting && t >= this.casting.at) { this.casting = null; this.restUntil = t + INK.rest; this.meter = 1; ev.push({ kind: 'washed' }); }
+    if (!here) { this.meter = Math.min(1, this.meter + dt / INK.clean); return this.done(ev); }
+    this.meter -= dt / INK.life;
+    // the geysers: a splash on you adds ink (once a splash)
+    const r = INK.r + 0.3;
+    INK.rows.forEach((z, i) => {
+      if (Math.abs(pos.z - z) > r) return;
+      INK.cols.forEach((x, j) => {
+        if (Math.hypot(pos.x - x, pos.z - z) > r || pos.y > SURFACE + 1 + INK.high) return;
+        const g = geyserAt(i, j, t);
+        if (g.st !== 'splash') return;
+        const id = `${i},${j},${Math.floor((t - geyserPhase(i, j)) / INK.period)}`;
+        if (this.hits.has(id)) return;
+        this.hits.add(id); this.meter -= INK.hit;
+        ev.push({ kind: 'splashed', x: pos.x, y: pos.y, z: pos.z });
+      });
+    });
+    if (this.hits.size > 64) this.hits = new Set([...this.hits].slice(-16));
+    if (this.meter <= 0) {
+      p.pos.set(INK.mouth[0], INK.y, INK.mouth[1]); p.vel?.set?.(0, 0, 0); p.yaw = Math.PI; p.climbing = false; p.carry = null;
+      ev.push({ kind: 'fainted' });
+      this.reset(); this.wasIn = false;
+    }
+    return this.done(ev);
+  }
+  done(ev) {
+    for (const e of ev) this.counts[e.kind] = (this.counts[e.kind] ?? 0) + 1;
+    this.log.push(...ev); if (this.log.length > 96) this.log.splice(0, this.log.length - 96);
+    return ev;
+  }
+  info() { return { meter: +this.meter.toFixed(3), casting: !!this.casting, rest: +this.restLeft().toFixed(2), ready: this.ready(), inMarsh: this.wasIn }; }
+}

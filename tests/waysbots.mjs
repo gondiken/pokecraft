@@ -45,7 +45,12 @@
 //   burrow (owner 2026-12-05, src/burrowrun.js, in Root Run's place): digging the earth with the worm at each fork always (Rattlepup,
 //          Pebblor, a Treasure and a Pirate digger, a kid 0.35 s late too); digging once and walking on, always straight on, toward the chest,
 //          a random face, spinning round pressing, 2 s at a fork, standing outside never; nobody without Dig gets in
-//   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow, WAYS_ROWS=...)
+//   giant (owner 2026-12-05, src/hurtgiant.js): healing Mossback's glowing thorn from its own side, keeping still while it heals and stepping
+//   out of the red ring once it stops always (Snugbun, Food, Pixie, Grass, a kid 0.3 s late); standing still, never dodging, circling while
+//   mashing, 0.7 s late never; a walker, flier, swimmer, climber, freezer, parkour runner or you on foot never reach the fort (its gate shut).
+//   marsh (owner 2026-12-05, src/inkmarsh.js): healing when the ink nears the eyes and waiting for each geyser to splash always (a kid 0.35 s
+//   late too); healing too late / at once, walking straight on, dawdling 1 s at each row never; non-healers (flier, sprinter...) never.
+//   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,marsh, WAYS_ROWS=..., GIANT_ROWS=..., MARSH_ROWS=...)
 import { wobbleEnv } from './wobblenode.mjs';
 import { hutBrain, walkBrain, hushBrain } from './sneaksensebrains.mjs'; // (Sneak and Sense: shared with the spec, which plays them in the page)
 
@@ -1073,6 +1078,129 @@ export async function runBurrow({ fps = [60, 20], tries = 8 } = {}) {
   return { problems, out };
 }
 
+/* ---- Heal's two places (owner 2026-12-05): the Hurt Giant (src/hurtgiant.js) and the Ink Marsh (src/inkmarsh.js) ---- */
+export async function healSetup() {
+  const E = await growSetup(), b = id => E.C.bodyOf(id, E.S.SPECIES[id]);
+  E.HG = await import('../src/hurtgiant.js'); E.IM = await import('../src/inkmarsh.js');
+  Object.assign(E.B, { flyBug: E.B.bug });
+  return E;
+}
+const ab = E => E.player.be?.abilities ?? [];
+// the Hurt Giant. kind: 'skilled' (goes to where the next thorn glows, stands still while the ring follows it, steps straight out of the
+// ring once it stops, heals the glowing thorn; `late` s to see the ring stop), 'stand' (stands by the tail, mashing Heal at the giant),
+// 'noDodge' (goes to each glowing thorn and heals it, never minds the ring), 'circle' (walks round it sideways looking at it, mashing),
+// 'cross' (anyone: straight for the Ice Fort's gate over the lake: walking, swimming, flying up its wall, freezing the water ahead, jumping)
+export function giantBrain(kind, { late = 0, off = 0 } = {}) {
+  return (E, tr, t, st) => {
+    const p = E.player, R = tr.giant, G = E.HG.GIANT, pos = p.pos;
+    if (kind === 'cross') { // over the lake to the fort's gate, then up its wall / into the gate, pressing at it
+      const gx = G.gate.x - 0.4, gz = G.z, d = Math.hypot(gx - pos.x, gz - pos.z);
+      if (ab(E).includes('freeze') && pos.x > G.lake.x0 - 4 && (st.n = (st.n ?? 0) + 1) % 6 === 0) { // (freeze the water ahead)
+        const ax = Math.floor(pos.x + 2), az = Math.floor(pos.z); if (E.w.get(ax, 20, az) === E.B_WATER) { p.lookAt({ x: ax + 0.5, y: 20.9, z: az + 0.5 }); const h = E.T.aimAt(E.w, p.eyePos, p.forward, 6); if (h) tr.fireice?.act(h, ab(E)); }
+      }
+      steer(p, gx + 2, gz + Math.sin(t * 0.7) * 2.5); // (into the gate, sliding along the wall)
+      if (d < 2.5 && (st.m = (st.m ?? 0) + 1) % 5 === 0) R.use(p, ab(E));
+      return { KeyW: true, Space: d < 3 || pos.y > 21.2 || (t % 1.2) < 0.2, ShiftLeft: true };
+    }
+    if (R.state === 'well' || R.state === 'docked') { // all five healed: onto the pad, then (docked) to the chest
+      if (R.state === 'docked') { steer(p, G.chest[0] + 0.5, G.chest[1] + 1.5); return { KeyW: !R.inFort(pos) || pos.x < G.chest[0] - 0.5 }; }
+      steer(p, R.gx + G.pad, G.z); return { KeyW: true };
+    }
+    if (R.state !== 'hurt') return {};
+    const ring = R.ring(), cur = R.cur;
+    const k = cur >= 0 ? cur : E.HG.nextSore(R.healed, R.last);
+    const press = () => { if ((st.m = (st.m ?? 0) + 1) % 2 === 0) R.use(p, ab(E)); };
+    if (kind === 'stand') { const s = E.HG.healSpot(0, 2.4); if (Math.hypot(s.x - pos.x, s.z - pos.z) > 0.4) { steer(p, s.x, s.z); return { KeyW: true }; } p.lookAt({ x: R.gx, y: G.y + 1, z: G.z }); press(); return {}; }
+    if (kind === 'circle') { p.lookAt({ x: R.gx, y: G.y + 1, z: G.z }); press(); const d = Math.hypot(pos.x - R.gx, pos.z - G.z); return { KeyD: true, KeyW: d > 6.5, KeyS: d < 4.2 }; }
+    const goal = E.HG.healSpot(k, 2.6 + off), c = E.HG.soreAt(k, R.gx);
+    if (kind === 'skilled' && ring) {
+      if (ring.phase === 'lock') { st.lockAt ??= t; } else st.lockAt = null;
+      const dr = Math.hypot(pos.x - ring.x, pos.z - ring.z);
+      if (ring.phase === 'track') { if (cur >= 0) { p.lookAt(c); press(); } return {}; } // (stand still: it locks where you are)
+      if (t - st.lockAt >= late && dr < ring.r + 0.9 && !(R.casting && R.casting.at < R.atk.slamAt - 0.35)) { // step straight out (round the giant, toward the next thorn when it is right on you)
+        let ex = pos.x - ring.x, ez = pos.z - ring.z;
+        if (Math.hypot(ex, ez) < 0.3) { const gx = pos.x - R.gx, gz = pos.z - G.z, L = Math.hypot(gx, gz) || 1; ex = -gz / L; ez = gx / L; const nx = goal.x - pos.x, nz = goal.z - pos.z; if (ex * nx + ez * nz < 0) { ex = -ex; ez = -ez; } }
+        steer(p, pos.x + ex, pos.z + ez); return { KeyW: true };
+      }
+      if (t - st.lockAt < late) return {};
+      if (cur >= 0) { p.lookAt(c); press(); } return {}; // (out of it: wait for the slam)
+    } else st.lockAt = null;
+    if (Math.hypot(goal.x - pos.x, goal.z - pos.z) > 0.5) { steer(p, goal.x, goal.z); if (kind === 'noDodge' && cur >= 0) { /* (keeps walking) */ } return { KeyW: true }; }
+    if (cur >= 0) { p.lookAt(c); press(); }
+    return {};
+  };
+}
+export async function runGiant({ fps = [60, 20], tries = 6 } = {}) {
+  const E = await healSetup(), problems = [], out = {}, B = E.B, G = E.HG.GIANT;
+  const rows = {
+    skilled: [B.healer, 'skilled', {}, 'always'], food: [B.food, 'skilled', {}, 'always'], pixie: [B.pixie, 'skilled', {}, 'always'], grass: [B.climber, 'skilled', {}, 'always'], kid: [B.healer, 'skilled', { late: 0.3 }, 'always'],
+    stand: [B.healer, 'stand', {}, 'never'], noDodge: [B.healer, 'noDodge', {}, 'never'], circle: [B.healer, 'circle', {}, 'never'], slow: [B.healer, 'skilled', { late: 0.7 }, 'never'],
+    walker: [B.walker, 'cross', {}, 'never'], flier: [B.flier, 'cross', {}, 'never'], swimmer: [B.swimmer, 'cross', {}, 'never'], climber: [B.flyBug, 'cross', {}, 'never'], freezer: [B.freezer, 'cross', {}, 'never'], parkour: [B.parkour, 'cross', {}, 'never'], onFoot: [null, 'cross', {}, 'never'],
+    walkerHeals: [B.walker, 'skilled', {}, 'never'],
+  };
+  const want = process.env.GIANT_ROWS?.split(',');
+  for (const [name, [body, kind, o, wantIs]] of Object.entries(rows)) for (const f of fps) {
+    if (want && !want.includes(name)) continue;
+    let wins = 0; const times = [], why = {};
+    for (let i = 0; i < tries; i++) {
+      let thumps = 0;
+      const start = kind === 'cross' ? [G.lake.x0 - 2.5, G.y, G.z + ((i % 3) - 1) * 2] : [G.start[0], G.y, G.start[1] + ((i % 3) - 1) * 0.7];
+      const res = play(E, { body, start, yaw: -Math.PI / 2, phase: 0, fps: f, secs: kind === 'cross' ? 40 : 90, brain: giantBrain(kind, { ...o, off: (i % 2) * 0.3 }), won: (E2, tr) => tr.giant.inFort(E2.player.pos),
+        lost: (E2, tr) => { const L = tr.giant.log, n = L.filter(e => e.kind === 'thumped').length; L.length = 0; thumps += n; return false; } });
+      if (res.won) { wins++; times.push(res.t); } else why[`thumped${Math.min(thumps, 9)}`] = (why[`thumped${Math.min(thumps, 9)}`] ?? 0) + 1;
+    }
+    out[`giant.${name}@${f}`] = { wins, of: tries, times: times.join(' '), why };
+    if (wantIs === 'always' && wins < tries) problems.push(`the Hurt Giant: ${name} at ${f} fps got there only ${wins}/${tries}`);
+    if (wantIs === 'never' && wins) problems.push(`the Hurt Giant: ${name} at ${f} fps got there ${wins}/${tries}`);
+  }
+  return { problems, out };
+}
+// the Ink Marsh. kind: 'skilled' (down the middle; at each row waits in the clean strip before it until its geyser has just splashed,
+// then wades through, `delay` s after; heals when it can and the ink is over `at`), 'late' (heals only once the ink is at the eyes), 'start' (heals only
+// in the first `secs` s), 'noDodge' (straight down, heals when it can), 'cross' (anyone without Heal: the skilled way)
+export function marshBrain(kind, { at = 0.7, startSecs = 6, phase = 0, delay = 0 } = {}) {
+  return (E, tr, t, st) => {
+    const p = E.player, R = tr.marsh, I = E.IM.INK, pos = p.pos;
+    if (!st.init) { st.init = true; R.t = phase; }
+    const heal = () => { if (R.aimed(p, ab(E))) R.use(p, ab(E)); };
+    if (kind === 'skilled' || kind === 'noDodge' || kind === 'cross') { if (R.meter < at && E.IM.inMarsh(pos)) heal(); }
+    else if (kind === 'late') { if (R.meter < I.eyes && E.IM.inMarsh(pos)) R.use(p, ab(E)); }
+    else if (kind === 'start') { if (t < startSecs) R.use(p, ab(E)); }
+    const x = 215, row = I.rows.findIndex(z => z + I.r + 0.35 > pos.z); // (the next row ahead, or none)
+    steer(p, x, I.chest[1] + 0.5);
+    if (kind === 'noDodge' || row < 0) return { KeyW: true };
+    const z = I.rows[row], edge = z - I.r - 0.35;
+    if (pos.z < edge - 0.05) return { KeyW: true }; // (walk up to the clean strip before it)
+    if (pos.z > edge + 0.2) return { KeyW: true }; // (in it: go on)
+    const g = E.IM.geyserAt(row, 1, R.t);
+    return { KeyW: delay ? g.st === 'still' && g.since >= I.splash + delay && g.since < I.splash + delay + 0.15 : g.st === 'splash' && g.k > 0.9 || g.st === 'still' && g.since < I.splash + 0.15 };
+  };
+}
+export async function runMarsh({ fps = [60, 20], tries = 6 } = {}) {
+  const E = await healSetup(), problems = [], out = {}, B = E.B, I = E.IM.INK;
+  const rows = {
+    skilled: [B.healer, 'skilled', {}, 'always'], food: [B.food, 'skilled', {}, 'always'], pixie: [B.pixie, 'skilled', {}, 'always'], grass: [B.climber, 'skilled', {}, 'always'], early: [B.healer, 'skilled', { at: 1.01 }, 'any'], kid: [B.healer, 'skilled', { delay: 0.35 }, 'always'], dawdle: [B.healer, 'skilled', { delay: 1.0 }, 'never'],
+    late: [B.healer, 'late', {}, 'never'], start: [B.healer, 'start', {}, 'never'], noDodge: [B.healer, 'noDodge', {}, 'never'],
+    walker: [B.walker, 'cross', {}, 'never'], flier: [B.flier, 'cross', {}, 'never'], sprinter: [B.sprinter, 'cross', {}, 'never'], swimmer: [B.swimmer, 'cross', {}, 'never'], climber: [B.flyBug, 'cross', {}, 'never'], onFoot: [null, 'cross', {}, 'never'],
+  };
+  const want = process.env.MARSH_ROWS?.split(',');
+  for (const [name, [body, kind, o, wantIs]] of Object.entries(rows)) for (const f of fps) {
+    if (want && !want.includes(name)) continue;
+    let wins = 0; const times = [], why = {};
+    for (let i = 0; i < tries; i++) {
+      let fainted = false, splashes = 0;
+      const res = play(E, { body, start: [I.mouth[0] + ((i % 3) - 1) * 0.6, I.y, I.mouth[1]], yaw: Math.PI, phase: 0, fps: f, secs: 150, brain: marshBrain(kind, { ...o, phase: i * 0.57 }),
+        won: (E2) => E2.player.pos.z > I.ink1 + 1.2 && E2.player.pos.x > I.x0,
+        lost: (E2, tr) => { const L = tr.marsh.log; splashes += L.filter(e => e.kind === 'splashed').length; fainted = L.some(e => e.kind === 'fainted'); L.length = 0; return fainted; } });
+      if (res.won) { wins++; times.push(res.t); } else { const k = fainted ? `fainted(${splashes} splashes)` : 'out'; why[k] = (why[k] ?? 0) + 1; }
+    }
+    out[`marsh.${name}@${f}`] = { wins, of: tries, times: times.join(' '), why };
+    if (wantIs === 'always' && wins < tries) problems.push(`the Ink Marsh: ${name} at ${f} fps got across only ${wins}/${tries}`);
+    if (wantIs === 'never' && wins) problems.push(`the Ink Marsh: ${name} at ${f} fps got across ${wins}/${tries}`);
+  }
+  return { problems, out };
+}
+
 /* ---- Sneak and Sense (step D, night 2026-11-29/30, pair 3, src/sneaksense.js; the brains: tests/sneaksensebrains.mjs) ---- */
 export { walkBrain as __walkBrain, hushBrain as __hushBrain };
 export async function sneakSetup() {
@@ -1428,8 +1556,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { WAYS_HELP } = await import('../src/wayshelp.js');
   if (process.env.PC_DIFFICULTY) console.log(`level: ${(await import('../src/difficulty.js')).setDifficulty(process.env.PC_DIFFICULTY).label}`);
   if (process.env.WAYS_KIND === 'max') { WAYS_HELP.misses = true; WAYS_HELP.start = 6; console.log('kind help: the most from the first try'); } else WAYS_HELP.misses = false;
-  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow').split(',');
-  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm, burrow: runBurrow }, problems = [];
+  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,marsh').split(',');
+  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm, burrow: runBurrow, giant: runGiant, marsh: runMarsh }, problems = [];
   for (const w of which) { const a = await runs[w](); for (const [k, v] of Object.entries(a.out)) console.log(k.padEnd(24), JSON.stringify(v)); problems.push(...a.problems); }
   if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
   console.log('ok');

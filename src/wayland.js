@@ -25,6 +25,8 @@ import { FLATS6, sneakSenseLand, SneakSenseRun } from './sneaksense.js'; // step
 import { FLATS7, liftRewindLand, LiftRewindRun } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
 import { FLATS8, charmLand, CharmRun } from './charm.js'; // step D (night 2026-11-29/30): Charm
 import { burrowLand, BurrowRun } from './burrowrun.js'; // owner 2026-12-05: the Burrow Run, Dig's deeper place in Root Run's place
+import { giantLand, GiantRun } from './hurtgiant.js'; // owner 2026-12-05: Heal's two places: the Hurt Giant
+import { marshLand, MarshRun } from './inkmarsh.js'; // and the Ink Marsh (both on Glowcap Caves' hilltop)
 
 export const SHAFT = {
   x: 140, z: 112,             // the shaft's cell; the tower is the 5 x 5 round it
@@ -113,6 +115,8 @@ export function waysLand(world, put, heightAt) {
   places.push(...liftRewindLand(world, put, heightAt)); // step D: float stones and the Glass Maze (Lift), clockwork and the Clock Bridge (Rewind)
   places.push(...charmLand(world, put, heightAt)); // step D: grumpy creatures in doors and the Goat Lane (Charm)
   places.push(...burrowLand(world, put, heightAt)); // owner 2026-12-05: the Burrow Run (Dig: a way of soft earth through a stone hill that falls in behind you)
+  places.push(...giantLand(world, put)); // owner 2026-12-05: the Hurt Giant (Heal: the glowing thorn, dodging its slams; it swims you to the Ice Fort)
+  places.push(...marshLand(world, put)); // owner 2026-12-05: the Ink Marsh (Heal: the ink creeps up your team; heal in time, wade past the geysers)
   for (const q of SPOTS) {
     const g = heightAt(q.x + 0.5, q.z + 0.5) ?? 10, { cells, top } = spotCells(q, g);
     for (const [x, y, z, id] of cells) put(x, y, z, id);
@@ -141,6 +145,8 @@ export class Trials {
     this.liftrewind = world?.liftrewind ? new LiftRewindRun(world, live) : null;
     this.charm = world?.charm ? new CharmRun(world, live) : null;
     this.burrow = world?.burrow ? new BurrowRun(world, live) : null;
+    this.giant = world?.giant ? new GiantRun(world, live) : null;
+    this.marsh = world?.marsh ? new MarshRun(world) : null;
   }
   step(p, dt) {
     this.t += dt; this.p = p;
@@ -166,6 +172,8 @@ export class Trials {
     if (this.liftrewind) ev.push(...this.liftrewind.step(p, dt));
     if (this.charm) ev.push(...this.charm.step(p, dt));
     if (this.burrow) ev.push(...this.burrow.step(p, dt));
+    if (this.giant) ev.push(...this.giant.step(p, dt));
+    if (this.marsh) ev.push(...this.marsh.step(p, dt));
     this.cells?.flush();
     return ev;
   }

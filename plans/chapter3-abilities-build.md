@@ -1129,3 +1129,57 @@ rules never touch it. No Easy / Hard yet (wayshelp.js could slow its fill like t
 Questions for the owner:
 1. Is 2.6 s before the earth falls back in (about 1.6 s to look round at a fork) right for your son, or should Easy give more?
 2. Is the pink worm easy enough to spot on the iPad, or should it glow a little in the dark tunnel?
+
+*Owner 2026-12-05: Heal's two places* (`src/hurtgiant.js` and `src/inkmarsh.js`; built by wayland.js `waysLand` after the Burrow Run
+(`giantLand`, `marshLand`), stepped by `Trials` (`trials.giant`, `trials.marsh`), drawn by wobblelive.js `GiantLook` and `MarshLook` (after
+`GrowHeal`); the Sunflower Steps and the bud huts stay as they were)
+
+- **Where and how they look.** Both are on Glowcap Caves' hilltop (y 20 grass over the cave; that top was free for a later region), so
+  nothing else moves. **The Hurt Giant** (x 181..223, z 89..112): Mossback, a huge mossy tortoise (merged meshes: shell, head and tail on
+  pivots) sits on the shore of a little lake, five scribble thorns stuck in it (tail, back leg, front leg, neck, side). Across the lake an Ice
+  Fort (ice walls to 28, over the wings' cloud ceiling; a log gate on its shore side) holds the chest. **The Ink Marsh** (x 208..221,
+  z 120..222, along the hilltop's east edge): a long lane of ink mud between two walls of frozen ink (ice, nobody grips it, to 28; only two blocks high for the first 20 by the
+  mouth), open only at its north end; 14 rows of three ink geysers; a clean island with the chest at the far south end.
+- **The Hurt Giant's rules.** One thorn glows at a time, in an order that sends you round the body. "Heal!" only from the glowing thorn's
+  own side, within 4.5, aimed with aimrule.js' slack; a heal takes 0.8 s of keeping still (sparkles flow in; moving fizzles it), so running
+  past mashing never heals. It thrashes: a red ring on the ground follows where you are GOING (0.3 s), stops still for 0.9 s (it brightens),
+  then thumps; a thump = a soft puff back to the start and every thorn back. Each heal makes the next thump come later (it calms down).
+  All five healed: Mossback smiles, a gold glow by its head; stand on it and it swims you across (a `carry`, `GiantSeat`), the fort's gate
+  opens while it is docked or you are inside; walk out of the gate onto its back and it swims you home. Go far away (30) for 3 s and it is
+  hurt again. It is never a battle and never asks for timing against its eyes (that is Charm): you dodge and heal.
+- **The Ink Marsh's rules.** Inside, the HUD's `#ink-meter` (three portraits filling with ink from the bottom, a pink dashed line at
+  their eyes, the healer's badge) drains in 28 s; the ink is sticky (2 blocks a second for everyone: walking, riding, flying), so a crossing
+  takes about 70 s. "Heal!" (anywhere in the marsh, only a healer) washes it clean after 0.8 s; then the healer rests 10 s (its badge
+  refills). Once the ink is over the eyes it is too late ("Too inky to heal!"). A geyser bubbles 1.2 s, then splashes 0.5 s: a splash on you
+  adds 0.3 at once. Empty = "All inky!": a puff back to the mouth, clean. Leaving cleans you, but the only way out is the mouth.
+  **Choice: the marsh's own meter, never the real HP.** Draining the real HP would hurt a child's team for walking somewhere, would have to
+  be saved or healed back, and would touch the battle numbers and the Scribble fights; a separate meter shows the same thing (the team's
+  portraits getting inky) and nothing outside the marsh changes. Dropped: the real HP bars (above), and a marsh you could leave from the side.
+- **Bots** (`tests/waysbots.mjs` `runGiant` / `runMarsh`, the real Player, 6 tries each):
+
+  | bot | 60 fps | 20 fps | |
+  | --- | --- | --- | --- |
+  | giant: skilled (Snugbun), Food, Pixie, Grass healers, a kid 0.3 s late | 6/6 | 6/6 | about 20.7 s |
+  | giant: standing still, never dodging, circling while mashing, 0.7 s late | 0/6 | 0/6 | thumped |
+  | giant: walker, flier, swimmer, climber, freezer, parkour, on foot (no Heal) | 0/6 | 0/6 | the gate stays shut |
+  | marsh: skilled, Food, Pixie, Grass, a kid 0.35 s late, healing at once each time | 6/6 | 6/6 | 68-71 s |
+  | marsh: healing too late, never, walking straight on, dawdling 1 s at each row | 0/6 | 0/6 | all inky |
+  | marsh: walker, flier, sprinter, swimmer, climber, on foot (no Heal) | 0/6 | 0/6 | all inky |
+
+  Healing again as soon as the badge is full also wins (the rest 10 s is well under the 28 s life): the skill is the geysers and not
+  letting the ink reach the eyes, not a perfect heal moment. Every older waysbots row is the same as before.
+- **Spec `ways`:** `giant` (real keys: from the shore; Blazehound's why line and the card, Swap to Snugbun; standing still pressing E is
+  thumped back; the model player through the game's loop heals all five, rides across, opens the chest and rides home), `marsh` (in as
+  Blazehound: the meter and its line, the why line, the card; Snugbun's Heal!, the badge resting; too inky; all inky; a geyser bubbling and
+  splashing; the model player over the last rows to the chest; W held is splashed), `healipad2` (the same first steps with taps, a tap on
+  the glowing thorn heals it). Pictures in `plans/chapter3/heal/`.
+- **A press at nothing:** E / the action button only reached a piece through a block in reach (`hit`), so a child looking along the
+  marsh or at the giant from a few blocks away got no answer (the iPad said "Look at something to use this button!"). A new generic hook
+  `pressWhy(p)` (gymlive.js; main.js `interact` asks it only when nothing at all is targeted) lets both say why / heal.
+- **Draw calls:** both pieces are hidden from afar (`FAR`). The blocks still cost: water draws twice (two passes), so the lake sits in ONE
+  chunk (x 208..223, z 96..111: +2), and the marsh's tall walls pulled one more chunk into the Camp's view, so its walls are only two
+  high for its first 20 blocks (going in over them is going into the ink anyway). Spec `wobble` `look`: 399 (was 397).
+
+Questions for the owner:
+1. Is the Ink Marsh's minute of wading (sticky ink, 28 s of ink) too long for your son, or should Easy slow the ink down?
+2. Should Mossback stay a tortoise, or would he like a different hurt giant (a whale in the lake, a big bear)?

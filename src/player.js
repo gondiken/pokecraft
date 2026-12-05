@@ -150,6 +150,7 @@ export class Player {
       const wade = this.be?.pass && this.inFaded() ? FADE.wade : 1; // (chapter 3: a ghostly flier wades through a faded wall too)
       this.vel.x = wx * r.speed * analog * wade;
       this.vel.z = wz * r.speed * analog * wade;
+      const sticky = this.world.stickyAt?.(this.pos); if (sticky != null && Math.hypot(this.vel.x, this.vel.z) > sticky) { const k = sticky / Math.hypot(this.vel.x, this.vel.z); this.vel.x *= k; this.vel.z *= k; } // (the Ink Marsh: wings wade too)
       let vy = up ? r.climb : -(r.drift ?? 0);
       if (this.pos.y >= cap) {
         if (up) this.capped = true;
@@ -346,6 +347,7 @@ export class Player {
     if (this.speedCap != null) speed = Math.min(speed, this.speedCap); // off a race track: a walk at most
     if (this.squashed) speed *= SQUASH.crawl; // (chapter 3: squashed flat in a crack you crawl)
     if (this.be?.pass && this.inFaded()) speed *= FADE.wade; // (chapter 3: wading through a faded pencil wall)
+    const sticky = this.world.stickyAt?.(this.pos); if (sticky != null) speed = Math.min(speed, sticky); // (chapter 3: the Ink Marsh's sticky ink, inkmarsh.js; null everywhere else)
     this.vel.x = wx * speed;
     this.vel.z = wz * speed;
     // chapter 3 (Slippy Lake): the ground's own rule (groundrules.js; world.groundAt is undefined in every other world): on ice you

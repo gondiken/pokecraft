@@ -696,6 +696,21 @@ body.touch #nav .nav-tile { min-height: 76px; font-size: 14px; }
 /* chapter 3 step C: a place that needs an ability (wobblelive.js NeedPlaces): the badge, the word, which of your three can */
 #need { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 12px 10px; background: rgba(255,250,236,.95); border: 3px solid #3a2a20; border-radius: 14px; box-shadow: 0 3px 10px rgba(0,0,0,.35); z-index: 6; pointer-events: none; font-family: inherit; color: #3a2a20; }
 #need.hidden { display: none; }
+/* Owner 2026-12-05: the Ink Marsh's meter (wobblelive.js MarshLook): your three creatures with the ink rising over them, the eyes' line, the healer's badge */
+#ink-meter { position: fixed; left: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 7px; background: rgba(255,250,236,.92); border: 3px solid #2a2140; border-radius: 14px; box-shadow: 0 3px 10px rgba(0,0,0,.35); z-index: 6; pointer-events: none; }
+#ink-meter.hidden { display: none; }
+#ink-meter .ink-mons { display: flex; flex-direction: column; gap: 5px; }
+#ink-meter .ink-mon { position: relative; width: 52px; height: 44px; border-radius: 8px; overflow: hidden; background: #fff; border: 2px solid #2a2140; }
+#ink-meter .ink-mon img { display: block; }
+#ink-meter .ink-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(42,24,64,.88); border-top: 3px solid #5a3a8a; transition: height .2s linear; }
+#ink-meter .ink-eyes { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed #ff3f9a; }
+#ink-meter.low .ink-mon { animation: inkshake .3s ease-in-out infinite; }
+@keyframes inkshake { 50% { transform: translateX(2px); } }
+#ink-meter .ink-heal { position: relative; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; line-height: 0; filter: grayscale(.8); opacity: .6; }
+#ink-meter .ink-heal svg { position: relative; z-index: 1; }
+#ink-meter .ink-heal i { position: absolute; left: 0; right: 0; top: 0; height: 0; background: rgba(42,24,64,.75); z-index: 2; }
+#ink-meter .ink-heal.ready { filter: none; opacity: 1; animation: needbob 1s ease-in-out infinite; }
+#ink-meter .ink-heal.none { display: none; }
 body.touch #need { top: 72px; } /* under the tablet top bar (pause, Book) */
 #need .need-badge { line-height: 0; animation: needbob 1.2s ease-in-out infinite; }
 @keyframes needbob { 50% { transform: translateY(-3px) scale(1.06); } }

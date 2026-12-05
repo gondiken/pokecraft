@@ -107,7 +107,24 @@
 //           (burrow-without.png, -scribble.png, -fork.png, -fork2.png, -chest.png, -fill.png)
 //   burrowipad: an emulated iPad: the why with the action button, Swap, a tap on the entrance's earth digs it, the joystick in, a tap on
 //           each face to the first fork's worm (burrow-ipad.png)
-//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|heal|healipad|burrow|burrowipad|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
+//   owner 2026-12-05: Heal's two places (hurtgiant.js, inkmarsh.js; plans/chapter3/heal/*.png)
+//   bots:   + runGiant (the Hurt Giant: going to the next glowing thorn, standing still while the ring follows, stepping out once it stops,
+//           healing: Snugbun, Bitesize, Twinklet, Sproutle, a kid 0.3 s late always; standing mashing, healing without minding the ring,
+//           circling sideways mashing, 0.7 s late never; nobody without Heal reaches the Ice Fort: walking, swimming, flying, climbing,
+//           freezing the lake, jumping) and runMarsh (the Ink Marsh: waiting for each geyser to splash and healing when the ink is a third up
+//           always, a kid 0.35 s late too; healing only once the ink is at the eyes, only at the start, never minding the geysers, waiting
+//           too long never; nobody without Heal)
+//   giant:  real keys: Mossback from the shore (a thorn glowing; giant-hurt.png); as Blazehound (no word, why, the card), Swap to Snugbun;
+//           standing still pressing E: the ring stops on you, thump, back to the start (giant-ring.png); the model player through the
+//           game's loop: all five thorns (giant-heal.png), it smiles (giant-well.png), onto the pad, it swims you across (giant-ride.png),
+//           into the Ice Fort, the chest (giant-chest.png), out of the gate: back to the shore
+//   marsh:  real keys: into the marsh as Blazehound (the meter, the ink rising, the line, the card; E says why) (marsh-in.png); Swap to
+//           Snugbun, E: Heal!, clean, the badge resting (marsh-heal.png); too inky to heal (marsh-low.png); all inky: puffed to the edge;
+//           a geyser bubbling and splashing on you (marsh-bubble.png, marsh-splash.png); walking straight on: splashed; the model player
+//           through the game's loop over the last rows to the clean island and the chest (marsh-chest.png)
+//   healipad2: an emulated iPad: the action button at Mossback without Heal (why), Swap, a tap on the glowing thorn heals it; the marsh's
+//           meter, the action button heals (heal-ipad-giant.png, heal-ipad-marsh.png)
+//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|heal|healipad|burrow|burrowipad|giant|marsh|healipad2|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
 import path from 'node:path';
 import { devices } from 'playwright';
 import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
@@ -155,7 +172,7 @@ export default async function ({ browser, base, t }) {
     t.ok(seen.join() === 'false,false,true' && h2.tries(place.id) === 2 && !h3.shown(place.id), `the hint only after trying: walking in 3 times (${seen}), or staying ${P.HINT.every} s counts one more (${h2.tries(place.id)} after 10 s), never while you can (${h3.tries(place.id)})`);
     const E = await (await import('../wobblenode.mjs')).wobbleEnv(), ids = E.w.needPlaces.map(q => `${q.id}:${q.needs}`).join();
     const ceil = E.w.flyCeiling, tops = E.w.spots.map(q => `${q.id} ${q.top}`).join(', ');
-    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,bud1:heal,bud2:heal,hollowtree:heal,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,burrow:charm,leafhut:charm,goatshed:charm,goatlane:charm,burrowrun:dig,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
+    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,bud1:heal,bud2:heal,hollowtree:heal,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,burrow:charm,leafhut:charm,goatshed:charm,goatlane:charm,burrowrun:dig,hurtgiant:heal,inkmarsh:heal,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
       `places: ${ids}; one cloud ceiling for wings at ${ceil} (owner 2026-11-14): the crags' tops and the tower's roof (${W.SHAFT.roof + 1}) above it, the clouds under it and over a jump (${tops})`);
     const TH = await import('../../src/things.js'), K = await import('../../src/earthworks.js'), A = await import('../../src/abilities.js');
     const kinds = Object.entries(TH.THINGS).map(([k, v]) => `${k}:${v.needs}/${v.how}`).join(' ');
@@ -205,7 +222,10 @@ export default async function ({ browser, base, t }) {
   }
 
   if (want('bots')) {
-    const { runTower, runSluice, runSpots, runCurrents, runDig, runPush, runBurn, runFreeze, runSqueeze, runPass, runZap, runSprint, runHeal, runSneak, runSense, runLift, runRewind, runCharm, runBurrow } = await import('../waysbots.mjs');
+    const { runTower, runSluice, runSpots, runCurrents, runDig, runPush, runBurn, runFreeze, runSqueeze, runPass, runZap, runSprint, runHeal, runSneak, runSense, runLift, runRewind, runCharm, runBurrow, runGiant, runMarsh } = await import('../waysbots.mjs');
+    { const gi = await runGiant(), ma = await runMarsh(), g2 = (o, k) => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`, G = gi.out, M = ma.out;
+      t.ok(!gi.problems.length, `the Hurt Giant (Heal), 60 · 20 fps: skilled ${g2(G, 'giant.skilled')} (${G['giant.skilled@60'].times.split(' ')[0]} s), Bitesize ${g2(G, 'giant.food')}, Twinklet ${g2(G, 'giant.pixie')}, Sproutle ${g2(G, 'giant.grass')}, a kid 0.3 s late ${g2(G, 'giant.kid')}; standing mashing ${g2(G, 'giant.stand')}, healing without minding the ring ${g2(G, 'giant.noDodge')}, circling mashing ${g2(G, 'giant.circle')}, 0.7 s late ${g2(G, 'giant.slow')}; to the fort without Heal: walking ${g2(G, 'giant.walker')}, flying ${g2(G, 'giant.flier')}, swimming ${g2(G, 'giant.swimmer')}, a climbing flier ${g2(G, 'giant.climber')}, freezing ${g2(G, 'giant.freezer')}, jumping ${g2(G, 'giant.parkour')}, on foot ${g2(G, 'giant.onFoot')} ${gi.problems.join('; ')}`);
+      t.ok(!ma.problems.length, `the Ink Marsh (Heal), 60 · 20 fps: skilled ${g2(M, 'marsh.skilled')} (${M['marsh.skilled@60'].times.split(' ')[0]} s), Bitesize ${g2(M, 'marsh.food')}, Twinklet ${g2(M, 'marsh.pixie')}, Sproutle ${g2(M, 'marsh.grass')}, a kid 0.35 s late ${g2(M, 'marsh.kid')}, healing whenever it can ${g2(M, 'marsh.early')}; healing at the eyes ${g2(M, 'marsh.late')}, only at the start ${g2(M, 'marsh.start')}, never minding the geysers ${g2(M, 'marsh.noDodge')}, waiting too long ${g2(M, 'marsh.dawdle')}; without Heal: walking ${g2(M, 'marsh.walker')}, flying ${g2(M, 'marsh.flier')}, sprinting ${g2(M, 'marsh.sprinter')}, swimming ${g2(M, 'marsh.swimmer')}, climbing ${g2(M, 'marsh.climber')}, on foot ${g2(M, 'marsh.onFoot')} ${ma.problems.join('; ')}`); }
     { const br = await runBurrow(), o = br.out, g10 = k => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
       t.ok(!br.problems.length, `the Burrow Run (Dig), 60 · 20 fps (forks ${o['burrowrun.forks']}): digging where the worm is at each fork ${g10('burrowrun.skilled')} (${o['burrowrun.skilled@60'].times.split(' ')[0]} s), Pebblor ${g10('burrowrun.pebblor')}, a Pirate ${g10('burrowrun.pirate')}, a winged Dig guardian ${g10('burrowrun.wingDig')}, a kid 0.35 s late at every dig and a bit off ${g10('burrowrun.kid')}; digging once and walking on ${g10('burrowrun.once')}, always straight on ${g10('burrowrun.mash')}, toward the chest ${g10('burrowrun.toward')}, a random face ${g10('burrowrun.random')}, spinning round pressing ${g10('burrowrun.spin')}, 2 s at each fork ${g10('burrowrun.slow')}, standing outside ${g10('burrowrun.stand')}; without Dig (Snugbun, Sproutle, Scalewing, Woolumph, Ampup, on foot) ${['healer', 'climber', 'flier', 'pusher', 'zapper', 'onFoot'].map(k => g10('burrowrun.' + k)).join(', ')} ${br.problems.join('; ')}`); }
     { const ch = await runCharm(), g9 = (o, k) => `${o[k + '@60'].wins}/${o[k + '@60'].of} · ${o[k + '@20'].wins}/${o[k + '@20'].of}`;
@@ -1173,6 +1193,224 @@ export default async function ({ browser, base, t }) {
     }
     t.ok(!page.errors.length, `${tag}heal: no page errors (${page.errors.join('; ')})`);
     await page.context().close();
+  }
+
+  if (want('giant') || want('marsh') || want('healipad2')) for (const dev of [(want('giant') || want('marsh')) && null, want('healipad2') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
+    // owner 2026-12-05, Heal's two places: the Hurt Giant (hurtgiant.js) and the Ink Marsh (inkmarsh.js), on Glowcap Caves' hilltop
+    const ipad = !!dev, tag = ipad ? 'iPad: ' : '';
+    const page = await openGame(browser, base, { query: '?preview', ...(dev ? { contextOptions: devices[dev] } : {}) });
+    await newGame(page, 0);
+    await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = [S.makeCreature('scalewing', 30), S.makeCreature('blazehound', 30), S.makeCreature('snugbun', 30)]; });
+    await intoWobble(page, { creature: true });
+    const fs = await import('node:fs'), DIR = path.join(ROOT, 'plans', 'chapter3', 'heal'); fs.mkdirSync(DIR, { recursive: true });
+    const pic = async name => { await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren()); await page.screenshot({ path: path.join(DIR, name), timeout: 180000 }); console.log(`    screenshot plans/chapter3/heal/${name}`); };
+    const act = () => page.evaluate(() => window.pokecraft.touch?.cur?.().act.label ?? '');
+    const press = async () => { if (ipad) await page.tap('#btn-act'); else await page.keyboard.press('KeyE'); await frames(page, 3); };
+    const swap = async () => { if (ipad) await page.tap('#btn-place'); else await page.keyboard.press('KeyF'); await frames(page, 3); };
+    const look = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.player.lookAt({ x, y, z }), [x, y, z]);
+    const wi = () => page.evaluate(() => { const i = window.pokecraft.gymLive.of('part:wobble').info(); return { giant: i.giant, giantShown: i.giantShown, thorns: i.giantThorns, ring: i.giantRing, gword: i.giantWord, marsh: i.marsh, marshShown: i.marshShown, splash: i.marshSplash, bubbles: i.marshBubbles, meter: i.inkMeter }; });
+    const as = async sp => { for (let k = 0; k < 3 && (await be(page)).species !== sp; k++) await page.keyboard.press(['Digit1', 'Digit2', 'Digit3'][['scalewing', 'blazehound', 'snugbun'].indexOf(sp)]).then(() => frames(page, 3)); };
+    const cubes = () => page.evaluate(() => window.pokecraft.cubes);
+    const G = await page.evaluate(async () => (await import('/src/hurtgiant.js')).GIANT), I = await page.evaluate(async () => (await import('/src/inkmarsh.js')).INK);
+    const fresh = (meter = 0.6, z = 125.5) => page.evaluate(([I, meter, z]) => { const g = window.pokecraft, R = g.world.trials.marsh, p = g.player; g.creatures.clear(); R.reset(); R.meter = meter; R.wasIn = true; p.pos.set(I.mouth[0], I.y, z); p.vel.set(0, 0, 0); p.yaw = Math.PI; p.pitch = -0.1; }, [I, meter, z]); // (looking along the marsh at nothing: E still says why, gymLive.pressWhy; z 125.5 is clear of the first geysers' splash)
+    // the model player of the Hurt Giant (tests/waysbots.mjs giantBrain 'skilled'), through the game's loop: key events, its look set as a
+    // mouse would. mode: 'well' (until all five are healed), 'cast' (until a heal is under way), 'stand' (stands still pressing E: thumped)
+    const giantRun = (mode, base = null) => page.evaluate(async ([mode, base]) => {
+      const g = window.pokecraft, p = g.player, R = g.world.trials.giant, HG = await import('/src/hurtgiant.js'), G = HG.GIANT;
+      const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+      const steer = (x, z) => { p.yaw = Math.atan2(-(x - p.pos.x), -(z - p.pos.z)); };
+      let w = false; const W = on => { if (on !== w) { key('KeyW', on); w = on; } };
+      const label = () => g.touch?.cur?.().act.label ?? '', e0 = base ?? R.counts.thumped ?? 0; // (base: counted before a screenshot, which lets the game run on)
+      let n = 0;
+      const heal = c => { p.lookAt(c); if (label() === 'Heal!' && n++ % 2 === 0) { key('KeyE', true); key('KeyE', false); } };
+      return await new Promise(res => {
+        const t0 = performance.now();
+        const go = () => {
+          const done = r => { W(false); res({ ...r, state: R.state, healed: R.nHealed, thumps: (R.counts.thumped ?? 0) - e0, ...(r.timeout ? { t: +R.t.toFixed(1), playing: g.playing?.(), atk: !!R.atk, pos: [p.pos.x, p.pos.y, p.pos.z].map(v => +v.toFixed(1)), slams: R.counts.slam ?? 0 } : {}) }); };
+          if (performance.now() - t0 > (mode === 'stand' ? 150000 : 400000)) return done({ timeout: true });
+          if (mode === 'well' && R.state !== 'hurt') return done({ well: true });
+          if (mode === 'cast' && R.casting) return done({ cast: true });
+          if ((R.counts.thumped ?? 0) > e0 && mode !== 'well') return done({ thumped: true });
+          const pos = p.pos, ring = R.ring(), cur = R.cur, k = cur >= 0 ? cur : HG.nextSore(R.healed, R.last), c = HG.soreAt(k, R.gx);
+          if (mode === 'stand') { W(false); p.pitch = -1.2; key('KeyE', true); key('KeyE', false); return requestAnimationFrame(go); }
+          const goal = HG.healSpot(k, 2.6);
+          if (ring) {
+            if (ring.phase === 'track') { W(false); if (cur >= 0) heal(c); return requestAnimationFrame(go); }
+            if (Math.hypot(pos.x - ring.x, pos.z - ring.z) < ring.r + 0.9 && !(R.casting && R.casting.at < R.atk.slamAt - 0.35)) {
+              let ex = pos.x - ring.x, ez = pos.z - ring.z;
+              if (Math.hypot(ex, ez) < 0.3) { const gx = pos.x - R.gx, gz = pos.z - G.z, L = Math.hypot(gx, gz) || 1; ex = -gz / L; ez = gx / L; if (ex * (goal.x - pos.x) + ez * (goal.z - pos.z) < 0) { ex = -ex; ez = -ez; } }
+              steer(pos.x + ex, pos.z + ez); W(true); return requestAnimationFrame(go);
+            }
+            W(false); if (cur >= 0) heal(c); return requestAnimationFrame(go);
+          }
+          if (Math.hypot(goal.x - pos.x, goal.z - pos.z) > 0.5) { steer(goal.x, goal.z); W(true); } else { W(false); if (cur >= 0) heal(c); }
+          requestAnimationFrame(go);
+        };
+        go();
+      });
+    }, [mode, base]);
+    if (want('giant') || ipad) {
+      await as('blazehound');
+      // from the shore: Mossback, a thorn glowing
+      await put(page, G.x - 9, G.y, G.z + 9, -2.3, -0.15); await frames(page, 2); await look(G.x, G.y + 1.5, G.z);
+      await poll(page, `g.world.trials.giant.cur >= 0 && 1`); await frames(page, 3);
+      const w0 = await wi();
+      if (!ipad) await pic('giant-hurt.png');
+      t.ok(w0.giantShown && w0.thorns >= 15 && w0.giant.state === 'hurt' && w0.giant.glowing >= 0, `${tag}the Hurt Giant from the shore: Mossback drawn with ${w0.thorns} scribble thorn strokes, thorn ${w0.giant.glowing} glowing`);
+      // as Blazehound: no word, why, the card; Swap to Snugbun
+      const at = [G.start[0] + 2, G.y, G.start[1], -Math.PI / 2, -0.1];
+      await tries(page, at, 3);
+      await put(page, ...at); await frames(page, 2); await look(G.x, G.y + 1.5, G.z); await frames(page, 2);
+      const a0 = await act(); await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren()); await press();
+      const why = await toastLike(page, /could help it/), n0 = await need(page);
+      t.ok(a0 === '' && /A creature that can Heal could help it/i.test(why) && n0.card && n0.text === 'Needs Heal' && n0.lit === 'Snugbun', `${tag}at Mossback as Blazehound: no word ("${a0}"), a press says why ("${why}"), after 3 tries "${n0.text}" with ${n0.lit} lit`);
+      await swap();
+      t.ok((await be(page)).species === 'snugbun', `${tag}Swap goes straight to Snugbun`);
+    }
+    if (want('giant') && !ipad) {
+      // standing still pressing E (real key presses through the game): the ring follows, stops on you, thump: back to the start, thorns back
+      const S0 = await page.evaluate(async () => { const HG = await import('/src/hurtgiant.js'); return HG.healSpot(0, 2.4); });
+      await put(page, S0.x, G.y, S0.z, -Math.PI / 2, -0.2);
+      await poll(page, `g.world.trials.giant.ring()?.phase === 'lock' && 1`); await frames(page, 1);
+      await page.evaluate(() => { const g = window.pokecraft, p = g.player, R = g.world.trials.giant; p.lookAt({ x: R.gx, y: 21, z: 100.5 }); p.pitch = -0.45; });
+      const r1 = await wi(), th0 = await page.evaluate(() => window.pokecraft.world.trials.giant.counts.thumped ?? 0);
+      await pic('giant-ring.png');
+      const st = await giantRun('stand', th0);
+      const back = await page.evaluate(() => window.pokecraft.player.pos.x), toldBefore = await page.evaluate(() => !!window.pokecraft.toldOnce?.has('thing:giantthump')), told = toldBefore ? '(told once already: thumped while trying)' : await toastLike(page, /Thump/);
+      t.ok(r1.ring > 0.9 && st.thumped && st.healed === 0 && Math.abs(back - G.start[0]) < 1.5 && (toldBefore || /Thump/.test(told)), `standing still pressing E (${JSON.stringify(st)}): the ring stops on you (bright, ${r1.ring}), thump: back to the start (x ${back.toFixed(1)}), every thorn back ("${told}")`);
+      // the model player through the game's loop: a heal under way, then all five
+      const c1 = await giantRun('cast');
+      await frames(page, 1); await pic('giant-heal.png');
+      const ok = await giantRun('well');
+      await frames(page, 4);
+      await page.evaluate(() => { const g = window.pokecraft, p = g.player, R = g.world.trials.giant; p.lookAt({ x: R.gx + 6.1, y: 21, z: 100.5 }); });
+      await frames(page, 2);
+      const w1 = await wi();
+      await pic('giant-well.png');
+      t.ok(c1.cast && ok.well && ok.healed === 5 && w1.giant.state === 'well' && w1.ring > 0, `the model player through the game's loop: a heal takes a moment (sparkles flowing in), all five thorns healed (${ok.thumps} thumps on the way); Mossback smiles, the gold glow by its head`);
+      // onto the pad: it swims you across; into the Ice Fort; the chest
+      const rode = await page.evaluate(() => new Promise(res => { const g = window.pokecraft, p = g.player, R = g.world.trials.giant, key = (c, d) => document.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, bubbles: true })), t0 = performance.now();
+        const go = () => { if (R.state === 'out' || performance.now() - t0 > 120000) { key('KeyW', false); return res(R.state); } p.yaw = Math.atan2(-(R.gx + 6.1 - p.pos.x), -(100.5 - p.pos.z)); key('KeyW', true); requestAnimationFrame(go); }; go(); }));
+      await poll(page, `g.world.trials.giant.gx > ${G.x + 6} && 1`);
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = -Math.PI / 2 - 0.5; p.pitch = -0.25; });
+      await frames(page, 2); await pic('giant-ride.png');
+      const docked = await poll(page, `g.world.trials.giant.state === 'docked' && g.world.trials.giant.inFort(g.player.pos) && 1`);
+      await frames(page, 3);
+      await look(G.chest[0] + 0.5, G.y + 0.5, G.chest[1] + 0.5); await frames(page, 3);
+      await pic('giant-chest.png');
+      const k0 = await cubes(); await page.keyboard.press('KeyE'); await frames(page, 3);
+      const opened = await page.evaluate(([x, y, z]) => window.pokecraft.world.get(x, y, z), [G.chest[0], G.y, G.chest[1]]), k1 = await cubes();
+      const gate = (await wi()).giant.gate;
+      t.ok(rode === 'out' && docked && gate && opened === 48 && k1 === k0 + 3, `onto the pad: Mossback swims you across the lake; into the Ice Fort (its gate open: ${gate}); the chest (+${k1 - k0} cubes)`);
+      // out of the gate: back to the shore
+      const home = await page.evaluate(() => new Promise(res => { const g = window.pokecraft, p = g.player, R = g.world.trials.giant, key = (c, d) => document.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, bubbles: true })), t0 = performance.now();
+        const go = () => { if (R.state === 'back' || performance.now() - t0 > 120000) { key('KeyW', false); return res(R.state); } p.yaw = Math.PI / 2; key('KeyW', true); requestAnimationFrame(go); }; go(); }));
+      const shore = await poll(page, `g.world.trials.giant.state === 'well' && !g.player.carry && g.player.pos.x < ${G.lake.x0} && 1`);
+      t.ok(home === 'back' && shore, `out of the gate: on its back again, it swims you back to the shore`);
+    }
+    if (ipad) {
+      // a tap on the glowing thorn heals it (Snugbun beside it)
+      const tapped = await page.evaluate(async () => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.giant, HG = await import('/src/hurtgiant.js');
+        R.reset(); R.nextAtk = R.t + 30; R.cur = 3; R.last = 3; R.until = R.t + 30;
+        const s = HG.healSpot(3, 2.4); p.pos.set(s.x, 21, s.z); p.vel.set(0, 0, 0); p.lookAt(HG.soreAt(3)); return true;
+      });
+      await frames(page, 4);
+      const xy = await page.evaluate(async () => { const g = window.pokecraft, HG = await import('/src/hurtgiant.js'), THREE = await import('three'), c = HG.soreAt(3), v = new THREE.Vector3(c.x, c.y, c.z).project(g.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
+      await page.touchscreen.tap(xy[0], xy[1]); await frames(page, 3);
+      const cast = await page.evaluate(() => !!window.pokecraft.world.trials.giant.casting || window.pokecraft.world.trials.giant.healed[3]);
+      await pic('heal-ipad-giant.png');
+      t.ok(tapped && cast, `iPad: a tap on the glowing thorn heals it (at ${xy.map(Math.round)})`);
+    }
+    if (want('marsh') || ipad) {
+      // into the marsh as Blazehound: the meter, the ink rising, the line; E says why; the card
+      await as('blazehound');
+      await put(page, I.mouth[0], I.y, I.mouth[1], Math.PI, -0.1); await frames(page, 2);
+      if (ipad) await page.evaluate(() => { window.pokecraft.player.pos.z = 125.5; }); else { await page.keyboard.down('w'); await poll(page, `g.player.pos.z > ${I.ink0 + 1.2} && 1`); await page.keyboard.up('w'); }
+      const inLine = await toastLike(page, /Ink!/);
+      await tries(page, [I.mouth[0], I.y, I.ink0 + 3, Math.PI, -0.1], 3);
+      await fresh(); await frames(page, 4);
+      const m0 = await wi(), a0 = await act();
+      await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren()); await press();
+      const why = await toastLike(page, /Only a creature that can Heal/), n0 = await need(page);
+      await pic(ipad ? 'heal-ipad-marsh-in.png' : 'marsh-in.png');
+      t.ok(m0.marshShown && m0.meter && m0.meter.mons === 3 && parseInt(m0.meter.fill) >= 38 && /Ink!/.test(inLine) && a0 === '' && /Only a creature that can Heal/i.test(why) && n0.text === 'Needs Heal' && n0.lit === 'Snugbun', `${tag}into the Ink Marsh as Blazehound: the meter with ${m0.meter?.mons} portraits, the ink ${m0.meter?.fill} up (the first time: "${inLine.split(' | ').find(x => /Ink!/.test(x))}"); no word, E says why ("${why.split(' | ').pop()}"); the card "${n0.text}" (${n0.lit})`);
+      // Swap to Snugbun: Heal!, clean again, the badge rests
+      await swap(); await fresh(); await frames(page, 3);
+      const a1 = await act(); await press();
+      const washed = await poll(page, `g.world.trials.marsh.counts.washed > 0 && 1`); await frames(page, 2);
+      const m1 = await wi();
+      await pic(ipad ? 'heal-ipad-marsh.png' : 'marsh-heal.png');
+      await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren()); await press(); const rest = await toastLike(page, /rest/);
+      t.ok(a1 === 'Heal!' && washed && m1.marsh.meter > 0.9 && m1.marsh.rest > 0 && !m1.meter.ready && /rest/i.test(rest), `${tag}Swap to Snugbun: "${a1}", washed clean (${m1.marsh.meter}), its badge resting ${m1.marsh.rest} s ("${rest}")`);
+    }
+    if (want('marsh') && !ipad) {
+      // too inky to heal; all inky: puffed to the edge
+      const f0 = await page.evaluate(() => window.pokecraft.world.trials.marsh.counts.fainted ?? 0), ti0 = await page.evaluate(() => window.pokecraft.world.trials.marsh.counts.tooinky ?? 0);
+      await fresh(0.16); await frames(page, 2);
+      const lowSeen = await poll(page, `document.querySelector('#ink-meter.low:not(.hidden)') && 1`); // (the slow test browser may take a frame or two)
+      await fresh(0.16); await frames(page, 1); // (again: the poll may have let the ink run out)
+      const f1 = await page.evaluate(() => window.pokecraft.world.trials.marsh.counts.fainted ?? 0);
+      const a2 = await act(), m2 = await wi(); await page.keyboard.press('KeyE'); await frames(page, 3);
+      const ti = await page.evaluate(() => window.pokecraft.world.trials.marsh.counts.tooinky ?? 0) - ti0;
+      const inky = ti ? await toastLike(page, /Too inky/) : '';
+      await pic('marsh-low.png');
+      const z2 = await poll(page, `(g.world.trials.marsh.counts.fainted ?? 0) > ${f1} && g.player.pos.z`);
+      const faint = await page.evaluate(() => window.pokecraft.toldOnce?.has('thing:inkfaint')) && !(await toasts(page)).includes('All inky') ? '(All inky: told once already)' : await toastLike(page, /All inky/);
+      t.ok(a2 === '' && lowSeen && m2.meter?.low && /Too inky/.test(inky) && z2 < I.ink0 && /All inky/.test(faint), `the ink at the eyes: no word ("${a2}"), "Too inky" (${ti} ${inky.split(' | ').pop()}); all inky: back to the edge (z ${z2?.toFixed?.(1)}${z2 ? '' : ' ' + JSON.stringify(await page.evaluate(() => { const g = window.pokecraft; return { battle: g.inBattle, asking: !!g.ui.asking, playing: g.playing(), panel: g.ui.panel ?? null, scribble: g.scribble?.info?.()?.phase ?? null, pos: [g.player.pos.x, g.player.pos.y, g.player.pos.z].map(v => +v.toFixed(1)), R: g.world.trials.marsh.info(), carry: !!g.player.carry }; }))}, "${faint.split(' | ').pop()}")`);
+      // a geyser bubbling and splashing on you
+      await page.evaluate(([I]) => { const g = window.pokecraft, R = g.world.trials.marsh, p = g.player; R.reset(); p.pos.set(I.cols[1], I.y, I.rows[2] - 0.5); p.vel.set(0, 0, 0); p.yaw = Math.PI; p.pitch = -0.5;
+        const ph = (((2 * 0.41 + 0.27) % 1) + 1) % 1 * I.period; R.t = ph + I.period - I.warn * 0.4; }, [I]);
+      await frames(page, 2); const b1 = await wi();
+      await page.evaluate(() => { window.pokecraft.player.yaw = 0; window.pokecraft.player.pos.z -= 3.4; }); await frames(page, 1);
+      await pic('marsh-bubble.png');
+      await page.evaluate(([I]) => { window.pokecraft.player.pos.z = I.rows[2] - 0.5; }, [I]);
+      const sp = await poll(page, `g.world.trials.marsh.counts.splashed > 0 && g.world.trials.marsh.meter`);
+      await page.evaluate(() => { window.pokecraft.player.pos.z -= 3.4; }); await frames(page, 1);
+      await pic('marsh-splash.png');
+      t.ok(b1.bubbles > 0 && sp < 0.75, `a geyser bubbles (${b1.bubbles} bubbles), then splashes on you: the ink jumps up (meter ${sp?.toFixed?.(2)})`);
+      // the model player (tests/waysbots.mjs marshBrain 'skilled') through the game's loop over the last three rows, to the chest
+      const run = await page.evaluate(async ([I]) => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.marsh, IM = await import('/src/inkmarsh.js');
+        const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+        let w = false; const W = on => { if (on !== w) { key('KeyW', on); w = on; } };
+        R.reset(); p.pos.set(215, I.y, I.rows[12] - I.r - 0.4); p.vel.set(0, 0, 0); R.wasIn = true;
+        const s0 = R.counts.splashed ?? 0, f0 = R.counts.fainted ?? 0, w0 = R.counts.washed ?? 0, hit = [];
+        return await new Promise(res => {
+          const t0 = performance.now();
+          const go = () => {
+            const pos = p.pos;
+            if (pos.z > I.ink1 + 1.2 || (R.counts.fainted ?? 0) > f0 || performance.now() - t0 > 400000) { W(false); return res({ timeout: performance.now() - t0 > 400000, meter: +R.meter.toFixed(2), at: hit, z: pos.z, splashed: (R.counts.splashed ?? 0) - s0, fainted: (R.counts.fainted ?? 0) - f0, washed: (R.counts.washed ?? 0) - w0 }); }
+            if ((R.counts.splashed ?? 0) > s0 + hit.length) hit.push(`${pos.z.toFixed(2)}@${(R.t % 100).toFixed(2)}`);
+            if (R.meter < 0.7 && g.touch?.cur?.().act.label === 'Heal!') { key('KeyE', true); key('KeyE', false); }
+            p.yaw = Math.atan2(-(215 - pos.x), -(I.chest[1] + 0.5 - pos.z));
+            const row = I.rows.findIndex(z => z + I.r + 0.35 > pos.z);
+            if (row < 0) { W(true); return requestAnimationFrame(go); }
+            const edge = I.rows[row] - I.r - 0.5; // (a little further back than the bots' brain: the slow test browser stops late)
+            if (pos.z < edge - 0.05 || pos.z > edge + 0.15) { W(true); return requestAnimationFrame(go); }
+            const gg = IM.geyserAt(row, 1, R.t);
+            W(gg.st === 'still' && gg.since < I.splash + 0.15); // (a key press reaches the game a frame late: no head start in the last of the splash)
+            requestAnimationFrame(go);
+          };
+          go();
+        });
+      }, [I]);
+      await frames(page, 3);
+      await page.evaluate(([x, z]) => { const p = window.pokecraft.player; p.pos.set(x + 0.5, 21, z - 1.6); p.vel.set(0, 0, 0); }, I.chest);
+      await look(I.chest[0] + 0.5, I.y + 0.5, I.chest[1] + 0.5); await frames(page, 3);
+      await pic('marsh-chest.png');
+      const k0 = await cubes(); await page.keyboard.press('KeyE'); await frames(page, 3);
+      const opened = await page.evaluate(([x, z]) => window.pokecraft.world.get(x, 21, z), I.chest), k1 = await cubes(), m3 = await wi();
+      t.ok(run.z > I.ink1 + 1.2 && !run.splashed && !run.fainted && opened === 48 && k1 === k0 + 3 && (!m3.meter || parseInt(m3.meter.fill) === 0), `the model player through the game's loop: waiting for each geyser to splash, over the last rows to the clean island (${JSON.stringify(run)}); clean again there; the chest (+${k1 - k0} cubes)`);
+      // walking straight on (W held, real key) through the first rows: splashed
+      await page.evaluate(([I]) => { const g = window.pokecraft, R = g.world.trials.marsh, p = g.player; R.reset(); p.pos.set(215, I.y, I.ink0 + 0.5); p.vel.set(0, 0, 0); p.yaw = Math.PI; }, [I]);
+      const s1 = await page.evaluate(() => window.pokecraft.world.trials.marsh.counts.splashed ?? 0);
+      await page.keyboard.down('w');
+      const zs = await poll(page, `(g.world.trials.marsh.counts.splashed ?? 0) > ${s1} && g.player.pos.z`);
+      await page.keyboard.up('w');
+      t.ok(zs > I.ink0, `walking straight on (W held): a geyser splashes on you (at z ${zs?.toFixed?.(1)})`);
+    }
+    await page.close();
   }
 
   if (want('burrow') || want('burrowipad')) for (const dev of [want('burrow') && null, want('burrowipad') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {

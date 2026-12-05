@@ -765,6 +765,7 @@ function interact(use = false) {
   if (target.block && game.portal.use(target.block)) return true; // T38a
   if (target.block?.id === B.WAKE_STONE) { game.realms.leave('stone'); return true; } // T31
   if (use && target.block?.id === B.BED && game.realms.useBed(target.block)) return true;
+  if (use && !target.block && game.gymLive.pressWhy(game.player)) return true; // owner 2026-12-05: a press at nothing (Heal's places say why)
   return false;
 }
 
