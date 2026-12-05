@@ -1155,6 +1155,73 @@ export async function runGiant({ fps = [60, 20], tries = 6 } = {}) {
   }
   return { problems, out };
 }
+// the ending (overnight 2026-12-05, task A3): the little one frozen in the Ice Fort (hurtgiant.js THAW). Mossback waits docked; the bot
+// starts inside the fort. kind: 'skilled' (stands on one side, presses Burn! `late` s after a gap's leading edge reaches its side: a child
+// who sees the gap come), 'middle' (presses once a gap is right in front of it: "now I see it"), 'mash' (presses whenever it can),
+// 'random' (presses at random moments, 0.5-3 s apart), 'wait' (presses once, then waits), 'walker' (presses at good moments but keeps
+// walking round), 'order' (a burner pressing only once each gap has nearly passed: the wrong moment)
+export function thawBrain(kind, { late = 0.1, side = -Math.PI / 2, seed = 1, jitter = 0 } = {}) {
+  return (E, tr, t, st) => {
+    const p = E.player, R = tr.giant, T = E.HG.THAW, pos = p.pos;
+    if (!st.init) { st.init = true; st.rng = seed * 7919 % 2147483647 || 1; st.next = 0; }
+    const rnd = () => (st.rng = st.rng * 48271 % 2147483647) / 2147483647;
+    const spot = { x: T.x + Math.cos(side) * 2.1, z: T.z + Math.sin(side) * 2.1 };
+    if (kind === 'walker') { // back and forth along the fort's north side, pressing whenever a gap is on its side (never keeps still)
+      if (!st.leg) st.leg = 1;
+      const tx = st.leg > 0 ? 220.3 : 216.6; if (Math.abs(tx - pos.x) < 0.3) st.leg = -st.leg;
+      p.lookAt({ x: T.x, y: T.y, z: T.z });
+      if (R.shells < T.shells.length && E.HG.clearFor(R.shells, E.HG.angleAt(pos), R.thawT) > 0.3) R.use(p, ab(E));
+      steer(p, tx, 98.6); return { KeyW: true };
+    }
+    if (Math.hypot(spot.x - pos.x, spot.z - pos.z) > 0.3) { steer(p, spot.x, spot.z); return { KeyW: true }; }
+    p.lookAt({ x: T.x, y: T.y, z: T.z });
+    if (R.reunited || R.shells >= T.shells.length) return {};
+    const k = R.shells, ang = E.HG.angleAt(pos), c = R.thawT, open = E.HG.clearFor(k, ang, c) > 0;
+    const press = () => R.use(p, ab(E));
+    if (kind === 'mash') { press(); return {}; }
+    if (kind === 'wait') { if (!st.once) st.once = press(); return {}; }
+    if (kind === 'random') { if (t >= st.next) { press(); st.next = t + 0.5 + rnd() * 2.5; } return {}; }
+    if (kind === 'middle') { const S = T.shells[k]; if (open && E.HG.clearFor(k, ang, c) * S.speed < S.w / 2) press(); return {}; }
+    if (kind === 'order') { if (open && E.HG.clearFor(k, ang, c) / R.help.rate('thaw') < 0.5) press(); return {}; }
+    // skilled: the moment the gap's edge arrives, then `late` s to react
+    if (open && !st.wasOpen) st.edge = t + rnd() * jitter; // (a child: 0.2-0.5 s late, a different moment each time)
+    st.wasOpen = open;
+    if (open && st.edge != null && t >= st.edge + late) { press(); st.edge = null; }
+    return {};
+  };
+}
+export async function runThaw({ fps = [60, 20], tries = +(process.env.THAW_TRIES || 6) } = {}) {
+  const E = await healSetup(), problems = [], out = {}, B = E.B, G = E.HG.GIANT;
+  const easiest = process.env.WAYS_KIND === 'max'; // (the most kind help from the first try: a slow child may get it, that is what it is for)
+  const toxic = E.C.bodyOf(Object.keys(E.S.SPECIES).find(k => E.S.SPECIES[k].type === 'toxic' && !E.S.SPECIES[k].legendary), E.S.SPECIES[Object.keys(E.S.SPECIES).find(k => E.S.SPECIES[k].type === 'toxic' && !E.S.SPECIES[k].legendary)]);
+  const rows = {
+    skilled: [B.burner, 'skilled', {}, 'always'], drake: [B.drake, 'skilled', {}, 'always'], toxic: [toxic, 'skilled', {}, 'always'], south: [B.burner, 'skilled', { side: Math.PI / 2 }, 'always'],
+    kid: [B.burner, 'skilled', { late: 0.35 }, 'mostly'], kidJitter: [B.burner, 'skilled', { late: 0.2, jitter: 0.3 }, 'mostly'], slow: [B.burner, 'skilled', { late: 0.7 }, easiest ? 'any' : 'never'],
+    middle: [B.burner, 'middle', {}, 'never'], mash: [B.burner, 'mash', {}, 'never'], random: [B.burner, 'random', {}, 'rarely'], wait: [B.burner, 'wait', {}, 'never'], walker: [B.burner, 'walker', {}, 'never'], order: [B.burner, 'order', {}, 'never'],
+    healer: [B.healer, 'mash', {}, 'never'], freezer: [B.freezer, 'mash', {}, 'never'], onFoot: [null, 'mash', {}, 'never'],
+  };
+  const want = process.env.THAW_ROWS?.split(',');
+  for (const [name, [body, kind, o, wantIs]] of Object.entries(rows)) for (const f of fps) {
+    if (want && !want.includes(name)) continue;
+    let wins = 0; const times = [], why = {};
+    for (let i = 0; i < tries; i++) {
+      E.w.giant.reunited = false;
+      let frost = 0;
+      const res = play(E, { body, start: [G.fort.x0 + 1.7, G.y, G.z + ((i % 3) - 1) * 0.5], yaw: -Math.PI / 2, phase: 0, fps: f, secs: 90,
+        brain: (E2, tr, t, st) => { if (!st.docked) { st.docked = true; const R = tr.giant; R.state = 'docked'; R.gx = G.dock; R.at = 'dock'; R.t = i * 1.37; } return thawBrain(kind, { ...o, seed: i + 1 })(E2, tr, t, st); },
+        won: (E2, tr) => tr.giant.reunited,
+        lost: (E2, tr) => { const L = tr.giant.log; frost += L.filter(e => e.kind === 'frosted').length; L.length = 0; return false; } });
+      if (res.won) { wins++; times.push(res.t); } else { const k = `frosted${Math.min(frost, 20)}`; why[k] = (why[k] ?? 0) + 1; }
+    }
+    E.w.giant.reunited = false;
+    out[`thaw.${name}@${f}`] = { wins, of: tries, times: times.join(' '), why };
+    if (wantIs === 'always' && wins < tries) problems.push(`the little one: ${name} at ${f} fps melted it only ${wins}/${tries}`);
+    if (wantIs === 'mostly' && wins * 2 <= tries) problems.push(`the little one: ${name} at ${f} fps melted it only ${wins}/${tries}`);
+    if (wantIs === 'rarely' && wins > Math.ceil(tries / 6)) problems.push(`the little one: ${name} at ${f} fps melted it ${wins}/${tries} (at most 1 in 6)`);
+    if (wantIs === 'never' && wins) problems.push(`the little one: ${name} at ${f} fps melted it ${wins}/${tries}`);
+  }
+  return { problems, out };
+}
 // the Ink Marsh. kind: 'skilled' (down the middle; at each row waits in the clean strip before it until its geyser has just splashed,
 // then wades through, `delay` s after; heals when it can and the ink is over `at`), 'late' (heals only once the ink is at the eyes), 'start' (heals only
 // in the first `secs` s), 'noDodge' (straight down, heals when it can), 'cross' (anyone without Heal: the skilled way)
@@ -1576,8 +1643,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { WAYS_HELP } = await import('../src/wayshelp.js');
   if (process.env.PC_DIFFICULTY) console.log(`level: ${(await import('../src/difficulty.js')).setDifficulty(process.env.PC_DIFFICULTY).label}`);
   if (process.env.WAYS_KIND === 'max') { WAYS_HELP.misses = true; WAYS_HELP.start = 6; console.log('kind help: the most from the first try'); } else WAYS_HELP.misses = false;
-  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,marsh').split(',');
-  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm, burrow: runBurrow, giant: runGiant, marsh: runMarsh }, problems = [];
+  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,thaw,marsh').split(',');
+  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm, burrow: runBurrow, giant: runGiant, thaw: runThaw, marsh: runMarsh }, problems = [];
   for (const w of which) { const a = await runs[w](); for (const [k, v] of Object.entries(a.out)) console.log(k.padEnd(24), JSON.stringify(v)); problems.push(...a.problems); }
   if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
   console.log('ok');

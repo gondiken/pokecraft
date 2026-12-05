@@ -1,6 +1,7 @@
 // Owner 2026-12-05 (plans/chapter3-abilities-build.md section 9, "Heal's two places"; ?preview only, Wobbleland): THE HURT GIANT, Heal's
 // first deeper place. Pure, Node-runnable (wayland.js builds it into the land, its Trials steps GiantRun; tests/waysbots.mjs plays it with
-// the real Player). Nothing is saved but the chest (the game's own, +3 Capture Cubes).
+// the real Player). Saved: the chest (the game's own, +3 Capture Cubes) and, since the ending (overnight 2026-12-05, task A3), only
+// `pw:wobble:mossback` (the little one is free: Mossback is well for good; wobblelive.js GiantLook saves it at once).
 //
 //   On Glowcap Caves' hilltop (the big hill over the cave, east of the meadow) an old tortoise as big as a house lies by a lake: Mossback,
 //   a stone shell with moss on it. The Scribble stuck five glowing scribble thorns in it (the sore spots) and it thrashes in pain.
@@ -19,8 +20,25 @@
 //     higher than wings go, a log gate that only opens for the giant) with the chest inside. Walk out of the gate: it swims you back.
 //   * Not Charm: nothing about its eyes or when it looks at you; the skill is moving round a moving danger to the one spot that glows now.
 //   The world heals: go far away (GIANT.away) and it is hurt again (the thorns back, it swims home).
+//
+//   THE ENDING (overnight 2026-12-05, task A3; owner: "after passing that ink marsh is again just a treasure chest? what's the point?"):
+//   why was Mossback so upset? Its little one is FROZEN in the Ice Fort: the Scribble shut it in a block of ice (three shells, THAW) and
+//   left a ring of frost scribbles circling it (the frost guard: shards with gaps). Burn's ONE meaning, fire melts ice (things.js kind
+//   `frozen`, "Burn!" only for a burner):
+//   * a flame melts one shell when it burns THAW.burn s through a GAP in the frost guard (you keep still, as for a heal);
+//   * a frost shard crossing your flame's line meanwhile blows it out: "Brr!" the last melted shell freezes again and your fire needs
+//     THAW.cool s to catch. So a press at any moment (mashing, press-and-wait) mostly blows out and the ice grows back: the skill is to
+//     press as a gap ARRIVES at your side, so it is still there when the flame gets through. Each shell's guard turns another way / faster
+//     / with more gaps (THAW.shells); the guard's turning runs on the place's own clock (wayshelp.js 'thaw': Easy / Hard, kind help);
+//   * walking out of the fort lets the cold back in: every shell freezes again (until it is free);
+//   * a creature that cannot Burn is told why (and the fort is a need place: after real tries the card "Needs Burn", Swap).
+//   Freed: its colours come back, it hops out of the gate onto Mossback's shell, and Mossback is well FOR GOOD (no thorns, never hurt again
+//   when you go away; the need places' cards go) and becomes a FERRY round the lake with its little one riding along: Home -> the Ice
+//   Fort -> the Marsh Landing (the lake's south shore, by the Ink Marsh's mouth: Heal's two places joined) -> Home. The little one stays
+//   with its parent (a family together again; it does not join your team).
 import { B } from './blocks.js';
 import { aimBall } from './aimrule.js';
+import { WaysHelp } from './wayshelp.js';
 
 // x, z: the giant's middle (it faces +x, east, toward the lake); y: where you stand on the hilltop (the cave's roof is 19, its grass 20);
 // a, b: its body's half length and half width (nobody walks through it); start: where you come up the hill (and are puffed back to);
@@ -35,7 +53,7 @@ export const GIANT = {
   id: 'hurtgiant', x: 196.5, z: 100.5, y: 21, a: 4.4, b: 2.9, start: [185.5, 100.5], box: { x0: 181, x1: 223, z0: 89, z1: 112 },
   reach: 4.5, glow: 2.6, dark: 1.6, cast: 1.3, still: 0.6, track: 0.3, lock: 0.9, ring: 2.0, lead: 7, gap: 1.6, calm: 0.2, range: 10.5, away: 30, awayFor: 3,
   lake: { x0: 208, x1: 222, z0: 96, z1: 111 }, fort: { x0: 215, x1: 221, z0: 97, z1: 103, top: 28 }, gate: { x: 215, z0: 99, z1: 101, h: 3 },
-  chest: [219, 100], undo: 1, pad: 6.1, dock: 209.5, speed: 2.6, back: 2.5,
+  chest: [219, 100], undo: 1, pad: 6.1, dock: 209.5, speed: 2.6, back: 2.5, turn: 1.6,
 };
 // The sore spots in the giant's own frame (lx forward, lz to its right side = +z), h: how high over the ground, n: the way it sticks out
 // (you heal it from that side). They glow in ORDER: always across the body from the last one (you must go round it).
@@ -56,10 +74,68 @@ export const outward = (c, pos) => (pos.x - c.x) * c.nx + (pos.z - c.z) * c.nz;
 export function healSpot(k, d = 2.4) { const c = soreAt(k); return { x: c.x + c.nx * d, z: c.z + c.nz * d }; }
 export const gapAfter = n => GIANT.gap + GIANT.calm * n;
 // inside the body (an ellipse round its middle, with your own half width)?
-export function inBody(x, z, gx = GIANT.x, r = 0.3) { const u = (x - gx) / (GIANT.a + r), v = (z - GIANT.z) / (GIANT.b + r); return u * u + v * v < 1; }
+export function inBody(x, z, gx = GIANT.x, r = 0.3, gz = GIANT.z, h = 0) {
+  const dx = x - gx, dz = z - gz, c = Math.cos(h), s = Math.sin(h), u = (dx * c + dz * s) / (GIANT.a + r), v = (-dx * s + dz * c) / (GIANT.b + r);
+  return u * u + v * v < 1;
+}
 // the next thorn to glow after thorn `last` (-1: none yet): the next unhealed one in ORDER
 export function nextSore(healed, last) { const i0 = ORDER.indexOf(last); for (let i = 1; i <= ORDER.length; i++) { const k = ORDER[(i0 + i + ORDER.length) % ORDER.length]; if (!healed[k]) return k; } return -1; }
 const inFort = pos => { const F = GIANT.fort; return pos.x >= F.x0 + 1 && pos.x < F.x1 && pos.z >= F.z0 + 1 && pos.z < F.z1 && pos.y < GIANT.y + 4; };
+
+// THE LITTLE ONE (the ending). x, z: the frozen block's middle (in the fort, west of the chest; cells: two hidden solid blocks, things.js
+// kind `frozen`), y: its middle's height, r: a look within this of it aims at it (with aimrule.js' slack), reach: Burn reaches it this far;
+// burn: s a flame takes to melt a shell (keep still within `still`), cool: s before a blown-out fire catches again; guard: the frost
+// guard's radius (drawn), edge: rad of a flame's half width (a shard this close blocks it); away: s out of the fort and the shells freeze
+// again; shells: one per ice shell, melted in this order (gaps: how many gaps in the guard, w: each gap's width (rad), speed (rad/s on the
+// place's clock), dir: +1 turns from +x toward +z, a0: where the first gap starts). Tuned with tests/waysbots.mjs runThaw: a gap passes in
+// about 1.5 s, so a press within about 0.5 s of a gap's edge reaching you melts the shell (a child 0.35 s late still does).
+export const THAW = {
+  x: 217.5, z: 100.5, y: 21.95, cells: [[217, 21, 100], [217, 22, 100]], r: 0.95, reach: 4.5,
+  burn: 1.0, still: 0.6, cool: 1.6, guard: 1.2, edge: 0.05, away: 1.5,
+  shells: [
+    { gaps: 2, w: 1.3, speed: 0.8, dir: 1, a0: 0.4 },
+    { gaps: 2, w: 1.4, speed: 0.9, dir: -1, a0: 1.9 },
+    { gaps: 3, w: 1.3, speed: 0.8, dir: 1, a0: 0.9 },
+    { gaps: 2, w: 1.55, speed: 1.0, dir: -1, a0: 2.6 },
+  ],
+};
+export const FAMILY_KEY = 'pw:wobble:mossback'; // (saved at once when the little one is free: Mossback is well for good)
+const TAU = Math.PI * 2, wrap = a => ((a % TAU) + TAU + Math.PI) % TAU - Math.PI;
+// the frost guard of shell k at the place's clock c: where gap j's middle is (rad round the block, atan2(z, x))
+export const gapMid = (k, j, c) => { const S = THAW.shells[k]; return S.a0 + S.dir * S.speed * c + j * TAU / S.gaps; };
+// how long (on the clock) the line from angle `ang` stays clear of shell k's shards from clock c: 0 = a shard is on it now
+export function clearFor(k, ang, c) {
+  const S = THAW.shells[k], hw = S.w / 2 - THAW.edge;
+  for (let j = 0; j < S.gaps; j++) {
+    const u = wrap(ang - gapMid(k, j, c));
+    if (Math.abs(u) <= hw) return S.dir > 0 ? (u + hw) / S.speed : (hw - u) / S.speed;
+  }
+  return 0;
+}
+// how long (on the clock) until the next gap of shell k reaches angle `ang` (0 = in a gap now)
+export function gapIn(k, ang, c) {
+  const S = THAW.shells[k], hw = S.w / 2 - THAW.edge;
+  let best = Infinity;
+  for (let j = 0; j < S.gaps; j++) {
+    const u = wrap(ang - gapMid(k, j, c));
+    if (Math.abs(u) <= hw) return 0;
+    const d = S.dir > 0 ? ((u - hw) % TAU + TAU) % TAU : ((-u - hw) % TAU + TAU) % TAU; // (the gap's leading edge travelling toward ang)
+    best = Math.min(best, d / S.speed);
+  }
+  return best;
+}
+export const angleAt = pos => Math.atan2(pos.z - THAW.z, pos.x - THAW.x);
+export const inFortAt = inFort;
+
+// The ferry's stops once Mossback is well for good (x, z: its middle; h: the way it faces, rad from +x toward +z; set: where a rider is
+// set down; the dock has no pad: you walk out of the fort's gate onto it). The Marsh Landing: the lake's south shore by the Ink Marsh.
+export const STOPS = {
+  home: { x: GIANT.x, z: GIANT.z, h: 0, set: [GIANT.x + GIANT.pad, GIANT.z + 2.3], face: Math.PI },
+  dock: { x: GIANT.dock, z: GIANT.z, h: 0, set: [GIANT.fort.x0 + 1.7, GIANT.z], face: -Math.PI / 2 },
+  land: { x: GIANT.dock, z: 106.2, h: Math.PI / 2, set: [GIANT.dock + 2.4, 112.6], face: Math.PI, name: 'Marsh Landing' },
+};
+export const NEXT_STOP = { home: 'dock', dock: 'land', land: 'home' };
+export const padOf = (gx, gz, h) => ({ x: gx + Math.cos(h) * GIANT.pad, z: gz + Math.sin(h) * GIANT.pad });
 
 // The blocks (wayland.js waysLand). The box is levelled to the hilltop (the hill's little bumps cleared), the lake, the fort; registers
 // world.giant; returns the place.
@@ -79,15 +155,20 @@ export function giantLand(world, put) {
   const gate = [];
   for (let z = G.gate.z0; z <= G.gate.z1; z++) for (let y = y0 + 1; y <= y0 + G.gate.h; y++) { put(G.gate.x, y, z, B.LOG); gate.push([G.gate.x, y, z]); }
   put(G.chest[0], y0 + 1, G.chest[1], B.CHEST);
-  world.giant = { ...G, gateCells: gate };
+  // the ending: the little one frozen in its block of ice (hidden solid cells under the model, things.js kind `frozen`)
+  world.things ??= new Map();
+  for (const [x, y, z] of THAW.cells) { put(x, y, z, B.HOUSE_PROP); if (world.inBounds?.(x, y, z)) world.things.set(world.index(x, y, z), { kind: 'frozen', group: 'babyice' }); }
+  const needs = [{ id: G.id, needs: 'heal', box: { x0: X.x0, x1: L.x0 + 1, y0: y0 - 1, y1: y0 + 8, z0: X.z0, z1: X.z1 + 1 } },
+    { id: 'icefort', needs: 'burn', box: { x0: F.x0 + 1, x1: F.x1 - 1, y0: y0, y1: y0 + 4, z0: F.z0 + 1, z1: F.z1 - 1 } }]; // (the fort: Burn, for the frozen little one)
+  world.giant = { ...G, gateCells: gate, reunited: false, needs };
   (world.colourSpots ??= []).push([G.x, G.z, 10]);
-  return [{ id: G.id, needs: 'heal', box: { x0: X.x0, x1: L.x0 + 1, y0: y0 - 1, y1: y0 + 8, z0: X.z0, z1: X.z1 + 1 } }];
+  return needs.slice();
 }
 
 // riding on its shell (a `carry`): it swims you across; Jump lets go (into the lake)
 export class GiantSeat {
   constructor(run, p) { this.run = run; this.rider = p; this.spaceHeld = !!p.keys?.Space; }
-  where() { return { x: this.run.gx, y: GIANT.y + GIANT.back, z: GIANT.z }; }
+  where() { return { x: this.run.gx, y: GIANT.y + GIANT.back, z: this.run.gz }; }
   steer() {}
   wantsLeave(space) { const fresh = !!space && !this.spaceHeld; this.spaceHeld = !!space; return fresh; }
   leave(jump) {
@@ -109,32 +190,61 @@ export class GiantRun {
     this.w = world; this.set = set; this.t = 0; this.events = []; this.log = []; this.counts = {};
     this.R = world.giant ?? null;
     this.seat = null;
+    this.help = new WaysHelp(); // (step E: the slams' clock 'giant' and the frost guard's 'thaw': Easy / Hard and the kind help, wayshelp.js)
+    this.places = world.giant?.needs ?? []; // (the need places Mossback's ending takes away while it is well for good)
     this.reset();
+    this.resetThaw();
   }
-  // everything back as built (a new run, a puff back, the world healing)
+  get reunited() { return !!this.R?.reunited; }
+  get clockT() { return this.help.clock('giant', this.t); } // the slams' clock (= t on Normal with no misses)
+  get thawT() { return this.help.clock('thaw', this.t); } // the frost guard's clock
+  // everything back as built (a new run, a puff back, the world healing). Well for good: Mossback waits at home, nothing hurts.
   reset() {
     if (this.seat?.rider) this.seat.rider.carry = null;
     this.seat = null;
-    this.healed = SORES.map(() => false); this.order = []; // (the healed thorns in the order you healed them)
-    this.state = 'hurt'; this.gx = GIANT.x;
+    this.healed = SORES.map(() => !!this.reunited); this.order = []; // (the healed thorns in the order you healed them)
+    this.state = this.reunited ? 'well' : 'hurt'; this.gx = GIANT.x; this.gz = GIANT.z; this.h = 0; this.at = 'home'; this.legs = []; this.to = null;
     this.cur = -1; this.until = 0; this.nextGlow = this.t + 0.4; this.last = -1; this.casting = null;
-    this.atk = null; this.nextAtk = this.t + 1.2;
+    this.atk = null; this.nextAtk = this.clockT + 1.2;
     this.farT = 0; this.gateOpen = false;
     if (this.R) for (const [x, y, z] of this.R.gateCells) this.set(x, y, z, B.LOG);
   }
+  // the little one's ice as built: every shell frozen (the cold came back), no flame
+  resetThaw() { this.shells = 0; this.flame = null; this.coolUntil = -1; this.awayT = 0; this.freedAt = null; }
+  // Mossback is well for good (the little one free; the game sets it from the saved key `FAMILY_KEY`, the run when the last shell melts)
+  setReunited(v) {
+    if (!this.R || !!v === this.reunited) return;
+    this.R.reunited = !!v;
+    for (const [x, y, z] of THAW.cells) this.set(x, y, z, v ? B.AIR : B.HOUSE_PROP);
+    const P = this.w.needPlaces;
+    if (P) { for (const q of this.places) { const i = P.indexOf(q); if (v && i >= 0) P.splice(i, 1); else if (!v && i < 0) P.push(q); } }
+    if (v) {
+      this.resetThaw(); this.shells = THAW.shells.length;
+      if (this.state === 'hurt') { this.healed = SORES.map(() => true); this.order = []; this.state = 'well'; this.atk = null; this.casting = null; this.cur = -1; }
+    } else { this.reset(); this.resetThaw(); }
+  }
   get nHealed() { return this.healed.filter(Boolean).length; }
-  // what the big button would act on now: the glowing thorn, from its side, within reach. -> { kind, word, k, t, off } or null
+  // what the big button would act on now: the glowing thorn, from its side, within reach; or the frozen little one (a burner in the
+  // fort, no flame on and its fire caught). -> { kind, word, k, t, off } or null
   aimed(p, abilities) { return this.aimedRay(p.eyePos, p.forward, abilities, GIANT.reach, p.pos); }
   aimedRay(eye, dir, abilities, reach = GIANT.reach, from = eye) {
-    if (!this.R || this.state !== 'hurt' || this.cur < 0 || this.casting || !(abilities || []).includes('heal')) return null;
+    if (!this.R) return null;
+    if (!this.reunited && inFort(from)) return this.thawAimed(eye, dir, abilities, reach === GIANT.reach ? THAW.reach : reach);
+    if (this.state !== 'hurt' || this.cur < 0 || this.casting || !(abilities || []).includes('heal')) return null;
     const c = soreAt(this.cur, this.gx);
     if (outward(c, from) < 0.2 || Math.hypot(from.x - c.x, from.z - c.z) > GIANT.reach) return null; // (its side, within reach of where you stand)
     const h = aimBall(eye, dir, c, 0.5, reach + 0.5);
     return h ? { kind: 'sore', word: 'Heal!', k: this.cur, t: h.t, off: h.off } : null;
   }
+  thawAimed(eye, dir, abilities, reach = THAW.reach) {
+    if (this.reunited || this.flame || this.freedAt != null || !(abilities || []).includes('burn')) return null;
+    const h = aimBall(eye, dir, { x: THAW.x, y: THAW.y, z: THAW.z }, THAW.r, reach + 0.5);
+    return h ? { kind: 'thaw', word: 'Burn!', t: h.t, off: h.off } : null;
+  }
   use(p, abilities) { return this.act(this.aimed(p, abilities), p.pos); }
   useRay(eye, dir, abilities, reach, from) { return this.act(this.aimedRay(eye, dir, abilities, reach, from), from); }
   act(a, from = null) {
+    if (a?.kind === 'thaw') return this.light(from);
     if (!a || a.k !== this.cur || this.healed[a.k] || this.casting) return false;
     const c = soreAt(a.k, this.gx);
     this.casting = { k: a.k, at: this.t + GIANT.cast, x: from?.x ?? null, z: from?.z ?? null };
@@ -142,16 +252,30 @@ export class GiantRun {
     this.events.push({ kind: 'healing', k: a.k, x: c.x, y: c.y, z: c.z });
     return true;
   }
+  // "Burn!" at the frozen little one: a flame from where you stand. Through a gap that stays open THAW.burn s it melts a shell; a shard
+  // crossing the line first blows it out. Decided at once from the guard's closed form (the clock's rate cannot change during a flame:
+  // only a miss changes it), so 60 and 20 fps agree exactly.
+  light(from) {
+    if (!from || this.flame || this.reunited || this.shells >= THAW.shells.length) return false;
+    if (this.t < this.coolUntil) { this.events.push({ kind: 'cold', left: this.coolUntil - this.t }); return true; }
+    const k = this.shells, ang = angleAt(from), clear = clearFor(k, ang, this.thawT) / this.help.rate('thaw');
+    this.flame = { k, x: from.x, z: from.z, ang, t0: this.t, at: this.t + THAW.burn, out: clear >= THAW.burn ? null : this.t + clear };
+    this.events.push({ kind: 'flame', k, x: from.x, z: from.z });
+    return true;
+  }
   healDone() {
     const k = this.casting.k, c = soreAt(k, this.gx);
     this.casting = null; this.healed[k] = true; this.order.push(k); this.cur = -1; this.nextGlow = this.t + GIANT.dark;
     this.events.push({ kind: 'healed', k, n: this.nHealed, x: c.x, y: c.y, z: c.z });
-    if (this.nHealed === SORES.length) { this.state = 'well'; this.atk = null; this.events.push({ kind: 'well' }); }
+    if (this.nHealed === SORES.length) { this.state = 'well'; this.atk = null; this.help.won('giant'); this.events.push({ kind: 'well' }); }
   }
-  // E / a tap at the giant by a creature without Heal (or with nothing glowing): why, once (the drawing says it)
+  // E / a tap at the giant by a creature without Heal (or with nothing glowing), or at the frozen little one without Burn: why, once
   why(eye, dir, abilities, reach = 7) {
-    if (!this.R || this.state !== 'hurt' || (abilities || []).includes('heal')) return false;
-    const h = aimBall(eye, dir, { x: this.gx, y: GIANT.y + 1.5, z: GIANT.z }, GIANT.b, reach);
+    if (!this.R) return false;
+    const ab = abilities || [];
+    if (!this.reunited && this.freedAt == null && !ab.includes('burn') && inFort(eye) && aimBall(eye, dir, { x: THAW.x, y: THAW.y, z: THAW.z }, THAW.r + 0.3, THAW.reach + 1)) { this.events.push({ kind: 'heavy', what: 'frozen' }); return true; }
+    if (this.state !== 'hurt' || ab.includes('heal')) return false;
+    const h = aimBall(eye, dir, { x: this.gx, y: GIANT.y + 1.5, z: this.gz }, GIANT.b, reach);
     if (!h) return false;
     this.events.push({ kind: 'heavy', what: 'giant' });
     return true;
@@ -161,8 +285,14 @@ export class GiantRun {
   ring() {
     const A = this.atk;
     if (!A) return null;
-    const lock = this.t >= A.lockAt, k = lock ? (this.t - A.lockAt) / GIANT.lock : (this.t - A.t0) / GIANT.track;
+    const c = this.clockT, lock = c >= A.lockAt, k = lock ? (c - A.lockAt) / GIANT.lock : (c - A.t0) / GIANT.track;
     return { x: A.x, z: A.z, r: GIANT.ring, phase: lock ? 'lock' : 'track', k: Math.min(1, k), kind: A.kind };
+  }
+  // the frost guard now (the drawing reads it): the shell being melted, its gaps' middles and width, the flame
+  guard() {
+    if (this.reunited || this.shells >= THAW.shells.length) return null;
+    const k = this.shells, S = THAW.shells[k], c = this.thawT;
+    return { k, gaps: Array.from({ length: S.gaps }, (_, j) => gapMid(k, j, c)), w: S.w, flame: this.flame ? { ...this.flame, k: Math.min(1, (this.t - this.flame.t0) / THAW.burn) } : null, cold: Math.max(0, this.coolUntil - this.t) };
   }
   aim(p) { // where it slams if it starts now: ahead of you by your speed, at most GIANT.lead
     const vx = p.vel?.x ?? 0, vz = p.vel?.z ?? 0, s = Math.hypot(vx, vz) * GIANT.lock, k = s > GIANT.lead ? GIANT.lead / s : 1;
@@ -175,7 +305,8 @@ export class GiantRun {
     let back = null;
     for (let i = 0; i < GIANT.undo && this.order.length; i++) { back = this.order.pop(); this.healed[back] = false; ev.push({ kind: 'thornback', k: back }); }
     if (this.cur >= 0) ev.push({ kind: 'dim', k: this.cur });
-    this.casting = null; this.atk = null; this.nextAtk = this.t + 1.2;
+    this.help.miss('giant');
+    this.casting = null; this.atk = null; this.nextAtk = this.clockT + 1.2;
     this.cur = back ?? -1; this.last = this.cur; this.nextGlow = this.t + 0.4;
     if (this.cur >= 0) ev.push({ kind: 'glow', k: this.cur });
     ev.push({ kind: 'thumped', back: back ?? null });
@@ -184,19 +315,21 @@ export class GiantRun {
     this.t += dt;
     const ev = this.events; this.events = [];
     if (!this.R) return ev;
-    const t = this.t, pos = p.pos, G = GIANT;
-    // the world heals: far away for a while and it is hurt again (it swims home)
+    const pos = p.pos, G = GIANT;
+    // the world heals: far away for a while and it is hurt again (it swims home). Well for good: never again.
     const far = Math.hypot(pos.x - G.x, pos.z - G.z) > G.away && !this.seat && !inFort(pos);
     this.farT = far ? this.farT + dt : 0;
-    if (this.farT > G.awayFor && (this.state !== 'hurt' || this.nHealed > 0 || this.gx !== G.x)) { this.reset(); ev.push({ kind: 'hurtagain' }); }
+    if (!this.reunited && this.farT > G.awayFor && (this.state !== 'hurt' || this.nHealed > 0 || this.gx !== G.x)) { this.reset(); ev.push({ kind: 'hurtagain' }); }
     if (this.state === 'hurt') this.stepHurt(p, dt, ev);
     else this.stepWell(p, dt, ev);
+    if (!this.reunited) this.stepThaw(p, dt, ev);
     // nobody walks through it (a flier high over its shell may)
-    if (!this.seat && pos.y < G.y + 3 && inBody(pos.x, pos.z, this.gx)) {
-      let dx = pos.x - this.gx, dz = pos.z - G.z;
-      if (Math.hypot(dx, dz) < 1e-6) dx = -1;
-      const u = dx / (G.a + 0.3), v = dz / (G.b + 0.3), s = 1 / Math.hypot(u, v);
-      pos.x = this.gx + dx * s * 1.001; pos.z = G.z + dz * s * 1.001;
+    if (!this.seat && pos.y < G.y + 3 && inBody(pos.x, pos.z, this.gx, 0.3, this.gz, this.h)) {
+      const c = Math.cos(this.h), s = Math.sin(this.h);
+      let dx = pos.x - this.gx, dz = pos.z - this.gz;
+      if (Math.hypot(dx, dz) < 1e-6) { dx = -c; dz = -s; }
+      const lx = dx * c + dz * s, lz = -dx * s + dz * c, u = lx / (G.a + 0.3), v = lz / (G.b + 0.3), k = 1.001 / Math.hypot(u, v);
+      pos.x = this.gx + (lx * c - lz * s) * k; pos.z = this.gz + (lx * s + lz * c) * k;
     }
     // the gate: open while the giant waits at the fort or you are inside (never shut on you)
     const want = this.state === 'docked' || inFort(pos);
@@ -206,8 +339,29 @@ export class GiantRun {
     }
     return this.done(ev);
   }
+  stepThaw(p, dt, ev) {
+    const t = this.t, F = this.flame, pos = p.pos;
+    if (this.freedAt != null) return;
+    if (F) {
+      if (Math.hypot(pos.x - F.x, pos.z - F.z) > THAW.still) { this.flame = null; ev.push({ kind: 'flameout', k: F.k }); } // (you moved: the flame just stops)
+      else if (F.out != null && t >= F.out) { // a frost shard crossed it: Brr! the last melted shell freezes again
+        this.flame = null; this.coolUntil = t + THAW.cool; this.help.miss('thaw');
+        const back = this.shells > 0; if (back) this.shells--;
+        ev.push({ kind: 'frosted', k: F.k, back, shells: this.shells });
+      } else if (t >= F.at) {
+        this.flame = null; this.shells++;
+        ev.push({ kind: 'shell', n: this.shells, of: THAW.shells.length });
+        if (this.shells >= THAW.shells.length) { this.freedAt = t; this.help.won('thaw'); this.setReunited(true); ev.push({ kind: 'freed' }); }
+      }
+    }
+    // out of the fort: the cold comes back in (every shell freezes again)
+    if (!inFort(pos) && this.freedAt == null && (this.shells > 0 || this.flame)) {
+      this.awayT += dt;
+      if (this.awayT > THAW.away) { const n = this.shells; this.flame = null; this.shells = 0; this.awayT = 0; if (n) ev.push({ kind: 'refroze', n }); }
+    } else this.awayT = 0;
+  }
   stepHurt(p, dt, ev) {
-    const t = this.t, G = GIANT, pos = p.pos;
+    const t = this.t, G = GIANT, pos = p.pos, c = this.clockT;
     // a heal under way: done after GIANT.cast; moving away (or a slam on you) and it fizzles
     if (this.casting) {
       const C = this.casting;
@@ -215,65 +369,84 @@ export class GiantRun {
       if (Math.hypot(pos.x - C.x, pos.z - C.z) > G.still) { ev.push({ kind: 'fizzle', k: C.k }); this.casting = null; this.until = Math.max(this.until, t + 0.3); }
       else if (t >= C.at) this.healDone();
     }
+    if (this.state !== 'hurt') return;
     // the thorns glow one at a time, each across the body from the last
     if (this.cur < 0 && t >= this.nextGlow) {
       this.cur = nextSore(this.healed, this.last);
       this.last = this.cur;
       ev.push({ kind: 'glow', k: this.cur });
     }
-    // it thrashes at you (only when you are close): the ring follows where you are going, stops, the slam
+    // it thrashes at you (only when you are close): the ring follows where you are going, stops, the slam (on the place's clock)
     const close = Math.hypot(pos.x - this.gx, pos.z - G.z) < G.range && pos.y < G.y + 6;
     if (!this.atk) {
-      if (!close) { this.nextAtk = Math.max(this.nextAtk, t + 0.8); return; }
-      if (t < this.nextAtk) return;
+      if (!close) { this.nextAtk = Math.max(this.nextAtk, c + 0.8); return; }
+      if (c < this.nextAtk) return;
       const a = this.aim(p), lx = a.x - this.gx;
-      this.atk = { t0: t, lockAt: t + G.track, slamAt: t + G.track + G.lock, x: a.x, z: a.z, locked: false, kind: lx < -0.5 ? 'tail' : 'foot' };
+      this.atk = { t0: c, lockAt: c + G.track, slamAt: c + G.track + G.lock, x: a.x, z: a.z, locked: false, kind: lx < -0.5 ? 'tail' : 'foot' };
       ev.push({ kind: 'windup', x: a.x, z: a.z, what: this.atk.kind });
       return;
     }
     const A = this.atk;
     if (!A.locked) {
-      if (t < A.lockAt) { const a = this.aim(p); A.x = a.x; A.z = a.z; A.kind = a.x - this.gx < -0.5 ? 'tail' : 'foot'; return; }
+      if (c < A.lockAt) { const a = this.aim(p); A.x = a.x; A.z = a.z; A.kind = a.x - this.gx < -0.5 ? 'tail' : 'foot'; return; }
       A.locked = true; ev.push({ kind: 'lock', x: A.x, z: A.z });
     }
-    if (t < A.slamAt) return;
+    if (c < A.slamAt) return;
     const hit = Math.hypot(pos.x - A.x, pos.z - A.z) < G.ring + 0.3 && pos.y < G.y + 6;
     ev.push({ kind: 'slam', x: A.x, z: A.z, hit, what: A.kind });
-    this.atk = null; this.nextAtk = t + gapAfter(this.nHealed);
+    this.atk = null; this.nextAtk = c + gapAfter(this.nHealed);
     if (hit) this.puff(p, ev);
   }
+  // where it goes next from the stop it is at: home <-> the fort until it is well for good, then round the lake (NEXT_STOP)
+  nextStop(at) { return this.reunited ? NEXT_STOP[at] : at === 'home' ? 'dock' : 'home'; }
+  pad() { return this.state === 'well' ? padOf(this.gx, this.gz, this.h) : null; }
   stepWell(p, dt, ev) {
     const G = GIANT, pos = p.pos;
     if (this.state === 'well' || this.state === 'docked') { // a step onto the pad in front of its head: on its back
-      const padX = this.gx + G.pad, onPad = Math.hypot(pos.x - padX, pos.z - G.z) < 1.4 && pos.y < G.y + 1.5 && p.onGround !== false;
+      const pad = this.pad(), onPad = !!pad && Math.hypot(pos.x - pad.x, pos.z - pad.z) < 1.4 && pos.y < G.y + 1.5 && p.onGround !== false;
       const outGate = this.state === 'docked' && pos.x < G.gate.x + 0.95 && pos.x > G.gate.x - 0.6 && Math.abs(pos.z - G.z) < 1.6 && pos.y < G.y + 3; // (walking out of the gate)
-      if ((this.state === 'well' && onPad) || outGate) {
+      if (onPad || outGate) {
+        const at = this.state === 'docked' ? 'dock' : this.at, to = this.nextStop(at);
         this.seat = new GiantSeat(this, p); p.carry = this.seat; p.vel?.set?.(0, 0, 0);
-        this.state = this.state === 'well' ? 'out' : 'back';
-        ev.push({ kind: 'board', to: this.state });
+        this.to = to; this.legs = this.route(STOPS[to]);
+        this.state = to === 'dock' ? 'out' : to === 'home' ? 'back' : 'ferry';
+        if (at === 'dock' && !this.reunited && this.shells > 0) { this.shells = 0; this.flame = null; ev.push({ kind: 'refroze', n: 1 }); } // (leaving: the cold comes back)
+        ev.push({ kind: 'board', to: this.state, stop: to });
       }
       return;
     }
-    // swimming: out to the dock, or back home
-    const to = this.state === 'out' ? G.dock : G.x, d = to - this.gx, s = G.speed * dt;
-    this.gx = Math.abs(d) <= s ? to : this.gx + Math.sign(d) * s;
-    if (this.gx !== to) return;
-    const rider = this.seat?.rider;
-    if (rider) { rider.carry = null; this.seat = null; }
-    if (this.state === 'out') {
-      this.state = 'docked';
-      if (rider) { rider.pos.set(G.fort.x0 + 1.7, G.y, G.z); rider.vel?.set?.(0, 0, 0); rider.yaw = -Math.PI / 2; }
-      ev.push({ kind: 'docked' });
-    } else {
-      this.state = 'well';
-      if (rider) { rider.pos.set(this.gx + G.pad, G.y, G.z + 2.3); rider.vel?.set?.(0, 0, 0); rider.yaw = Math.PI; } // (set down on the shore, beside the pad)
-      ev.push({ kind: 'home' });
+    // swimming (or walking up the shore): along its legs, turning before it goes (the rider sits on its shell)
+    let left = dt;
+    while (left > 1e-9 && this.legs.length) {
+      const L = this.legs[0];
+      if (L.turn != null) {
+        const d = wrapA(L.turn - this.h), s = G.turn * left;
+        if (Math.abs(d) <= s) { this.h = L.turn; left -= Math.abs(d) / G.turn; this.legs.shift(); } else { this.h += Math.sign(d) * s; left = 0; }
+      } else {
+        const dx = L.x - this.gx, dz = L.z - this.gz, d = Math.hypot(dx, dz), s = G.speed * left;
+        if (d <= s) { this.gx = L.x; this.gz = L.z; left -= d / G.speed; this.legs.shift(); } else { this.gx += dx / d * s; this.gz += dz / d * s; left = 0; }
+      }
     }
+    if (this.legs.length) return;
+    const S = STOPS[this.to], rider = this.seat?.rider;
+    if (rider) { rider.carry = null; this.seat = null; }
+    this.at = this.to;
+    if (this.to === 'dock') this.state = 'docked'; else this.state = 'well';
+    if (rider) { rider.pos.set(S.set[0], G.y, S.set[1]); rider.vel?.set?.(0, 0, 0); rider.yaw = S.face; } // (set down: in the fort, or on the shore beside the pad)
+    ev.push({ kind: this.to === 'dock' ? 'docked' : this.to === 'home' ? 'home' : 'landed', stop: this.to });
+  }
+  // the legs to a stop: turn to face it, go there, turn the way the stop faces
+  route(S) {
+    const legs = [], dx = S.x - this.gx, dz = S.z - this.gz;
+    if (Math.hypot(dx, dz) > 0.05) { legs.push({ turn: Math.atan2(dz, dx) }, { x: S.x, z: S.z }); }
+    legs.push({ turn: S.h });
+    return legs;
   }
   done(ev) {
     for (const e of ev) this.counts[e.kind] = (this.counts[e.kind] ?? 0) + 1;
     this.log.push(...ev); if (this.log.length > 96) this.log.splice(0, this.log.length - 96);
     return ev;
   }
-  info() { return { state: this.state, healed: this.nHealed, order: [...this.order], glowing: this.cur, ring: this.ring(), gx: this.gx, gate: this.gateOpen, riding: !!this.seat }; }
+  info() { return { state: this.state, healed: this.nHealed, order: [...this.order], glowing: this.cur, ring: this.ring(), gx: this.gx, gz: this.gz, h: +this.h.toFixed(3), at: this.at, gate: this.gateOpen, riding: !!this.seat, reunited: this.reunited, shells: this.shells, flame: !!this.flame, help: this.help.info() }; }
 }
+const wrapA = a => ((a % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
