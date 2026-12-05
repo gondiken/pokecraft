@@ -41,7 +41,7 @@ export const REGIONS = {
   meadow: { name: 'Puddle Meadow', biome: 'wobble' },
   lake: { name: 'Slippy Lake', biome: 'wobbleLake' },
   cave: { name: 'Glowcap Caves', biome: 'wobbleCave' },
-  hills: { name: 'Bumpy Hills', biome: 'wobbleHills' }, // A2 2026-12-05: drawn on the new land south-east of the caves (bumpyhills.js)
+  hills: { name: 'Bumpy Hills', biome: 'wobbleHills', journey: true }, // A2 2026-12-05: drawn on the new land south-east of the caves (bumpyhills.js)
   // Owner 2026-12-05: the ability places are the Practice Pages, a fenced corner (the north band and the middle of the first page), like
   // the test chambers of a puzzle game: in colour (the Scribble never got there), no patches; the main game is round it.
   lab: { name: 'Practice Pages', biome: 'wobbleLab', practice: true },

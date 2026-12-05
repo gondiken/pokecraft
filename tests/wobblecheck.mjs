@@ -42,7 +42,8 @@ export async function checkWobble() {
   out.reach = from.size;
   const lakeBox = L.LAKE.box;
   for (const p of L.PATCHES) {
-    if (!from.has(`${p.x},${p.z}`)) problems.push(`patch ${p.id} cannot be reached on foot from the Camp`);
+    const journey = L.REGIONS[p.region]?.journey; // (A2: a journey region's patches past its first step need abilities: tests/hillscheck.mjs)
+    if (!from.has(`${p.x},${p.z}`) && !journey) problems.push(`patch ${p.id} cannot be reached on foot from the Camp`);
     const y = G.stand(p.x + 0.5, p.z + 0.5, L.heightAt(p.x, p.z) + 3);
     const inRing = (x, z) => Math.hypot(x + 0.5 - p.x - 0.5, z + 0.5 - p.z - 0.5) < L.RING - 0.2;
     let n = 0, wet = 0;
@@ -117,7 +118,7 @@ export async function checkWobble() {
   }
   // A1 (owner 2026-11-11): a packed meadow: from one patch to the nearest other is a short walk (centres 22-32 apart), and the walk
   // from the Camp to the farthest patch along the ground is short too (the lake: the same within the lake)
-  for (const p of L.PATCHES) {
+  for (const p of L.PATCHES.filter(q => !L.REGIONS[q.region]?.journey)) { // (a journey's patches are spread along its way)
     const near = Math.min(...L.PATCHES.filter(q => q !== p && q.region === p.region).map(q => Math.hypot(q.x - p.x, q.z - p.z)));
     if (near > 32) problems.push(`patch ${p.id}: the nearest other patch is ${Math.round(near)} away`);
   }
@@ -135,10 +136,11 @@ export async function checkWobble() {
   // step 6: a naive kid who only follows the guide arrow (wobbleAim: the nearest patch not cleared yet), walking straight the way it
   // points, jumping up one block when it bumps into a step, sliding along what it cannot climb, reaches every patch from the Camp
   {
-    const game = { beaten: [] };
+    const game = { beaten: L.PATCHES.filter(q => L.REGIONS[q.region]?.journey).map(q => L.patchKey(q.id)) }; // (a journey region: tests/hillscheck.mjs)
     let x = a[0], z = a[2], y = a[1], steps = 0, stuck = 0;
     const order = [];
-    while (order.length < L.PATCHES.length && steps < 30000) {
+    const goal = L.PATCHES.filter(q => !L.REGIONS[q.region]?.journey).length;
+    while (order.length < goal && steps < 30000) {
       const aim = L.wobbleAim(w, { x, y, z }, game), q = L.openPatches(game.beaten).find(r => Math.hypot(r.x + 0.5 - x, r.z + 0.5 - z) < 5);
       if (q) { game.beaten.push(L.patchKey(q.id)); order.push(q.id); continue; }
       const dx = aim.x - x, dz = aim.z - z, d = Math.hypot(dx, dz) || 1;
@@ -152,7 +154,7 @@ export async function checkWobble() {
       steps++;
     }
     out.kid = { order, steps, stuck, at: [x, z, y].map(v => +v.toFixed(1)) };
-    if (order.length < L.PATCHES.length) problems.push(`the arrow-following kid reached only patches ${order.join(', ')} (${stuck} stuck steps)`);
+    if (order.length < goal) problems.push(`the arrow-following kid reached only patches ${order.join(', ')} (${stuck} stuck steps)`);
   }
   // owner 2026-12-05: the same kid starting deep in the Practice Pages (anywhere a place left room) follows the arrow out through a gate
   out.labKids = [];

@@ -13,9 +13,11 @@ import { LiveCells } from './livecells.js';
 import { HillsRun, lane, stoneOf } from './hillsrun.js';
 import { SLIDE, slideZ, CROSS, CLIMB, FAN, MASSIF, HILLS, STEPS, hillsKey, inHills } from './bumpyhills.js';
 import { FULL } from './zapsprint.js';
+const KNOT_KEY = 'pw:wobble:patch27'; // (wobbleland.js patchKey(27): not imported, wobbleland.js imports bumpyhills.js)
 import { sound } from './sound.js';
 
 const play = n => { try { sound.play(n); } catch { /* sound is optional */ } };
+const RAINBOW = { x: 300.5, y: 11, z: 222.5, r: 62 }; // (the ending's rainbow: from inside the summit's foot to the Landslide's mouth)
 const FAR = 70; // (blocks: drawn only within this of a step)
 const WORDS = {
   enter: '⛰️ Bumpy Hills! Each of your creatures helps on the way up.',
@@ -33,7 +35,7 @@ class HillsPiece {
   constructor(scene) { this.s = scene; this.group = new THREE.Group(); scene.group.add(this.group); }
   get game() { return this.s.game; }
   get world() { return this.s.world; }
-  dispose() { this.group.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); }
+  dispose() { this.rainbow?.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); this.group.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); }
 }
 
 export class HillsLook extends HillsPiece {
@@ -71,6 +73,14 @@ export class HillsLook extends HillsPiece {
     for (const m of [this.lanterns, this.dust, this.boulders, this.rocks, this.lamps, this.streaks]) { m.frustumCulled = false; this.group.add(m); }
     this.group.add(this.stone, coil, this.hub, this.blades, this.wind);
     this.group.visible = false;
+    // the ending: once the knot on the summit is free, a crayon rainbow arcs from the summit down to where the journey began (seen from afar)
+    this.rainbow = new THREE.Group(); this.rainbow.visible = false; this.rainbow.name = 'hills-rainbow';
+    [0xff5a5a, 0xffa040, 0xffe04a, 0x6fd86a, 0x5aa8ff, 0xb07cff].forEach((c, i) => {
+      const m = new THREE.Mesh(new THREE.TorusGeometry(RAINBOW.r - i * 1.7, 0.85, 5, 40, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.78, depthWrite: false }));
+      m.rotation.y = Math.PI / 2; this.rainbow.add(m);
+    });
+    this.rainbow.position.set(RAINBOW.x, RAINBOW.y, RAINBOW.z);
+    scene.group.add(this.rainbow);
   }
   playing() { return this.s.playing(); }
   abilities(p) { return p?.be?.abilities ?? []; }
@@ -111,6 +121,7 @@ export class HillsLook extends HillsPiece {
     if (!this.run) return;
     this.cells.flush();
     if (this.sig !== (this.game.beaten || []).filter(k => k.startsWith('pw:wobble:hills:')).sort().join()) { this.sig = (this.game.beaten || []).filter(k => k.startsWith('pw:wobble:hills:')).sort().join(); this.run.keys(this.game.beaten); }
+    this.rainbow.visible = (this.game.beaten || []).includes(KNOT_KEY);
     if (!p) return;
     const here = inHills(p.pos.x, p.pos.z);
     if (here && !this.inside && !this.game.toldOnce?.has('hills:enter')) { this.game.toldOnce?.add('hills:enter'); this.game.ui?.toast?.(WORDS.enter); }
@@ -169,7 +180,7 @@ export class HillsLook extends HillsPiece {
     this.dust.count = di;
     for (const m of [this.dust, this.boulders, this.rocks, this.lamps, this.streaks, this.lanterns]) m.instanceMatrix.needsUpdate = true;
   }
-  info() { return this.run ? { hills: this.run.info(), hillsWord: this.game.player ? this.near(this.game.player) : null, hillsShown: this.group.visible } : {}; }
+  info() { return this.run ? { hills: this.run.info(), hillsWord: this.game.player ? this.near(this.game.player) : null, hillsShown: this.group.visible, hillsRainbow: this.rainbow.visible } : {}; }
 }
 export const HILLS_PIECES = [HillsLook];
 export { STEPS };

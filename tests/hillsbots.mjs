@@ -9,7 +9,7 @@
 //   zap    a zapper who keeps in the swinging wind always (a kid following it 0.35 s late too); zapping and standing still, a flier,
 //          a non-zapper never
 //   node tests/hillsbots.mjs   (exit 1 on a problem; HILLS_STEPS=dig,push,climb,zap, HILLS_ROWS=..., PC_DIFFICULTY=easy|hard, HILLS_KIND=max)
-import { wobbleEnv } from './wobblenode.mjs';
+// (no Node import at the top: the browser spec tests/specs/hills.mjs imports BRAINS from here and drives the real game with them)
 
 const RIDE = { // riding.js RIDE
   land: { kind: 'land', speed: 7.0, sprint: 9.5, jump: 11.2 },
@@ -18,7 +18,7 @@ const RIDE = { // riding.js RIDE
 };
 
 export async function hillsSetup() {
-  const E = await wobbleEnv();
+  const E = await (await import('./wobblenode.mjs')).wobbleEnv();
   E.w.setLive = (x, y, z, id) => { if (E.w.inBounds(x, y, z)) E.w.data[E.w.index(x, y, z)] = id; };
   E.H = await import('../src/bumpyhills.js'); E.R = await import('../src/hillsrun.js');
   E.C = await import('../src/creatureways.js'); E.S = await import('../src/species.js');
@@ -274,7 +274,10 @@ export async function runZapStep({ tries = 12 } = {}) {
   return { out, problems };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// the model players, for the browser spec: BRAINS.<name>(...) -> brain(E, run, t, st), E = { player, H: bumpyhills.js, R: hillsrun.js }
+export const BRAINS = { slide: () => slideBrain(skilledGo)(), slideKid: () => slideBrain(kidGo)(), mash: mashBrain, cross: () => crossBrain(skilledCross)(), holdW, climb: o => climbBrain(o)(), straightUp, fan: o => fanBrain(o)() };
+
+if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
   const { WAYS_HELP } = await import('../src/wayshelp.js');
   if (process.env.PC_DIFFICULTY) console.log(`level: ${(await import('../src/difficulty.js')).setDifficulty(process.env.PC_DIFFICULTY).label}`);
   if (process.env.HILLS_KIND === 'max') { WAYS_HELP.misses = true; WAYS_HELP.start = 6; console.log('kind help: the most from the first try'); } else WAYS_HELP.misses = false;

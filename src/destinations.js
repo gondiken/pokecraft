@@ -14,6 +14,7 @@ import { MID_X, MID_Z } from './world.js';
 import { GYMS } from './gyms.js';
 import { pictureWorld, fullName } from './pictureworlds.js'; // T40
 import { openPatches, GATES as WOBBLE_GATES } from './wobbleland.js'; // chapter 3: Wobbleland's patches
+import { hillsRoute } from './bumpyhills.js'; // A2: Bumpy Hills' patches are reached along its journey
 
 const dist2 = (p, x, z) => Math.hypot(x - p.x, z - p.z);
 
@@ -278,6 +279,22 @@ addDestination({
       madeText: 'The scribble! Step in to fight it.' })];
   },
 });
+// A2 (overnight 2026-12-05): a patch on a journey (Bumpy Hills): the arrow follows the way (bumpyhills.js hillsRoute: through each
+// step's place), the row is reached only at the patch itself
+class JourneyDestination extends SpotDestination {
+  constructor(o) { super(o); this.patch = o.patch; }
+  target(game) {
+    const label = this.label, q = this.patch;
+    return {
+      aim: p => {
+        const r = hillsRoute(p, q);
+        if (!r.label) { const d0 = Math.hypot(q.x + 0.5 - p.x, q.z + 0.5 - p.z); return { x: r.x, z: r.z, text: (arrow, d) => (d0 < this.radius ? `${label} is here!` : `${label} ${arrow} ${d}m`) }; }
+        return { x: r.x, z: r.z, text: (arrow, d) => `${r.label} ${arrow} ${d}m` };
+      },
+      status: () => '',
+    };
+  }
+}
 // Chapter 3 step 6: in Wobbleland, one row per patch you can fight now (wobbleland.js openPatches: the knot comes last); a cleared one leaves the list.
 const SIZE_WORD = { smudge: 'Smudge', tangle: 'Tangle', knot: 'The knot' };
 addDestination({
@@ -285,7 +302,7 @@ addDestination({
   rows: game => {
     const w = game.world?.wobble;
     if (!w) return [];
-    return openPatches(game.beaten, w.patches).map(q => new SpotDestination({ id: `wobble:${q.id}`, group: 'now', icon: '✏️',
+    return openPatches(game.beaten, w.patches).map(q => new (q.region === 'hills' ? JourneyDestination : SpotDestination)({ id: `wobble:${q.id}`, group: 'now', icon: '✏️', patch: q, // (A2)
       label: `${SIZE_WORD[q.size] ?? 'Patch'} ${q.id}`, radius: 6, where: () => [q.x + 0.5, q.z + 0.5],
       madeText: 'A scribbled patch! Step in to colour it back in.' }));
   },
