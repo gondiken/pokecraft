@@ -48,6 +48,12 @@
 //   giant (owner 2026-12-05, src/hurtgiant.js): healing Mossback's glowing thorn from its own side, keeping still while it heals and stepping
 //   out of the red ring once it stops always (Snugbun, Food, Pixie, Grass, a kid 0.3 s late); standing still, never dodging, circling while
 //   mashing, 0.7 s late never; a walker, flier, swimmer, climber, freezer, parkour runner or you on foot never reach the fort (its gate shut).
+//   thaw (overnight 2026-12-05, task A3, hurtgiant.js THAW): Mossback's little one frozen in the Ice Fort, four shells under a turning frost
+//   guard: Burn! a moment after a gap's edge reaches your side always (Fire, Drake, Toxic, from any side; a kid 0.35 s late mostly, with a
+//   jittery hand too); 0.7 s late, pressing once a gap is right in front, mashing, at random, once and waiting, walking round, or only as a
+//   gap leaves never (random: rarely, at most 1 in 6); a healer, a freezer or you on foot never. THAW_TRIES, THAW_ROWS=skilled,kid,...
+//   ending: the whole ending in one go with the real Player (heal > swap > melt > out > landed > home), the need places and the ice gone,
+//   a reload well for good (never hurts again), "Start this world over" brings it all back, leaving the fort half melted refreezes it.
 //   marsh (owner 2026-12-05, src/inkmarsh.js; the ink takes real HP): healing in time and waiting for each geyser to splash always (a kid 0.35 s
 //   late too, and healing only at the last moment); healing only at the start, walking straight on, dawdling 1 s at each row never; non-healers (flier, sprinter...) never.
 //   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,marsh, WAYS_ROWS=..., GIANT_ROWS=..., MARSH_ROWS=...)

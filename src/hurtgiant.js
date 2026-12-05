@@ -22,7 +22,7 @@
 //   The world heals: go far away (GIANT.away) and it is hurt again (the thorns back, it swims home).
 //
 //   THE ENDING (overnight 2026-12-05, task A3; owner: "after passing that ink marsh is again just a treasure chest? what's the point?"):
-//   why was Mossback so upset? Its little one is FROZEN in the Ice Fort: the Scribble shut it in a block of ice (three shells, THAW) and
+//   why was Mossback so upset? Its little one is FROZEN in the Ice Fort: the Scribble shut it in a block of ice (four shells, THAW) and
 //   left a ring of frost scribbles circling it (the frost guard: shards with gaps). Burn's ONE meaning, fire melts ice (things.js kind
 //   `frozen`, "Burn!" only for a burner):
 //   * a flame melts one shell when it burns THAW.burn s through a GAP in the frost guard (you keep still, as for a heal);
