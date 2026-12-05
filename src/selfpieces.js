@@ -8,12 +8,15 @@ import { Disguise } from './disguise.js';
 import { senseLookOf } from './abilities.js';
 import { nameOf } from './species.js';
 import { sound } from './sound.js';
+import { aimAt } from './things.js';
+import { B } from './blocks.js';
 
 class SelfPiece {
   constructor(scene) { this.s = scene; this.group = new THREE.Group(); scene.group.add(this.group); }
   get game() { return this.s.game; }
   get world() { return this.s.world; }
   abilities(p) { return p?.be?.abilities ?? []; }
+  atChest(p) { const hit = aimAt(this.world, p.eyePos, p.forward, 6); return hit?.id === B.CHEST; } // (like Echo!: never in place of opening a chest)
   dispose() { this.group.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); }
 }
 const play = n => { try { sound.play(n); } catch { /* sound is optional */ } };
@@ -25,7 +28,7 @@ export class HidePiece extends SelfPiece {
   constructor(scene) { super(scene); this.h = new Hiding(); this.t = 0; this.d = null; this.blockId = null; this.game.selfParts = { ...this.game.selfParts, hide: this }; }
   look(p) { return pickLook((x, y, z) => this.world.get(x, y, z), p.pos.x, p.pos.y, p.pos.z); }
   can(p) { return p === this.game.player && this.abilities(p).includes('sneak') && !p.carry && !p.climbing && !p.inWater && !this.game.scribble?.fighting; }
-  near(p) { if (!this.can(p) && !this.h.hidden) return null; return this.h.word(this.t, !!p.onGround, this.h.hidden ? null : this.look(p)); }
+  near(p) { if (!this.h.hidden && (!this.can(p) || this.atChest(p))) return null; return this.h.word(this.t, !!p.onGround, this.h.hidden ? null : this.look(p)); }
   offer(p) { const w = this.near(p); return w ? { word: w, t: 0, off: 0, anywhere: true } : null; }
   use(p) {
     if (!this.h.hidden && !this.can(p)) return false;
@@ -74,7 +77,7 @@ export class RewindPiece extends SelfPiece {
     for (let i = 0; i < 28; i++) { const m = new THREE.Mesh(geo, mat); m.visible = false; this.group.add(m); this.swirl.push(m); }
   }
   can(p) { return p === this.game.player && this.abilities(p).includes('rewind') && !p.carry && !this.game.scribble?.fighting; }
-  near(p) { return this.can(p) && this.tr.ready(this.t) ? SELF_REWIND.word : null; }
+  near(p) { return this.can(p) && this.tr.ready(this.t) && !this.atChest(p) ? SELF_REWIND.word : null; }
   offer(p) { const w = this.near(p); return w ? { word: w, t: 0, off: 0, anywhere: true } : null; }
   use(p) {
     if (!this.near(p)) return false;
