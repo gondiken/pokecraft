@@ -1074,3 +1074,58 @@ counted, from 6 blocks); Root Run's x-ray map through the hill felt confusing / 
   Lift!, the glow, looking away: Sense!, E lifts it), `liftipad` (a tap 0.8 beside a pen's stone lifts it), `sense` (Thinkit says Sense!
   with a pink ring; Echobat Echo! with the green-blue one), `rootrun` (Scalewing: nothing through the stone; Sproutle: the map). Pictures in
   `plans/chapter3/fixes-1205/`: `heal-stem.png`, `lift-maze.png`, `sense-mind.png`, `sense-echo.png`, `rootrun-nongrower.png`, `rootrun-grower.png`.
+
+*Owner 2026-12-05: Grow taken out, the Burrow Run*
+
+What the owner said: Grow did not feel like an ability ("we're absolutely not growing when we play the root run"), but "I liked the game
+itself": take Grow out, keep the Sunflower Steps (Heal), and make Root Run a Dig game. A guardian that chose Grow gets Heal.
+
+- **Grow is retired** (`src/abilities.js`): the id `grow` stays (ids are append-only) with `retired: true`; no type has it (Grass = Climb +
+  Heal), it has no chip, the box's Filter sheet shows 18 badges, the drawing board cannot pick it. `RETIRED = { grow: 'heal' }`:
+  `cleanChoice` turns a saved guardian's `ab: 'grow'` into Heal (studio.js `setAbility` uses it too). `ALL_ABILITY_IDS` keeps all 19.
+- **Gone:** Root Shield, the geodes, the grotto (growheal.js is Heal only; `FLATS5` keeps their old boxes so no land moves), Root Run
+  (`src/rootrun.js`) and the Beanstalk and beans (`src/beanstalk.js`), things.js `seam` / `seed`, wobblelive.js `RootRunLook` /
+  `Beanstalks` and the Root Shield drawing, waysbots `runGrow` / `runRootRun` / `runBean`, spec parts `grow` / `growipad` / `rootrun` /
+  `rootipad` / `beanstalk` / `beanipad` and their pictures. Kept: the bud huts, the hollow tree, the Sunflower Steps.
+- **The Burrow Run** (`src/burrowrun.js`, in Root Run's place x 61..75, z 44..68, its layout the owner liked; built by wayland.js
+  `waysLand` (`burrowLand`, last), stepped by `Trials` (`trials.burrow`), drawn by wobblelive.js `BurrowLook`, `NEED_PLACES` entry
+  `burrowrun` with `needs: 'dig'`). Dig's one rule unchanged: look at the soft earth, "Dig!", it crumbles (0.3 s). A way of brown earth
+  (one wide, two tall) runs through a stone hill; **the earth falls back in behind you**: a dug block trickles crumbs from its roof for
+  0.9 s and then fills, 2.6 s after it opened; caught = a soft puff back to the start. At each fork (3, 2, 3, 3, 3 ways) **a pink worm
+  wriggles out of the earth that leads on** and **a grey scribble curls out of each dead end**; digging a scribble caves the tunnel in
+  (0.6 s, the Scribble's tangle, a puff back). The worm is on every face you can dig, so the whole rule is "dig where the worm is". The end
+  is the chest room under a glass skylight (+3 Capture Cubes) and a plank back door that opens only from inside. A non-digger is told
+  once "Soft earth! Only a digger can dig it." and, after the usual tries, the "Needs Dig" card (Swap goes straight to a digger).
+- **Bots** (`node tests/waysbots.mjs`, rows `burrowrun.*`, 8 tries each at 60 / 20 fps; the prefix is `burrowrun.` because Charm's
+  burrow hut already prints `burrow.*` rows):
+
+  | bot | 60 fps | 20 fps | |
+  | --- | --- | --- | --- |
+  | skilled (Rattlepup: digs where the worm is) | 8/8, 15.6 s | 8/8, 17.2 s | |
+  | Pebblor, Lookapus (other diggers), a digging flier | 8/8 | 8/8 | 15.3-15.6 s |
+  | kid (0.35 s late at every dig) | 8/8, 27.1 s | 8/8, 28.2 s | |
+  | once (digs once, walks on) / slow | 0/8 | 0/8 | the earth fills in |
+  | mashing straight on / toward the chest / random / spinning | 0/8 | 0/8 | a scribble |
+  | standing still | 0/8 | 0/8 | |
+  | healer, climber, flier, pusher, zapper, on foot (no Dig) | 0/8 | 0/8 | never in |
+
+  Waiting at a fork (`BURROW_WAITS`): 1.2 s still wins, 1.5 s is the edge (5/8 at 20 fps), 1.7 s loses: about 1.6 s to look round.
+  Every other waysbots row is the same as before, except: the removed places' rows are gone; at the bud huts, the hollow tree and the
+  Sunflower Steps the old `grower` rows (Sproutle, Grass, then a "non-healer") became `grass` (Sproutle now heals: true / 6 of 6) and a new
+  `climber` row (Tightropa, Parkour: false) keeps a non-healer; `steps.glowAgrees` counts 276 checks (was 252) because of the new row.
+- **Spec `ways`:** `burrow` (real keys: pictures from the front and the top; Scalewing gets the why line and the card; Swap to Rattlepup,
+  "Dig!"; E + W held is caught by the falling earth; mashing straight on is caught by a scribble; digging where the worm is through the
+  game's loop reaches the chest room, opens the chest and goes out the back door, which shuts behind you), `burrowipad` (taps on the
+  action button and the joystick to the first fork). Pictures in `plans/chapter3/burrow/` (`burrow-*.png`). `heal` / `healipad` now try
+  the bud hut as Blazehound. The older subsections above still name pictures of the removed places; those files were deleted.
+- **Draw calls:** `BurrowLook` adds two (instanced meshes for the clues and the falling earth); spec `wobble` `look` measures 397 in Wobbleland (curl on and off), under 400.
+
+Choices (mine): the worm as the clue (a living thing poking out where the earth goes on; the dead end's scribble is the same "thing poking
+out", so a child must really look, not only see "something"). Dropped: Root Run's x-ray map through the hill (the owner found it
+confusing), warmer / colder earth (that is the Warm-or-Cold Dig's idea: never the same challenge twice), a different earth colour on the
+right way (too faint on the iPad, and it shows the whole way at once). The things kind is `burrow`, not `soft`, so the Earthworks mounds'
+rules never touch it. No Easy / Hard yet (wayshelp.js could slow its fill like the other runs).
+
+Questions for the owner:
+1. Is 2.6 s before the earth falls back in (about 1.6 s to look round at a fork) right for your son, or should Easy give more?
+2. Is the pink worm easy enough to spot on the iPad, or should it glow a little in the dark tunnel?

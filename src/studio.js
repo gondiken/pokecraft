@@ -205,7 +205,7 @@ export function createStudio(game, { startBattle, save }) {
     setColour(slot, ci) { const k = SLOTS.indexOf(slot); if (!draft || k < 0 || !KIT_COLOURS[ci]) return false; draft.c[k] = ci; this.refreshBoard(); return true; },
     setTab(slot) { if (!SLOTS.includes(slot) && slot !== ABILITY && !(slot === ATTACKS && PREVIEW)) return false; tab = slot; this.refreshBoard(); document.querySelector('#drawboard .db-scroll')?.scrollTo?.(0, 0); if (slot === ATTACKS) this.playAttack(); return true; },
     // the one ability you choose for your guardian (null = none yet); kept in the draft as `ab`, saved with the design
-    setAbility(id) { if (!draft || (id !== null && !cleanChoice(id))) return false; if (id) draft.ab = id; else delete draft.ab; tab = ABILITY; this.refreshBoard(); return true; },
+    setAbility(id) { if (!draft || (id !== null && !cleanChoice(id))) return false; if (id) draft.ab = cleanChoice(id); else delete draft.ab; tab = ABILITY; this.refreshBoard(); return true; },
     setName(n) { if (!draft) return false; draft.n = String(n ?? '').slice(0, NAME_MAX); return true; },
     shownName() { return draft ? (draft.n.trim() ? cleanDesign(draft).n : kitName(draft)) : ''; },
     // Fills #drawboard-body (ui.openPanel('drawboard')).

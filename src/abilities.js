@@ -2,8 +2,11 @@
 // Every creature walks (no chip). On top, its TYPE gives a set of abilities, and EVERY creature of that type has all of them (never "some
 // fly, some swim"). Types and abilities are many to many. A card shows them as chips; a place (step C) asks for one.
 // Every ability solves something no other can (owner 2026-11-14): Climb = a sheer wall taller than the fly cap (6 over the ground right
-// below), Pass = faded half-erased walls only (Squeeze = a crack in real stone), Lift = something you can never reach, Grow = cracked
-// stone (Push only shoves), Freeze = moving water stops, Swim = speed in water (anyone can dive), Rewind = it is already too late.
+// below), Pass = faded half-erased walls only (Squeeze = a crack in real stone), Lift = something you can never reach, Freeze = moving
+// water stops, Swim = speed in water (anyone can dive), Rewind = it is already too late.
+// Owner 2026-12-05: Grow was taken out ("a dud": nothing unique about growing something to split open a chest). Its id stays (ids are
+// saved: a guardian's design may say `ab: 'grow'`) but it is RETIRED: no type has it, it is never chosen, never shown as a chip, in the
+// Book or in the box's Filter sheet, and a saved choice of it cleans to Heal (`RETIRED`: "should just get heal instead").
 // Pictures: abilityicons.js draws each one as a badge (owner 2026-11-14: no emojis on screen); `icon` stays as a plain-text stand-in.
 // **Ids are saved later (the guardian's chosen one is saved now, in its design `ab`): append-only, never renamed.**
 
@@ -25,16 +28,18 @@ export const ABILITIES = {
   lift: { icon: '✨', name: 'Lift', line: 'Lifts out what you can never reach.' },
   charm: { icon: '💖', name: 'Charm', line: 'Wins over someone grumpy.' },
   sense: { icon: '🔊', name: 'Sense', line: 'An echo shows a hidden path for a moment.' },
-  grow: { icon: '🌱', name: 'Grow', line: 'Plants grow fast: roots split stone, beans shoot up.' },
+  grow: { icon: '🌱', name: 'Grow', line: 'Plants grow fast.', retired: true }, // (owner 2026-12-05: taken out; the id stays)
   heal: { icon: '💚', name: 'Heal', line: 'Brings grey, scribbled things back to colour.' },
 };
 for (const [id, a] of Object.entries(ABILITIES)) a.id = id;
-export const ABILITY_IDS = Object.keys(ABILITIES); // the order chips are shown in
+export const ALL_ABILITY_IDS = Object.keys(ABILITIES); // every id ever saved (append-only), retired ones too
+export const ABILITY_IDS = ALL_ABILITY_IDS.filter(id => !ABILITIES[id].retired); // the order chips are shown in (the ones in the game)
+export const RETIRED = { grow: 'heal' }; // a retired id a save may still hold -> what it becomes
 
 const ab = s => s.split(' ');
 // type -> abilities (the map page's table, owner 2026-11-14). Custom has none of its own: the guardian's come from its design.
 export const TYPE_ABILITIES = {
-  normal: ab('push'), fire: ab('glow burn'), water: ab('swim'), grass: ab('climb grow'), electric: ab('glow zap'), ice: ab('freeze'),
+  normal: ab('push'), fire: ab('glow burn'), water: ab('swim'), grass: ab('climb heal'), electric: ab('glow zap'), ice: ab('freeze'),
   bug: ab('fly climb'), ghost: ab('fly pass'), mind: ab('fly lift sense'), metal: ab('zap push'), toxic: ab('burn'),
   pixie: ab('fly charm heal'), drake: ab('fly burn'), rainbow: ab('fly glow'), cosmic: ab('fly glow'), sound: ab('fly sense'),
   bone: ab('dig'), alien: ab('fly lift'), sky: ab('fly'), slime: ab('climb squeeze'), light: ab('glow'), paper: ab('fly squeeze'),
@@ -65,7 +70,7 @@ export function abilityText(id, type = null) {
 let kitFlies = () => false;
 export const registerKitFlies = fn => { kitFlies = fn; }; // guardiankit.js hands its `flies(design)` over (it imports this file)
 export const CHOOSABLE = ABILITY_IDS.filter(id => id !== 'fly');
-export const cleanChoice = id => (typeof id === 'string' && CHOOSABLE.includes(id) ? id : null);
+export const cleanChoice = id => (typeof id !== 'string' ? null : CHOOSABLE.includes(id) ? id : CHOOSABLE.includes(RETIRED[id]) ? RETIRED[id] : null);
 
 // sp = the SPECIES entry, c = the creature (optional; the guardian needs its design `c.paint`). -> ability ids in ABILITY_IDS order.
 export function abilitiesOf(sp, c) {
