@@ -194,6 +194,7 @@ export class HillsRun {
       if (p.onGround && p.pos.y > SUMMIT.top + 0.5 && inBox(SUMMIT, p.pos.x, p.pos.z)) this.finish('zap');
       else if (p.onGround && p.pos.y < MASSIF.top + 3) { if (this.rose > HILLS_RULES.liftMin) { this.help.miss(HELP_ID.zap); ev.push({ kind: 'fell' }); } this.rose = 0; }
     }
+    ev.push(...this.events); this.events = []; // (what this step emitted itself: a puff, a step done, saved in the same frame)
     return ev;
   }
   info() {

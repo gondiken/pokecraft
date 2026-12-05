@@ -28,19 +28,21 @@ const listen = page => page.evaluate(() => { const g = window.pokecraft; window.
 const TEAM = ['pebblor', 'sproutle', 'ampup']; // Rock (Dig + Push), Grass (Climb), Electric (Zap): the journey needs all three
 const setTeam = (page, team = TEAM) => page.evaluate(async team => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = team.map(s => S.makeCreature(s, 30)); }, team);
 const as = async (page, sp, team = TEAM) => { for (let k = 0; k < 3 && (await be(page)).species !== sp; k++) { await page.keyboard.press(`Digit${team.indexOf(sp) + 1}`); await frames(page, 3); } };
-// a model player of tests/hillsbots.mjs through the game's own loop: its keys as key events each frame, its presses as E
-const drive = (page, brain, opts, until, limit = 600000) => page.evaluate(async ([brain, opts, until, limit]) => {
+// a model player of tests/hillsbots.mjs through the game's own loop: its keys as key events each frame, its presses as E. `secs` = game
+// seconds (the run's own clock), so a slow software renderer only takes longer; `until` is read on the run as it is now
+const drive = (page, brain, opts, until, secs = 120) => page.evaluate(async ([brain, opts, until, secs]) => {
   const g = window.pokecraft, p = g.player, H = await import('/src/bumpyhills.js'), R = await import('/src/hillsrun.js'), B = (await import('/tests/hillsbots.mjs')).BRAINS;
-  const run = g.world.hills.run, E = { player: p, H, R }, b = B[brain](opts), st = {}, held = new Set(), done = new Function('g', 'run', 'return ' + until);
+  const E = { player: p, H, R }, b = B[brain](opts), st = {}, held = new Set(), done = new Function('g', 'run', 'return ' + until);
   const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code === 'Space' ? ' ' : code.replace('Key', '').toLowerCase(), bubbles: true }));
-  const t0 = performance.now(); let t = 0, last = null, misses = 0;
-  const seen = run.emit.bind(run); run.emit = e => { if (e.kind === 'puffed') { misses++; st.puffed = true; } return seen(e); };
+  const t0 = performance.now(), first = g.world.hills.run, r0 = first.t; let misses = 0, hooked = null, runs = 0;
+  const hook = r => { if (hooked === r) return; hooked = r; runs++; const orig = r.emit.bind(r); r.emit = e => { if (e.kind === 'puffed' && r === g.world.hills.run) { misses++; st.puffed = true; } return orig(e); }; };
   return await new Promise(res => {
-    const go = now => {
-      if (last != null) t += Math.min(0.05, (now - last) / 1000); last = now;
-      const fin = r => { for (const c of held) key(c, false); run.emit = seen; res({ ...r, t: +t.toFixed(1), misses, y: +p.pos.y.toFixed(1), z: +p.pos.z.toFixed(1) }); };
+    const go = () => {
+      const run = g.world.hills.run; hook(run);
+      const t = run === first ? run.t - r0 : (first.t - r0) + run.t;
+      const fin = r => { for (const c of held) key(c, false); res({ ...r, t: +t.toFixed(1), misses, runs, y: +p.pos.y.toFixed(1), z: +p.pos.z.toFixed(1) }); };
       if (done(g, run)) return fin({ won: true });
-      if (performance.now() - t0 > limit) return fin({ won: false });
+      if (t > secs || performance.now() - t0 > 3000000) return fin({ won: false });
       const k = b(E, run, t, st) || {};
       for (const c of [...held]) if (!k[c]) { key(c, false); held.delete(c); }
       for (const c of Object.keys(k)) if (k[c] && !held.has(c)) { key(c, true); held.add(c); }
@@ -49,7 +51,7 @@ const drive = (page, brain, opts, until, limit = 600000) => page.evaluate(async 
     };
     requestAnimationFrame(go);
   });
-}, [brain, opts, until, limit]);
+}, [brain, opts, until, secs]);
 
 export default async function ({ browser, base, t }) {
   fs.mkdirSync(DIR, { recursive: true });
@@ -112,37 +114,37 @@ export default async function ({ browser, base, t }) {
       t.ok(sp1 === 'pebblor' && a1 === 'Dig!', `F goes straight to ${sp1}; at the packed earth the button says "${a1}"`);
       // naive: dig straight on (E whenever it says Dig!): the hill slides back in and puffs you out
       await page.evaluate(() => { window.__toasts = []; });
-      const mash = await drive(page, 'mash', null, 'false', 400000);
+      const mash = await drive(page, 'mash', null, 'false', 12);
       const r1 = await run();
       t.ok(mash.misses >= 1 && !r1.done.dig, `digging straight on: the hill slides back in, puffed out to the mouth (${JSON.stringify(mash)}; "${await toasts(page)}")`);
       // skilled, through the game's loop: dig to a lit pocket, wait there while it rumbles, on to the next
       await put(page, ...mouth);
-      const dig = await drive(page, 'slide', null, 'run.done.dig', 900000);
-      t.ok(dig.won && (await keys()).includes('pw:wobble:hills:dig'), `waiting in the lit pockets: through the Landslide in ${dig.t} s (game time), ${dig.misses} misses; the key saved (${await keys()})`);
+      const dig = await drive(page, 'slide', null, 'run.done.dig', 90);
+      t.ok(dig.won && (await keys()).includes('pw:wobble:hills:dig'), `waiting in the lit pockets: through the Landslide (${JSON.stringify(dig)}); the key saved (${await keys()})`);
       await pic('hills-valley-a.png');
       // 2 the Boulder Crossing as Pebblor (Rock: Push too): pushing without stopping meets a boulder; pushing right after one went by gets across
       const C = H.CROSS;
       await put(page, ...C.start, 0, -0.05); await frames(page, 2);
-      const hold = await drive(page, 'holdW', null, 'false', 300000);
+      const hold = await drive(page, 'holdW', null, 'false', 10);
       t.ok(hold.misses >= 1 && !(await run()).done.push, `holding W against the stone: a boulder bonks it, puffed back (${JSON.stringify(hold)})`);
       await put(page, ...C.start, 0, -0.05);
-      const push = await drive(page, 'cross', null, 'run.done.push', 900000);
-      t.ok(push.won && (await keys()).includes('pw:wobble:hills:push'), `pushing right after each boulder: across in ${push.t} s, ${push.misses} misses; saved`);
+      const push = await drive(page, 'cross', null, 'run.done.push', 60);
+      t.ok(push.won && (await keys()).includes('pw:wobble:hills:push'), `pushing right after each boulder: across (${JSON.stringify(push)}); saved`);
       // 3 the Stone Fall as Sproutle: climbing straight up is knocked down; stepping aside from a wobbling stone gets up
       await as(page, 'sproutle');
       await put(page, ...H.CLIMB.start, 0, 0); await frames(page, 2);
-      const straight = await drive(page, 'straightUp', null, 'false', 400000);
+      const straight = await drive(page, 'straightUp', null, 'false', 8);
       t.ok(straight.misses >= 1 && !(await run()).done.climb, `climbing straight up: a stone knocks you down (${JSON.stringify(straight)})`);
       await put(page, ...H.CLIMB.start, 0, 0);
-      const climb = await drive(page, 'climb', {}, 'run.done.climb', 900000);
-      t.ok(climb.won && (await keys()).includes('pw:wobble:hills:climb'), `stepping aside: up the Stone Fall in ${climb.t} s, ${climb.misses} misses; saved`);
+      const climb = await drive(page, 'climb', {}, 'run.done.climb', 60);
+      t.ok(climb.won && (await keys()).includes('pw:wobble:hills:climb'), `stepping aside: up the Stone Fall (${JSON.stringify(climb)}); saved`);
       await pic('hills-plateau.png');
       // 4 the Swinging Fan as Ampup: zap the coil, keep in the swinging wind, onto the summit
       await as(page, 'ampup');
       await put(page, ...H.FAN.start, 0, 0); await frames(page, 2);
-      const zap = await drive(page, 'fan', {}, 'run.done.zap || g.player.pos.y > 34', 900000);
+      const zap = await drive(page, 'fan', {}, 'run.done.zap || g.player.pos.y > 34', 40);
       await pic('hills-fan-ride.png');
-      const zap2 = zap.won && !(await run()).done.zap ? await drive(page, 'fan', {}, 'run.done.zap', 900000) : zap;
+      const zap2 = zap.won && !(await run()).done.zap ? await drive(page, 'fan', {}, 'run.done.zap', 40) : zap;
       t.ok(zap2.won && (await keys()).length === 4, `in the swinging wind up onto the summit in ${zap.t + (zap2 === zap ? 0 : zap2.t)} s; all four steps saved (${await keys()})`);
       // a reload keeps them: the slide is open, the stone gone, the fan blowing
       const reload = async () => {

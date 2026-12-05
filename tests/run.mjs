@@ -12,7 +12,7 @@ import { setDifficulty } from '../src/difficulty.js';
 if (process.env.PC_DIFFICULTY) console.log(`level: ${setDifficulty(process.env.PC_DIFFICULTY).label}`);
 
 const FAST = ['roster', 'seventh', 'four-types', 'bone-alien', 'icon', 'blocks', 'map', 'kindhelp', 'difficulty', 'jump'];
-const LIMIT_MIN = { 'treasure-vault': 20, 'clock-tower': 20, 'hidden-hill': 15, 'firewall-maze': 20, 'big-map': 20, champion: 30, caves: 25, 'old-saves': 25, 'new-gyms': 25, fx: 25, moves: 25, gym: 25, squad: 20, pirate: 45, ways: 60 };
+const LIMIT_MIN = { 'treasure-vault': 20, 'clock-tower': 20, 'hidden-hill': 15, 'firewall-maze': 20, 'big-map': 20, champion: 30, caves: 25, 'old-saves': 25, 'new-gyms': 25, fx: 25, moves: 25, gym: 25, squad: 20, pirate: 45, ways: 60, hills: 60 }; // (hills: A2, the journey played through the game's loop)
 
 const args = process.argv.slice(2);
 const skip = new Set(), only = [];
