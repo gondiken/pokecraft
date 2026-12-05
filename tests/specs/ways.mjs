@@ -78,7 +78,7 @@
 //           watcher only squints "?") along the wall to the chest; running in = spotted; the Lantern Walk (key events through the game):
 //           Sproutle is spotted when Snoozle looks back, Bushling steps back and follows him into his room (ways-hut-*.png, ways-walk-*.png)
 //   sense:  real keys: the cloud lift up a hush bridge as Sproutle (no word, walking on falls, puffed back up, the card), Swap to Thinkit:
-//           "Echo!", the ring, the stones glow; walking them from memory (the model player through the game's button) to the chest; the
+//           "Sense!" (a Mind creature; a Sound one says "Echo!": owner 2026-12-05), the ring, the stones glow; walking them from memory (the model player through the game's button) to the chest; the
 //           Echo Path: one echo and straight on falls, echo + remember + keep moving gets across (ways-echo-*.png, ways-echopath-back.png)
 //   sneakipad: the hut with the joystick (a little = walk, all the way = run) and a tap on Swap and the action button; the hush bridge
 //           with taps (Swap, Echo!) and the joystick
@@ -135,6 +135,8 @@ const only = process.env.WAYS_ONLY;
 const want = name => !only || only.split(',').includes(name);
 const SHOTS = path.join(ROOT, 'tests', 'screenshots');
 const shot = async (page, name) => { await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren()); await page.screenshot({ path: path.join(SHOTS, name), timeout: 180000 }); console.log(`    screenshot ${name}`); };
+const FIXES = path.join(ROOT, 'plans', 'chapter3', 'fixes-1205'); // owner 2026-12-05's fixes: the pictures go with the plan
+const shotTo = async (page, name) => { const fs = await import('node:fs'); fs.mkdirSync(FIXES, { recursive: true }); await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren()); await page.screenshot({ path: path.join(FIXES, name), timeout: 180000 }); console.log(`    screenshot plans/chapter3/fixes-1205/${name}`); };
 const frames = (page, n = 3) => page.evaluate(n => new Promise(r => { let k = 0; const f = () => (++k >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
 const team = page => page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = [S.makeCreature('scalewing', 30), S.makeCreature('sproutle', 30), S.makeCreature('boomwing', 30)]; });
 const put = (page, x, y, z, yaw = 0, pitch = -0.1) => page.evaluate(([x, y, z, yaw, pitch]) => { const p = window.pokecraft.player; p.pos.set(x, y, z); p.vel.set(0, 0, 0); p.yaw = yaw; p.pitch = pitch; }, [x, y, z, yaw, pitch]);
@@ -212,6 +214,10 @@ export default async function ({ browser, base, t }) {
       Rn.step({ pos: { x: 60, y: 11, z: 60 } }, 0.1); const healed = [Q.hearts, Rn.need(Q), Q.state].join();
       t.ok(looks === '0.40,0.96,1.00,0.92,0.60' && fakes === '0.40,0.55,0.55' && on && first && h1 === 1 && guard === 1 && crossed === '0,4,sulk' && healed === '0,3,block' && !Rn.aimedRay({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, []) && CH.MOODS.big.need === 4,
         `Charm: a look turns in ${m.turn} s and holds ${m.hold} s (${looks}), a fake stops at ${CH.FAKE.part} with shut eyes (${fakes}); a charm while its eyes are on you = a heart (${h1}), a double tap counts once (${guard}), a second press in the same look = cross: hearts gone, one more to fill, a sulk (${crossed}); far away it is grumpy again (${healed}); needs ${Object.entries(CH.MOODS).map(([k, v]) => k + ' ' + v.need).join(', ')}`);
+    }
+    { // owner 2026-12-05: the big button's one aim rule (src/aimrule.js, tests/aimcheck.mjs)
+      const { problems, out: o } = await (await import('../aimcheck.mjs')).runAim();
+      t.ok(!problems.length, `the aim rule: Cerebrix ${o['maze.dist']} from the Glass Maze's stone, looking 0.75 to its side (the old ray missed: ${o['maze.oldRayMissed']}) = ${o['maze.rough']}, looking away = ${o['maze.away']}, further back = ${o['maze.far']}; a Sound creature = ${o.sound}; Quiltbun at a wilted sunflower's stem = ${o.stem} (the old head-only ray missed: ${o['stem.oldRayMissed']}), its leaves = ${o.leaves}, the grass = ${o.ground}; two things side by side: always ${o.twoThings} ${problems.join('; ')}`);
     }
     t.ok(G.BRIGHT.slice().sort().join() === 'atlantis,cosmic,electric,fire,light,rainbow' && G.KEEN.join() === 'ghost,ninja', `Glowcap Caves: the glowing types are the Glow ability's (${G.BRIGHT}); Ghost / Ninja still sense (${G.KEEN})`);
   }
@@ -1241,7 +1247,17 @@ export default async function ({ browser, base, t }) {
       await frames(page, 2);
       const gl = await page.evaluate(() => { const i = window.pokecraft.gymLive.of('part:wobble').info(); return { riding: i.growheal.riding, glowing: i.glowing, drawn: i.glowDrawn }; });
       await shot(page, 'ways-sun-glow.png');
-      t.ok(lit && gl.riding === 0 && gl.glowing[1] && gl.drawn >= 12, `riding the first head level with the second: its head glows gold, a ring of ${gl.drawn} gold diamonds round it (${JSON.stringify(gl)})`);
+      t.ok(lit && gl.riding === 0 && gl.glowing[1] && gl.drawn >= 12, `riding the first head level with the second: its head glows gold, a ring of ${gl.drawn} gold diamonds round it (${JSON.stringify(gl)})`);      // owner 2026-12-05: Quiltbun on the grass looking at a wilted sunflower's STEM (not its head): the button says Heal!, E heals it
+      await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party[2] = S.makeCreature('quiltbun', 30); g.world.trials.growheal.reset(); });
+      await page.keyboard.press('Digit1'); await frames(page, 3); await page.keyboard.press('Digit3'); await frames(page, 3);
+      const f2 = St.flowers[1];
+      await put(page, f2.x + 0.5 - 2, St.g + 1, cz + 3.5); await frames(page, 2); await look(f2.x + 0.5, St.g + 3, cz); await frames(page, 3);
+      const qa = await act(), qwho = (await be(page)).species;
+      await shotTo(page, 'heal-stem.png');
+      await page.keyboard.press('KeyE'); await frames(page, 3);
+      const qst = await page.evaluate(() => window.pokecraft.world.trials.growheal.flowerState(window.pokecraft.world.trials.growheal.flowers[1]));
+      t.ok(qwho === 'quiltbun' && qa === 'Heal!' && qst !== 'wilted', `Quiltbun on the grass looking at the second sunflower's stem: the button says "${qa}", E heals it (${qst})`);
+      await page.keyboard.press('Digit2'); await frames(page, 3);
     }
     if (ipad) {
       // Root Shield with taps: a tap on a stone (where it is on the screen) roots it the moment the finger touches; its roots go across
@@ -1423,12 +1439,19 @@ export default async function ({ browser, base, t }) {
     const as = async sp => { for (let k = 0; k < 3 && (await be(page)).species !== sp; k++) await page.keyboard.press(['Digit1', 'Digit2', 'Digit3'][['scalewing', 'sproutle', 'snugbun'].indexOf(sp)]).then(() => frames(page, 3)); };
     if (!ipad) {
       // the hill from the south: the seams drawn through the stone, the red scribbles, the gold chest; and from its top: the whole map
+      // owner 2026-12-05: only a grower sees the seams through the stone; Scalewing sees a plain hill with the seam on its entrance stone
+      await as('scalewing');
+      await put(page, RR.start[0], RR.g + 1, RR.z1 + 7, 0, -0.05); await frames(page, 4);
+      const plain = await rr();
+      await shotTo(page, 'rootrun-nongrower.png');
+      await as('sproutle');
       await put(page, RR.start[0], RR.g + 1, RR.z1 + 7, 0, -0.05); await frames(page, 4);
       const far = await rr();
-      await shot(page, 'ways-rootrun-start.png');
+      await shot(page, 'ways-rootrun-start.png'); await shotTo(page, 'rootrun-grower.png');
       await put(page, RR.start[0] - 3, RR.f + 6, RR.z1 - 3, 0, -0.95); await frames(page, 4);
       await shot(page, 'ways-rootrun-map.png');
-      t.ok(far.xray > 60 && far.solid > 0 && !far.open.length, `Root Run: from the hill's front the seams are drawn through the stone (${far.xray} pieces: lines, red scribbles, the gold chest) and the entrance's seam on its face`);
+      t.ok(plain.xray === 0 && plain.solid > 0 && far.xray > 60 && far.solid > 0 && !far.open.length, `Root Run: as Scalewing a plain hill, only the entrance's seam on its face (${plain.xray} pieces through the stone); as Sproutle (Grow) from the hill's front the seams are drawn through the stone (${far.xray} pieces: lines, red scribbles, the gold chest) and the entrance's seam on its face`);
+      await as('scalewing');
     }
     // the entrance as Scalewing: no word, a press (a tap) says why; after 3 tries the card (Needs Grow, Sproutle lit); Swap: "Grow!"
     await tries(page, front, 3);
@@ -1624,10 +1647,10 @@ export default async function ({ browser, base, t }) {
       await shot(page, `ways-${dir}pen-without.png`);
       await swap(); await look(h.x, h.y, h.z); await frames(page, 2);
       const a1 = await act(), who = (await be(page)).species;
-      if (ipad) await tapAt(h.x, h.y, h.z); else await press();
+      if (ipad) await tapAt(h.x + 0.8, h.y, h.z); else await press(); // (owner 2026-12-05: a tap a little beside the stone counts, aimrule.js)
       await frames(page, 20);
       const held = await li(), a2 = await act();
-      t.ok(who === 'thinkit' && a1 === 'Lift!' && held.held === S.id && a2 === 'Drop!', `${tag}Swap goes straight to ${who}; the button says "${a1}"; ${ipad ? 'a tap on the stone' : 'a press'}: it floats up (held ${held.held}), the button says "${a2}"`);
+      t.ok(who === 'thinkit' && a1 === 'Lift!' && held.held === S.id && a2 === 'Drop!', `${tag}Swap goes straight to ${who}; the button says "${a1}"; ${ipad ? 'a tap a little beside the stone' : 'a press'}: it floats up (held ${held.held}), the button says "${a2}"`);
       const high = h.y + 3.7, pts = [[h.x, high, h.z], [Bw.x, high, Bw.z], [Bw.x, Bw.y + 0.25, Bw.z]];
       if (!ipad) { await steer(pts.slice(0, 1), { noDrop: true }); await frames(page, 6); await shot(page, 'ways-pen-lift.png'); }
       // the iPad: steer it with the look, then a tap on the action button = Drop!
@@ -1663,6 +1686,20 @@ export default async function ({ browser, base, t }) {
       await page.evaluate(() => { const p = window.pokecraft.player; p.pitch = 0.25; }); await frames(page, 3);
       await shot(page, 'ways-maze-cup.png');
       t.ok(half.pause && mz.bowls.glassmaze && open, `the Glass Maze: cell by cell (the stone lags the look), waiting at each shutter until it will stay open: into the gold cup, Drop!, the case opens (before ${JSON.stringify(before)}, ${JSON.stringify(end)}, bonks ${(await page.evaluate(() => window.pokecraft.world.trials.liftrewind.counts.bonk ?? 0))})`);
+      // owner 2026-12-05: Cerebrix (Mind: Fly, Lift, Sense) by the maze, looking ROUGHLY at its stone (0.75 to its side): Lift!, not Sense!;
+      // the stone glows softly; looking away: Sense! (its sixth sense); E with the rough look lifts it
+      await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party[1] = S.makeCreature('cerebrix', 30); g.world.trials.liftrewind.reset(); });
+      await page.keyboard.press('Digit1'); await frames(page, 3); await page.keyboard.press('Digit2'); await frames(page, 3);
+      await put(page, M.stand[0], M.g + 1, M.stand[1], 0, 0.1); await frames(page, 3);
+      await look(Sm.home.x + 0.75, Sm.home.y + 0.1, Sm.home.z); await frames(page, 4);
+      const cw = await act(), cwho = (await be(page)).species, glow = (await page.evaluate(() => window.pokecraft.gymLive.of('part:wobble').info().stoneGlow));
+      await shotTo(page, 'lift-maze.png');
+      await look(Sm.home.x + 5, Sm.home.y + 4, Sm.home.z); await frames(page, 3);
+      const cAway = await act();
+      await look(Sm.home.x + 0.75, Sm.home.y + 0.1, Sm.home.z); await frames(page, 3); await press(); await frames(page, 6);
+      const cHeld = await page.evaluate(() => window.pokecraft.world.trials.liftrewind.held?.s.id ?? null);
+      t.ok(cwho === 'cerebrix' && cw === 'Lift!' && cAway === 'Sense!' && glow > 0 && cHeld === 'glassmaze', `Cerebrix by the Glass Maze looking 0.75 to the side of its stone: "${cw}" (looking away: "${cAway}"), ${glow} resting stone(s) glowing softly; E lifts it (${cHeld})`);
+      await page.keyboard.press('KeyE'); await frames(page, 3); await page.keyboard.press('Digit2'); await frames(page, 3);
     }
     if (want('rewind') || ipad) {
       // a clock hut as Scalewing: the door slams as it comes near; no word, a press says why; after 3 tries the card (Needs Rewind,
@@ -1972,7 +2009,7 @@ export default async function ({ browser, base, t }) {
     }
     if (want('sense') || ipad) {
       // a hush bridge as Sproutle: the cloud lift up, no word on the button, walking on falls (puffed back up); after 3 tries the card;
-      // Swap to Thinkit: "Echo!", the ring and the stones light up; walking them (from memory: the bots' model player) to the islet's chest
+      // Swap to Thinkit: "Sense!" (owner 2026-12-05: a Mind creature's sixth sense, a pink ring), the ring and the stones light up; walking them (from memory: the bots' model player) to the islet's chest
       await as('sproutle');
       const Bd = SS.bridges.find(b => b.id === 'echo1'), [lx, lz] = Bd.lift;
       await put(page, lx + 0.5, Bd.g + 1, lz + 3.5, 0, -0.1); await frames(page, 3);
@@ -1995,7 +2032,7 @@ export default async function ({ browser, base, t }) {
       await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = -Math.PI / 2; p.pitch = -0.6; }); await frames(page, 1);
       await shot(page, `ways-${dir}echo-lit.png`);
       const a2 = await act();
-      t.ok(who === 'thinkit' && a1 === 'Echo!' && i1.sneaksense.lit > 0 && i1.stonesDrawn > 0 && a2 !== 'Echo!', `${tag}Swap to ${who}: the button says "${a1}"; a press: the ring runs out and ${i1.sneaksense.lit} hidden stones glow (${i1.stonesDrawn} drawn); the echo needs a moment to come back (the button: "${a2}")`);
+      t.ok(who === 'thinkit' && a1 === 'Sense!' && i1.sneaksense.lit > 0 && i1.stonesDrawn > 0 && a2 !== 'Sense!' && i1.ringColour === 0xff9ad8 && i1.senseName === 'Sixth sense', `${tag}Swap to ${who}: the button says "${a1}"; a press: the ring runs out and ${i1.sneaksense.lit} hidden stones glow (${i1.stonesDrawn} drawn); the echo needs a moment to come back (the button: "${a2}")`);
       const cross = (id) => page.evaluate(async ([id]) => { // the bots' model player in the page (skilled: echoes through the game's own button hook, remembers, paces)
         const g = window.pokecraft, p = g.player, R = g.world.trials.sneaksense, SSm = await import('/src/sneaksense.js'), Bm = await import('/tests/sneaksensebrains.mjs');
         const B0 = R.bridges.find(q => q.b.id === id), Bdef = B0.b, n0 = R.counts.puffed ?? 0;
@@ -2022,8 +2059,21 @@ export default async function ({ browser, base, t }) {
       await look(ch[0] + 0.5, ch[1] + 0.6, ch[2] + 0.5); await frames(page, 2);
       const word = await act(); await press();
       const cubes1 = await page.evaluate(() => window.pokecraft.cubes);
-      t.ok(c1.done && word === 'Open' && cubes1 === cubes0 + 3, `${tag}Thinkit walks the stones it saw to the islet (${c1.done}, ${c1.falls} falls on the way) and opens the chest ("${word}": +${cubes1 - cubes0}; at a chest the button says Open, not Echo!)`);
+      t.ok(c1.done && word === 'Open' && cubes1 === cubes0 + 3, `${tag}Thinkit walks the stones it saw to the islet (${c1.done}, ${c1.falls} falls on the way) and opens the chest ("${word}": +${cubes1 - cubes0}; at a chest the button says Open, not Sense!)`);
       if (!ipad) {
+        // owner 2026-12-05: the same game for a Sound creature: Echobat says "Echo!" and its ring is the echo's green-blue; Thinkit's pink (a picture)
+        await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party[1] = S.makeCreature('echobat', 30); g.world.trials.sneaksense.echo = null; });
+        await put(page, Bd.landing.x0 + 1.5, 32, Bd.landing.z0 + 1.5, -Math.PI / 2, -0.6); await frames(page, 3);
+        await page.keyboard.press('Digit2'); await frames(page, 3);
+        const ew = await act(); await press(); await frames(page, 2);
+        const ei = await si();
+        await shotTo(page, 'sense-echo.png');
+        await page.evaluate(() => { window.pokecraft.world.trials.sneaksense.echo = null; });
+        await page.keyboard.press('Digit3'); await frames(page, 3);
+        const mw = await act(); await press(); await frames(page, 2);
+        const mi = await si();
+        await shotTo(page, 'sense-mind.png');
+        t.ok(ew === 'Echo!' && ei.ringColour === 0x9fe8ff && ei.senseName === 'Echo' && mw === 'Sense!' && mi.ringColour === 0xff9ad8 && mi.senseName === 'Sixth sense' && mi.sneaksense.lit > 0, `Sense, one rule, two looks: Echobat (Sound) "${ew}" with a green-blue ring (${ei.ringColour.toString(16)}), Thinkit (Mind) "${mw}" with a pink ring (${mi.ringColour.toString(16)}), ${mi.sneaksense.lit} stones lit`);
         // the Echo Path: walking straight on after one echo falls; the skilled way (echo, remember, keep moving) gets across
         const E = SS.bridges.find(b => b.id === 'echopath');
         await put(page, E.landing.x0 + 1.5, 32, E.landing.z0 + 1.5, -Math.PI / 2, -0.3); await frames(page, 3);

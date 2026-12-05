@@ -27,12 +27,13 @@
 import { B } from './blocks.js';
 import { aimAt, thingAt } from './things.js';
 import { caseCells } from './earthworks.js';
+import { aimBall, aimRod, bestAim } from './aimrule.js'; // owner 2026-12-05: aim at the thing you see
 
 export const PROP = B.HOUSE_PROP; // (solid, never drawn: a model shows a geode, a slab, a bud)
 export const GROW = { root: 0.4, away: 16, reach: 6 };     // roots take `root` s to split; a split stone closes again when you are `away` away
 export const HEAL = { bloom: 12, reach: 6 };               // a healed door stays open `bloom` s (never shut on you)
 // The Sunflower Steps' flowers: rise `rise` blocks a second (after `perk` s), stay up `hold` s at the top, droop in `droop` s
-export const SUN = { rise: 3, perk: 0.3, hold: 2.0, droop: 0.6, r: 1.3, walk: 4, petals: 8 };
+export const SUN = { rise: 3, perk: 0.3, hold: 2.0, droop: 0.6, r: 1.3, walk: 4, petals: 8, reach: 10, stem: 1.0 }; // (owner 2026-12-05: a wilted sunflower is aimed at by any part of it: its stem and leaves (a rod of radius `stem`) or its head; from the ground its head may be up to `reach` away; riding a sunflower, GROW.reach as before: a longer reach up there would let a heal at the top of your flower win, which the game's timing (the glow) is about)
 // When a heal of the next sunflower gets you across (feet on yours minus its wilted head): a walker [lo, hi], a flier over the clouds
 // (it sinks when it lets go, so it heals a bit later) [flyLo, hi]. Measured with the bots (tests/waysbots.mjs: the first moment over
 // -1.3 .. 3.3 wins for a walker, over 1.0 .. 3.2 for Twinklet); the glow keeps a margin inside (a 20 fps frame moves 0.45).
@@ -105,7 +106,13 @@ export function headAt(f, s) {
   return f.high + (f.low - f.high) * k;
 }
 export const wellFor = f => SUN.perk + (f.high - f.low) / SUN.rise + SUN.hold; // a healed flower is well this long, then it droops
-const headBall = f => ({ x: f.x + 0.5, y: f.low - 0.4, z: STEPS.z + 0.5 }); // (what you aim at: its wilted head)
+const headBall = f => ({ x: f.x + 0.5, y: f.low - 0.4, z: STEPS.z + 0.5 }); // (its wilted head; the drawn head hangs a little toward z +)
+// owner 2026-12-05 ("aim at the thing you SEE"): a wilted sunflower is its whole drawing: the stem with its leaves from the ground up to
+// the neck, and the drooping head (aimrule.js, with its slack). g = the ground's top. -> { t, off } or null
+export function aimFlower(eye, dir, f, g, reach) {
+  const x = f.x + 0.5, z = STEPS.z + 0.5;
+  return bestAim(aimRod(eye, dir, { x, y: g + 1, z }, { x, y: f.low + 1.2, z }, SUN.stem, reach), aimBall(eye, dir, { x, y: f.low + 0.1, z: z + 0.55 }, SUN.r, reach), aimBall(eye, dir, headBall(f), 0.95, reach));
+}
 
 // The blocks (wayland.js waysLand). Registers world.things (seams, wilted doors), world.growheal, world.colourSpots; returns the places.
 export function growHealLand(world, put, heightAt) {
@@ -284,23 +291,28 @@ export class GrowHealRun {
   // the same along any ray (a tap on the screen: from the camera, `reach` a bit longer as the camera may be behind you)
   aimedRay(eye, dir, abilities, reach = GROW.reach) {
     const can = a => (abilities || []).includes(a);
-    const hit = aimAt(this.w, eye, dir, reach), wall = hit ? hit.t : Infinity;
-    let best = null, bt = Math.min(wall, reach);
-    if (can('heal')) for (const f of this.flowers) {
-      if (f.healed != null) continue;
-      const t = rayBall(eye, dir, headBall(f), 0.95);
-      if (t <= bt) { bt = t; best = { kind: 'sunflower', word: 'Heal!', target: f }; }
+    const hit = aimAt(this.w, eye, dir, reach);
+    if (can('heal') && this.flowers.length) { // (the sunflowers: any part of one, from SUN.reach, with the aim rule's slack; nothing solid in the way)
+      const far = reach - GROW.reach + (this.seat ? GROW.reach : SUN.reach), wh = aimAt(this.w, eye, dir, far + 4), wall = wh ? wh.t : Infinity, g = this.w.growheal?.steps?.g ?? 0;
+      let best = null;
+      for (const f of this.flowers) {
+        if (f.healed != null) continue;
+        const c = headBall(f);
+        if (Math.hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z) - 0.95 > far) continue; // (its head within reach)
+        const h = aimFlower(eye, dir, f, g, far + 4);
+        if (h && h.t <= wall + (h.off ? 0.5 : 0) && (!best || bestAim(h, best) === h)) best = { kind: 'sunflower', word: 'Heal!', target: f, t: h.t, off: h.off };
+      }
+      if (best) return best;
     }
-    if (best) return best;
     if (this.stones.length && can('grow')) { // (Root Shield's stones are big: aimed at from further away, your stand)
       const far = aimAt(this.w, eye, dir, reach + SHIELD.reach - GROW.reach), ft = far && thingAt(this.w, far.x, far.y, far.z), S = ft && this.stoneOf(ft);
-      if (S) return this.stoneState(S).st === 'ready' ? { kind: 'stone', word: 'Grow!', target: S, cell: far } : null;
+      if (S) return this.stoneState(S).st === 'ready' ? { kind: 'stone', word: 'Grow!', target: S, cell: far, t: far.t, off: 0 } : null;
     }
     const th = hit && thingAt(this.w, hit.x, hit.y, hit.z);
     if (th?.run) return null; // (a seam of another place's run: Root Run's, rootrun.js)
     if (th?.kind === 'seam' && this.stoneOf(th)) return null;
-    if (th?.kind === 'seam' && can('grow')) return { kind: 'seam', word: 'Grow!', target: th, cell: hit };
-    if (th?.kind === 'wilted' && can('heal')) return { kind: 'wilted', word: 'Heal!', target: th, cell: hit };
+    if (th?.kind === 'seam' && can('grow')) return { kind: 'seam', word: 'Grow!', target: th, cell: hit, t: hit.t, off: 0 };
+    if (th?.kind === 'wilted' && can('heal')) return { kind: 'wilted', word: 'Heal!', target: th, cell: hit, t: hit.t, off: 0 };
     return null;
   }
   stoneOf(th) { return th?.kind === 'seam' ? this.stones.find(S => S.q.id === th.group) ?? null : null; }

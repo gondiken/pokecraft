@@ -25,7 +25,8 @@ import { ECHO, HUSH, WALK, TOP } from './sneaksense.js'; // step D (night 2026-1
 import { FLOAT, REWIND, shutterBox } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
 import { CHARM, KINDS } from './charm.js'; // step D (night 2026-11-29/30): Charm
 import { BEAN, CLIMB as BEAN_CLIMB } from './beanstalk.js'; // step D (owner 2026-12-02): magic beans and the Beanstalk (Grow)
-import { ABILITIES } from './abilities.js';
+import { ABILITIES, senseLookOf, SENSE_LOOKS } from './abilities.js'; // (owner 2026-12-05: Sense's look by type)
+import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big button's one aim rule
 import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
 import { nameOf } from './species.js';
@@ -74,6 +75,10 @@ function buildPot(colour) {
 // The live part is made of small pieces, each one thing (owner 2026-11-11: "object-oriented", no bloat). A piece gets the shared
 // `Scene` (game, world, its own group, `puff`, `playing()`, `sig` = the cleared patches' keys) and may have update(dt, p),
 // keysChanged(), near(p) / use(p), info() and dispose(). A new thing in Wobbleland = one more piece in PIECES.
+// Owner 2026-12-05 (aimrule.js): a piece whose button word is about a thing may say how well you aim at it: offer(p) and, for taps,
+// tapOffer(origin, dir) -> { word, t, off } (`anywhere: true` = an action that needs no thing, like Echo!); a piece with only near(p)
+// offers its word as an exact hit.
+const offerOf = a => (a?.word ? { word: a.word, t: a.t ?? 0, off: a.off ?? 0 } : null);
 class Piece {
   constructor(scene) { this.s = scene; this.group = new THREE.Group(); scene.group.add(this.group); }
   get game() { return this.s.game; }
@@ -980,6 +985,8 @@ class GrowHeal extends Piece {
     this.group.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
   }
   near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
+  offer(p) { return offerOf(this.run?.aimed(p, p.be?.abilities ?? [])); }
+  tapOffer(o, d) { const p = this.game.player; return this.run && p?.be ? offerOf(this.run.aimedRay(o, d, p.be.abilities, GROW.reach + o.distanceTo(p.eyePos))) : null; }
   use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
   hit(block) { return !!this.run && this.run.tapped(block, this.game.player?.be?.abilities ?? []); } // (a tap on a seam or a wilted door: act on it, or why once)
   tap(origin, dir) { // a tap on a sunflower or one of Root Shield's stones (the ray from the camera: a bit more reach, the camera may be behind you)
@@ -1179,6 +1186,8 @@ class GrowHeal extends Piece {
 // forks, a red scribble at each dead end, the gold chest glowing; seen from close by, outside and in), and in the world: the green seam
 // on each stone you can grow now (pulsing while the roots wait at a fork), thick roots creeping into a stone and lying along every split
 // one (green, brown as it is about to grow back shut, grey when the Scribble spoiled them). Two instanced meshes, hidden when far (FAR).
+// Owner 2026-12-05 (the x-ray "confusing / forced"): the drawing through the stone shows only while the creature you are can Grow; anyone
+// else sees a plain stone hill with the green seam on its entrance stone.
 const RR_SEAM = new THREE.Color(0x4ae04a), RR_ROOT = new THREE.Color(0x3fb03a), RR_DRY = new THREE.Color(0x8a6a3a), RR_GREY = new THREE.Color(0x8c8a86), RR_RED = new THREE.Color(0xe8302a), RR_GOLD = new THREE.Color(0xffd84a), RR_LEAF = new THREE.Color(0x6ad84a), RR_XRAY = new THREE.Color(0x5af05a);
 class RootRunLook extends Piece {
   constructor(scene) {
@@ -1195,6 +1204,8 @@ class RootRunLook extends Piece {
     const R = this.s.world.rootrun; this.mid = [(R.x0 + R.x1 + 1) / 2, (R.z0 + R.z1 + 1) / 2];
   }
   near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
+  offer(p) { return offerOf(this.run?.aimed(p, p.be?.abilities ?? [])); }
+  tapOffer(o, d) { const p = this.game.player; return this.run && p?.be ? offerOf(this.run.aimedRay(o, d, p.be?.abilities ?? [], GROW.reach + o.distanceTo(p.eyePos))) : null; }
   use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
   hit(block) { return !!this.run && this.run.tapped(block, this.game.player?.be?.abilities ?? []); } // (a tap on a seam: grow it, or why once)
   tap(origin, dir) { // a tap on the stone you can grow (the ray from the camera: a bit more reach, the camera may be behind you)
@@ -1209,7 +1220,7 @@ class RootRunLook extends Piece {
     for (const e of R.log.splice(0)) this.event(e);
     const dist = me ? Math.hypot(me.x - this.mid[0], me.z - this.mid[1]) : Infinity;
     this.solid.visible = dist < FAR;
-    this.xray.visible = dist < W.xray;
+    this.xray.visible = dist < W.xray && (this.game.player?.be?.abilities ?? []).includes('grow'); // (owner 2026-12-05: the seams through the stone only for a grower; everyone else sees the hill and the seam on its face)
     if (!this.solid.visible) return;
     const put = (m, i, x, y, z, sx, sy, sz, c, ry = 0, rx = 0, rz = 0) => { d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, c); };
     const cells = W.cells, ctr = c => [c.x + 0.5, c.z + 0.5];
@@ -1293,6 +1304,8 @@ class Beanstalks extends Piece {
       ...Bn.spots.map(q => ({ id: q.id, x: q.x + 0.5, z: q.z + 0.5, chest: [q.chest[0], q.stand, q.chest[1]] }))];
   }
   near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
+  offer(p) { return offerOf(this.run?.aimed(p, p.be?.abilities ?? [])); }
+  tapOffer(o, d) { const p = this.game.player; return this.run && p ? offerOf(this.run.aimedRay(o, d, p.be?.abilities ?? [], BEAN.reach + o.distanceTo(p.eyePos))) : null; }
   use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
   hit() { const p = this.game.player; return !!this.run && !!p && this.run.why(p.eyePos, p.forward, p.be?.abilities ?? []); } // (E at a bean without Grow: why, once)
   tap(origin, dir) { // a tap on a bean (from the camera: a bit more reach)
@@ -1420,8 +1433,9 @@ function markSprite(text, colour) { // a big drawn "!" / "?" / "z" over a watche
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
   s.scale.set(0.9, 0.9, 1); s.renderOrder = 3; s.visible = false; return s;
 }
-const ECHO_BLUE = new THREE.Color(0x2fb8ff), ECHO_DIM = new THREE.Color(0x8fd8ff);
+const SENSE_COLOURS = new Map(Object.values(SENSE_LOOKS).map(L => [L, { ring: new THREE.Color(L.ring), stone: new THREE.Color(L.stone), dim: new THREE.Color(L.dim) }]));
 class SneakSense extends Piece {
+  colours(L) { return SENSE_COLOURS.get(L) ?? SENSE_COLOURS.get(SENSE_LOOKS.echo); } // (owner 2026-12-05: the echo's green-blue, a sixth sense's pink)
   constructor(scene) {
     super(scene);
     this.run = this.s.world.trials?.sneaksense ?? null;
@@ -1443,7 +1457,7 @@ class SneakSense extends Piece {
     const most = this.run.bridges.reduce((a, B0) => a + B0.b.cols * 4, 0);
     this.stones = new THREE.InstancedMesh(new THREE.BoxGeometry(1.94, 0.22, 1.94), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }), most); // (a fading stone shrinks: one material for all)
     this.stones.count = 0;
-    for (let i = 0; i < most; i++) this.stones.setColorAt(i, ECHO_BLUE);
+    for (let i = 0; i < most; i++) this.stones.setColorAt(i, SENSE_COLOURS.get(SENSE_LOOKS.echo).stone);
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false;
     this.group.add(this.guards, this.cones, this.cap, this.lifts, this.stones, this.ring, ...Object.values(this.marks));
@@ -1453,9 +1467,14 @@ class SneakSense extends Piece {
   near(p) {
     if (!this.run || !this.run.canEcho(p.be?.abilities ?? [])) return null;
     const hit = aimAt(this.s.world, p.eyePos, p.forward, 6);
-    return hit?.id === B.CHEST ? null : 'Echo!';
+    return hit?.id === B.CHEST ? null : senseLookOf(p.be?.type).word; // (owner 2026-12-05: "Echo!" for a Sound creature, "Sense!" for the rest)
   }
-  use(p) { return !!this.run && this.run.doEcho(p, p.be?.abilities ?? []); }
+  offer(p) { const w = this.near(p); return w ? { word: w, t: 0, off: 0, anywhere: true } : null; } // (an anywhere action: any thing in front of you wins, aimrule.js)
+  use(p) {
+    if (!this.run || !this.run.doEcho(p, p.be?.abilities ?? [])) return false;
+    this.look = senseLookOf(p.be?.type); // (the ring and the stones it shows take its colour)
+    return true;
+  }
   update(dt, p) {
     if (!this.run) return;
     this.clock += dt;
@@ -1492,7 +1511,7 @@ class SneakSense extends Piece {
     this.lifts.visible = any; this.lifts.instanceMatrix.needsUpdate = true;
     // the hush stones: lit by the echo, the one under you faint (shaking before it drops), dropped ones falling
     let n = 0;
-    const col = new THREE.Color();
+    const col = new THREE.Color(), LK = this.colours(this.look ?? senseLookOf(this.game.player?.be?.type ?? 'sound'));
     for (const B0 of R.bridges) {
       const sp = B0.b.span; if (far((sp.x0 + sp.x1) / 2, (sp.z0 + sp.z1) / 2) && far(sp.x0, sp.z0) && far(sp.x1, sp.z1)) continue;
       const under = p ? R.stoneUnder(B0, p) : null;
@@ -1503,17 +1522,17 @@ class SneakSense extends Piece {
         const shake = mine && on > HUSH.shake ? Math.sin(this.clock * 60) * 0.06 * (on - HUSH.shake) / (HUSH.drop - HUSH.shake) * 2 : 0;
         const k = 0.35 + 0.65 * v; // (it shrinks as it fades)
         reset(); d.position.set(s.x + 1 + shake, TOP + 0.9, s.z + 1 + shake * 0.7); d.scale.set(k, 1, k); d.updateMatrix(); this.stones.setMatrixAt(n, d.matrix);
-        this.stones.setColorAt(n, lit > 0.01 ? ECHO_BLUE : col.copy(ECHO_DIM).lerp(ECHO_BLUE, mine && on > HUSH.shake && Math.sin(this.clock * 30) > 0 ? 0.6 : 0));
+        this.stones.setColorAt(n, lit > 0.01 ? LK.stone : col.copy(LK.dim).lerp(LK.stone, mine && on > HUSH.shake && Math.sin(this.clock * 30) > 0 ? 0.6 : 0));
         n++;
       }
     }
     this.falls = this.falls.filter(f => this.clock - f.t < 0.9);
-    for (const f of this.falls) { const a = this.clock - f.t; reset(); d.position.set(f.x, TOP + 0.88 - 9 * a * a, f.z); d.rotation.set(a * 2, 0, a * 1.3); d.updateMatrix(); this.stones.setMatrixAt(n, d.matrix); d.scale.setScalar(Math.max(0.1, 1 - a / 0.9)); d.updateMatrix(); this.stones.setMatrixAt(n, d.matrix); this.stones.setColorAt(n, ECHO_DIM); n++; }
+    for (const f of this.falls) { const a = this.clock - f.t; reset(); d.position.set(f.x, TOP + 0.88 - 9 * a * a, f.z); d.rotation.set(a * 2, 0, a * 1.3); d.updateMatrix(); this.stones.setMatrixAt(n, d.matrix); d.scale.setScalar(Math.max(0.1, 1 - a / 0.9)); d.updateMatrix(); this.stones.setMatrixAt(n, d.matrix); this.stones.setColorAt(n, LK.dim); n++; }
     this.stones.count = n; this.stones.visible = n > 0; this.stones.instanceMatrix.needsUpdate = true; if (this.stones.instanceColor) this.stones.instanceColor.needsUpdate = true;
     // the echo's ring: out to its reach, then gone
     const e = R.echo, se = e ? R.t - e.t : 9;
     this.ring.visible = !!e && se < ECHO.ring + 0.35 && !far(e.x, e.z);
-    if (this.ring.visible) { const r = Math.max(0.3, ECHO.r * Math.min(1, se / ECHO.ring)); this.ring.position.set(e.x, e.y - 0.4, e.z); this.ring.scale.set(r, r, 1); this.ring.material.opacity = 0.85 * Math.min(1, (ECHO.ring + 0.35 - se) / 0.35); }
+    if (this.ring.visible) { const r = Math.max(0.3, ECHO.r * Math.min(1, se / ECHO.ring)); this.ring.position.set(e.x, e.y - 0.4, e.z); this.ring.scale.set(r, r, 1); this.ring.material.color.copy(LK.ring); this.ring.material.opacity = 0.85 * Math.min(1, (ECHO.ring + 0.35 - se) / 0.35); }
   }
   event(e) {
     const snd = n => { try { sound.play(n); } catch { /* optional */ } };
@@ -1534,7 +1553,7 @@ class SneakSense extends Piece {
   }
   info() {
     if (!this.run) return {};
-    return { sneaksense: this.run.info(), stonesDrawn: this.stones.count, ring: this.ring.visible, lightCells: this.coneCells, mark: Object.keys(this.marks).find(k => this.marks[k].visible) ?? null };
+    return { sneaksense: this.run.info(), stonesDrawn: this.stones.count, ring: this.ring.visible, ringColour: this.ring.material.color.getHex(), senseName: (this.look ?? null)?.name ?? null, lightCells: this.coneCells, mark: Object.keys(this.marks).find(k => this.marks[k].visible) ?? null };
   }
 }
 
@@ -1575,7 +1594,9 @@ class LiftRewind extends Piece {
     this.hands = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.28, 0.03), new THREE.MeshBasicMaterial({ color: 0x1a1410 }), Math.max(1, R.clocks.length));
     this.fallers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lam(0xb08850), 12); this.fallers.count = 0;
     this.swirl = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.07, 5, 24, Math.PI * 1.5), new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.85, depthWrite: false }), 8); this.swirl.count = 0;
-    this.group.add(this.stones, this.bands, this.halo, this.string, this.dot, this.bowls, this.shutters, this.dials, this.rims, this.hands, this.fallers, this.swirl);
+    // owner 2026-12-05: a resting stone a lifter could lift glows softly (a pulsing lilac halo round it): it reads as "the thing"
+    this.glows = new THREE.InstancedMesh(new THREE.SphereGeometry(0.62, 12, 8), new THREE.MeshBasicMaterial({ color: 0xd8a0ff, transparent: true, opacity: 0.22, depthWrite: false }), Math.max(1, R.stones.length)); this.glows.count = 0; this.glowing = 0;
+    this.group.add(this.stones, this.bands, this.halo, this.string, this.dot, this.bowls, this.shutters, this.dials, this.rims, this.hands, this.fallers, this.swirl, this.glows);
     this.group.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
     for (const m of [this.stones, this.dials]) for (let i = 0; i < m.count; i++) m.setColorAt(i, LR_LILAC);
     // each dial's frame: its middle, its face (normal), "up" on its face, and "right"
@@ -1588,6 +1609,8 @@ class LiftRewind extends Piece {
   }
   abilities() { return this.game.player?.be?.abilities ?? []; }
   near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
+  offer(p) { return offerOf(this.run?.aimed(p, p.be?.abilities ?? [])); }
+  tapOffer(o, d) { const p = this.game.player; return this.run && p ? offerOf(this.run.aimedRay(o, d, p.be?.abilities ?? [], undefined)) : null; }
   use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
   hit() { const p = this.game.player; return !!this.run && !!p && this.run.why(p.eyePos, p.forward, p.be?.abilities ?? []); } // (E at a stone or clockwork without the ability: why, once)
   tap(origin, dir) { // a tap on a stone or a clockwork thing (from the camera: a bit more reach)
@@ -1605,16 +1628,21 @@ class LiftRewind extends Piece {
     const set = (mesh, i) => { d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); };
     const reset = () => { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); };
     // stones
-    let any = false;
+    let any = false, gi = 0;
+    const lifter = (this.game.player?.be?.abilities ?? []).includes('lift'), pulse = 0.5 + 0.5 * Math.sin(this.clock * 3);
     R.stones.forEach((S, i) => {
       const show = !far(S.pos.x, S.pos.z), held = S.state === 'held';
+      if (show && lifter && S.state === 'rest' && me && Math.hypot(me.x - S.pos.x, me.z - S.pos.z) < FLOAT.reach + 4) { // (the soft glow)
+        reset(); d.position.set(S.pos.x, S.pos.y, S.pos.z); d.scale.setScalar(0.9 + 0.25 * pulse); set(this.glows, gi++);
+      }
       if (!show) { this.stones.setMatrixAt(i, ZERO); this.bands.setMatrixAt(i, ZERO); return; }
       any = true;
       const bob = held ? Math.sin(this.clock * 6) * 0.03 : 0;
       reset(); d.position.set(S.pos.x, S.pos.y + bob, S.pos.z); d.rotation.set(0, this.clock * (held ? 2 : 0.3), 0); set(this.stones, i);
       d.rotation.set(Math.PI / 2 + 0.4, this.clock * (held ? 2 : 0.3), 0.3); set(this.bands, i);
-      this.stones.setColorAt(i, held ? LR_GLOW : LR_LILAC);
+      this.stones.setColorAt(i, held ? LR_GLOW : lifter && S.state === 'rest' ? (this.lc ??= new THREE.Color()).copy(LR_LILAC).lerp(LR_GLOW, 0.3 + 0.5 * pulse) : LR_LILAC);
     });
+    this.glows.count = gi; this.glows.visible = gi > 0; this.glowing = gi; this.glows.instanceMatrix.needsUpdate = true;
     this.stones.visible = this.bands.visible = any;
     this.stones.instanceMatrix.needsUpdate = this.bands.instanceMatrix.needsUpdate = true; if (this.stones.instanceColor) this.stones.instanceColor.needsUpdate = true;
     const H = R.held, pl = this.game.player;
@@ -1686,7 +1714,7 @@ class LiftRewind extends Piece {
     else if (e.kind === 'puffed') { snd('puff'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0xffd84a }); }
     else if (e.kind === 'heavy') whyOnce(this.game, e.what);
   }
-  info() { return this.run ? { liftrewind: this.run.info(), fallersDrawn: this.fallers?.count ?? 0, swirls: this.swirl?.count ?? 0, string: !!this.string?.visible } : {}; }
+  info() { return this.run ? { liftrewind: this.run.info(), stoneGlow: this.glowing ?? 0, fallersDrawn: this.fallers?.count ?? 0, swirls: this.swirl?.count ?? 0, string: !!this.string?.visible } : {}; }
 }
 const TOP_DIAL = () => TOP + 1.25; // (the planks' dials stand just over the bridge, on its north edge)
 
@@ -1812,6 +1840,8 @@ class Charm extends Piece {
     this.m = new THREE.Matrix4(); this.m2 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.v = new THREE.Vector3(); this.sc = new THREE.Vector3();
   }
   near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
+  offer(p) { return offerOf(this.run?.aimed(p, p.be?.abilities ?? [])); }
+  tapOffer(o, d) { const p = this.game.player; return this.run && p ? offerOf(this.run.aimedRay(o, d, p.be?.abilities ?? [], CHARM.reach + o.distanceTo(p.eyePos))) : null; }
   use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
   hit() { const p = this.game.player; return !!this.run && !!p && this.run.why(p.eyePos, p.forward, p.be?.abilities ?? []); } // (E at a grumpy one without Charm: "Hmph!")
   tap(origin, dir) { // a tap on a grumpy one (from the camera: a bit more reach)
@@ -1983,17 +2013,32 @@ export class WobbleLive {
     const p = this.game.player;
     for (const x of this.pieces) x.update?.(dt, p);
   }
-  // the live-part hooks: the big button's word and what it does (the first piece with a word)
+  // the live-part hooks: the big button's word and what it does. Owner 2026-12-05: ONE aim rule (aimrule.js): every piece offers what it
+  // would do ({ word, t, off, anywhere }); a thing in front of you beats an anywhere action (Lift! at the stone beats Echo!), and among
+  // things the one closest to your look wins (exact hits keep the pieces' order, as before)
+  offers(p) { return this.pieces.map(x => { const o = x.offer ? x.offer(p) : (w => (w ? { word: w, t: 0, off: 0 } : null))(x.near?.(p)); return o && { ...o, piece: x }; }); }
+  chosen(p) { return pickOffer(this.offers(p)); }
   near(p) {
     if (!this.playing() || p !== this.game.player) return null;
-    for (const x of this.pieces) { const w = x.near?.(p); if (w) return w; }
-    return null;
+    return this.chosen(p)?.word ?? null;
   }
-  use(p) { return this.playing() && this.pieces.some(x => x.near?.(p) && x.use(p)); }
+  use(p) {
+    if (!this.playing()) return false;
+    const c = this.chosen(p);
+    if (c && c.piece.use(p)) return true;
+    return this.pieces.some(x => x !== c?.piece && !(c && !c.anywhere && x.offer && x.offer(p)?.anywhere) && x.near?.(p) && x.use(p)); // (an anywhere action never fires in place of a thing)
+  }
   holds(p) { return this.playing() && p === this.game.player && this.pieces.some(x => x.near?.(p) && x.holds?.(p)); }
   release(p) { return this.pieces.some(x => x.release?.(p)); }
   hit(block) { return this.playing() && this.pieces.some(x => x.hit?.(block)); } // (step D: a tap on a thing you cannot act on says why)
-  tap(origin, dir) { return this.playing() && this.pieces.some(x => x.tap?.(origin, dir)); } // (step D: a tap on a thing that is no block, or further than a block: a sunflower, a Root Shield stone)
+  // (step D: a tap on a thing that is no block, or further than a block: a sunflower, a Root Shield stone). Owner 2026-12-05: the same aim
+  // rule as a press: the piece whose thing is closest to the tap's ray goes first (its own tap acts, or says why)
+  tap(origin, dir) {
+    if (!this.playing()) return false;
+    const ranked = this.pieces.filter(x => x.tap).map((x, i) => ({ x, i, o: x.tapOffer?.(origin, dir) ?? null }));
+    ranked.sort((a, b) => (!a.o - !b.o) || (a.o && b.o ? angleOf(a.o) - angleOf(b.o) : 0) || a.i - b.i);
+    return ranked.some(r => r.x.tap(origin, dir));
+  }
   tapsOnDown() { return this.playing() && this.pieces.some(x => x.tapsOnDown?.()); }
   info() { return Object.assign({}, ...this.pieces.map(x => x.info?.() ?? {})); }
   dispose() {

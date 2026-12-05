@@ -21,7 +21,8 @@
 //   Skill: lead a moving target (the stalk takes time to grow up, a bigger bean longer), a little aim (the bean on a drifting cloud) and a
 //   quick step off at the top. Growing when the cloud is right over you, mashing, jumping at a cloud: never.
 import { B } from './blocks.js';
-import { GROW, rayBall } from './growheal.js';
+import { GROW } from './growheal.js';
+import { aimBall, bestAim } from './aimrule.js'; // owner 2026-12-05: the one aim rule
 import { aimAt } from './things.js';
 
 // root: roots before the stalk shoots up (Grow's own time); sink: how fast a wilting stalk sinks back (blocks a second); pad: the top
@@ -205,18 +206,19 @@ export class BeanRun {
   aimed(p, abilities) { return this.aimedRay(p.eyePos, p.forward, abilities); }
   pick(eye, dir, reach) {
     const hit = aimAt(this.w, eye, dir, reach), wall = hit ? hit.t : Infinity;
-    let best = null, bt = Math.min(wall, reach);
+    let best = null, bh = null; // (owner 2026-12-05: a bean is aimed at with the aim rule's slack, aimrule.js; the one closest to your look)
     for (const b of this.beans) {
       if (b.grown != null) continue;
-      const c = this.beanPos(b), t = rayBall(eye, dir, { x: c.x, y: c.y + b.r * 0.85, z: c.z }, b.r + 0.15);
-      if (t <= bt) { bt = t; best = b; }
+      const c = this.beanPos(b), h = aimBall(eye, dir, { x: c.x, y: c.y + b.r * 0.85, z: c.z }, b.r + 0.15, reach);
+      if (h && h.t <= wall + (h.off ? 0.5 : 0) && (!bh || bestAim(h, bh) === h)) { bh = h; best = b; }
     }
+    if (best) this.lastAim = bh;
     return best;
   }
   aimedRay(eye, dir, abilities, reach = BEAN.reach) {
     if (!(abilities || []).includes('grow')) return null;
     const b = this.pick(eye, dir, reach);
-    return b ? { kind: 'bean', word: 'Grow!', bean: b } : null;
+    return b ? { kind: 'bean', word: 'Grow!', bean: b, t: this.lastAim?.t ?? 0, off: this.lastAim?.off ?? 0 } : null;
   }
   use(p, abilities) { return this.act(this.aimed(p, abilities)); }
   useRay(eye, dir, abilities, reach) { return this.act(this.aimedRay(eye, dir, abilities, reach)); }

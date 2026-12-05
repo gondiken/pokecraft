@@ -20,6 +20,7 @@
 //     never while the head is still turning) and reading (a half turn with shut eyes is not a look).
 import { B } from './blocks.js';
 import { rayBox } from './liftrewind.js';
+import { aimBall, bestAim } from './aimrule.js'; // owner 2026-12-05: the one aim rule
 
 export const PROP = B.HOUSE_PROP;
 // how many more hearts it can come to need (each cross press makes it grumpier: one more heart, up to this many more), reach of a charm (from your eye), how far a grumpy one sees you, how far round from where it faces (radians), the look that counts as
@@ -187,7 +188,7 @@ export class CharmRun {
   aimedRay(eye, dir, abilities, reach) {
     if (!(abilities || []).includes('charm')) return null;
     const Q = this.pick(eye, dir, reach);
-    return Q && Q.state === 'block' ? { word: 'Charm!', target: Q } : null;
+    return Q && Q.state === 'block' ? { word: 'Charm!', target: Q, t: this.lastAim?.t ?? 0, off: this.lastAim?.off ?? 0 } : null;
   }
   // the grumpy one on the ray (the nearest), within reach
   pick(eye, dir, reach = CHARM.reach) {
@@ -196,7 +197,15 @@ export class CharmRun {
       const t = rayBox(eye, dir, grumpBox(Q.g, this.posOf(Q)));
       if (t < bt && t <= reach) { bt = t; best = Q; }
     }
-    return best && !blocked(this.w, eye, { x: eye.x + dir.x * bt, y: eye.y + dir.y * bt, z: eye.z + dir.z * bt }) ? best : null;
+    if (best) { this.lastAim = { t: bt, off: 0 }; return !blocked(this.w, eye, { x: eye.x + dir.x * bt, y: eye.y + dir.y * bt, z: eye.z + dir.z * bt }) ? best : null; }
+    // owner 2026-12-05 (aimrule.js): no exact hit: the grumpy one closest to your look, within the slack round its box (as a ball)
+    let bh = null;
+    for (const Q of this.grumps) {
+      const b = grumpBox(Q.g, this.posOf(Q)), c = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2 }, h = aimBall(eye, dir, c, Math.min(b.x1 - b.x0, b.y1 - b.y0) / 2, reach);
+      if (h && (!bh || bestAim(h, bh) === h) && !blocked(this.w, eye, c)) { bh = h; best = Q; }
+    }
+    this.lastAim = bh;
+    return best;
   }
   // the big button (abilities = the creature you are's). -> true when it did something
   use(p, abilities) { return this.act(this.aimed(p, abilities)); }

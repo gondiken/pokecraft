@@ -46,6 +46,20 @@ export const TYPE_ABILITIES = {
   custom: [],
 };
 
+// Owner 2026-12-05: Sense is ONE rule (sneaksense.js ECHO) with a look by type: a Sound creature sends out an Echo (a green-blue ring,
+// "Echo!"), any other sensing creature (Mind) uses its Sixth sense (a pink ring, "Sense!"). The hush stones it shows glow in the same colour.
+export const SENSE_LOOKS = {
+  echo: { name: 'Echo', word: 'Echo!', line: 'An echo shows a hidden path for a moment.', ring: 0x9fe8ff, stone: 0x2fb8ff, dim: 0x8fd8ff },
+  sixth: { name: 'Sixth sense', word: 'Sense!', line: 'A sixth sense shows a hidden path for a moment.', ring: 0xff9ad8, stone: 0xff5cc0, dim: 0xffb8e4 },
+};
+export const senseLookOf = type => (type === 'sound' ? SENSE_LOOKS.echo : SENSE_LOOKS.sixth);
+// an ability's name and line for a creature of this type (only Sense differs by type); type null = the plain entry
+export function abilityText(id, type = null) {
+  const a = ABILITIES[id];
+  if (id === 'sense' && type) { const L = senseLookOf(type); return { name: L.name, line: L.line }; }
+  return { name: a.name, line: a.line };
+}
+
 // The guardian (a `kit` species, the Wizard's part kit): Fly when its parts fly (wings or a cloud), plus the one ability chosen on the
 // drawing board (`design.ab`). Fly is never chosen: it comes from the parts, so a guardian without wings never flies.
 let kitFlies = () => false;

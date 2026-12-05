@@ -174,7 +174,7 @@ export class RootRun {
     if (!this.R || !(abilities || []).includes('grow')) return null;
     const hit = aimAt(this.w, eye, dir, reach), th = hit && thingAt(this.w, hit.x, hit.y, hit.z);
     if (th?.run !== ROOT.id || !this.plantable(th.k)) return null;
-    return { kind: 'root', word: 'Grow!', k: th.k, cell: hit };
+    return { kind: 'root', word: 'Grow!', k: th.k, cell: hit, t: hit.t, off: 0 };
   }
   use(p, abilities) { return this.act(this.aimed(p, abilities)); }
   useRay(eye, dir, abilities, reach) { return this.act(this.aimedRay(eye, dir, abilities, reach)); }

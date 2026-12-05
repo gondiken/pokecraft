@@ -1042,3 +1042,35 @@ ideas: Root Shield, Root Run and this):
   1. The Beanstalk (just north of Puddle Meadow: a big bean, two clouds going round over it, a cloud bank with a chest at the top): is "grow
      it before the cloud gets there, when your bean glows" clear for your son, and is about a second to tap a bean on a moving cloud OK on the iPad?
   2. Of the three new Grow places (Root Shield, Root Run, the Beanstalk), which should stay?
+
+### Owner 2026-12-05 fixes (after the owner's play)
+
+What the owner found: at the Glass Maze Cerebrix (Mind: Fly, Lift, Sense) only ever showed "Echo!" (Lift! needed a look straight at the
+small stone); at the Sunflower Steps Quiltbun (Cozy: Charm, Heal) never saw "Heal!" looking at a wilted sunflower (only its drooping head
+counted, from 6 blocks); Root Run's x-ray map through the hill felt confusing / forced; "echo" is weird for a Mind creature.
+
+- **One aim rule** (`src/aimrule.js`, owner: "the rule should be a bit more generic, because the actual game will be bigger"). Every live
+  piece in Wobbleland offers what the big button would do: `{ word, t, off, anywhere }` (`offer(p)`, `tapOffer(origin, dir)`; a piece
+  with only `near` offers an exact hit). A THING offer (an ability acting on the thing in front of you: Lift!, Heal!, Grow!, Rewind!,
+  Charm!, Dig!, Burn!, Zap!...) always beats an ANYWHERE offer (Echo! / Sense!); among things the one closest to your look wins (the
+  angle off / t; exact hits keep the pieces' old order, so nothing that worked before changed). A thing drawn as a model is aimed at with
+  a little slack round it: 0.3 + 0.06 a block (at most 0.75) within 12 blocks, exact only beyond: far away, or looking elsewhere, Echo
+  stays; close to the stone and roughly at it, Lift!. Two things side by side never flicker: the nearer to your look wins. Taps rank the
+  pieces by the same rule. Used by float stones, sunflowers, beans and grumpy ones (blocks, seams and coils were already big targets).
+- **Heal: the whole sunflower counts** (`aimFlower`: the stem with its leaves as a rod, the head as a ball), its head within `SUN.reach`
+  10 from the ground. Riding a sunflower the reach stays GROW.reach 6: with 10 the bot that heals at the TOP of its own flower got across
+  (6/6), which the glow (the game's timing) is about; with 6 it fails as before.
+- **Float stones glow softly** for a creature that can lift (a pulsing lilac halo on every resting stone within reach + 4, `stoneGlow`).
+- **Root Run**: the drawing through the stone shows only while the creature you are can Grow; anyone else sees the plain hill with the
+  green seam on its entrance stone.
+- **Sense by type** (`abilities.js` `SENSE_LOOKS` / `senseLookOf`): a Sound creature sends out an **Echo** ("Echo!", the green-blue ring,
+  as before); any other sensing creature (Mind) uses its **Sixth sense** ("Sense!", a pink ring, the hush stones glow pink). One rule
+  underneath (the same `ECHO` numbers). The chips name it "Sixth sense" for a Mind creature, "Echo" for a Sound one (`abilityText`).
+  Not done: a separate sound and a separate drawn icon for the sixth sense (both still the echo's); the "Needs Sense" card keeps the plain name.
+- **Bots:** `node tests/waysbots.mjs` gives exactly the old output (every row, every time). `tests/aimcheck.mjs` (spec `ways` part `data`):
+  Cerebrix 10.3 from the maze's stone looking 0.75 to its side = Lift! (the old ray missed), looking away / 4 blocks further back =
+  Sense!, Echobat = Echo!; Quiltbun at the second sunflower's stem or a leaf = Heal! (the old head-only ray missed), the grass = nothing.
+- **Spec `ways`:** `heal` (Quiltbun on the grass at a stem: Heal!, E heals it), `lift` (Cerebrix by the maze looking 0.75 beside the stone:
+  Lift!, the glow, looking away: Sense!, E lifts it), `liftipad` (a tap 0.8 beside a pen's stone lifts it), `sense` (Thinkit says Sense!
+  with a pink ring; Echobat Echo! with the green-blue one), `rootrun` (Scalewing: nothing through the stone; Sproutle: the map). Pictures in
+  `plans/chapter3/fixes-1205/`: `heal-stem.png`, `lift-maze.png`, `sense-mind.png`, `sense-echo.png`, `rootrun-nongrower.png`, `rootrun-grower.png`.

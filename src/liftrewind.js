@@ -32,6 +32,7 @@
 import { B, WOOL, isSolid } from './blocks.js';
 import { caseCells } from './earthworks.js';
 import { TOP } from './zapsprint.js';
+import { aimBall, angleOf } from './aimrule.js'; // owner 2026-12-05: small stones are aimed at with a little slack
 
 export const PROP = B.HOUSE_PROP;
 // Lift: aim reach (to start lifting), the stone's radius, its top speed, how far off your look it may get before it drops (radians), the
@@ -286,23 +287,24 @@ export class LiftRewindRun {
     if (this.held && can('lift')) return { kind: 'drop', word: 'Drop!', target: this.held };
     const hit = this.pick(eye, dir, reach, h => (h.kind === 'stone' ? can('lift') && h.target.state === 'rest' : can('rewind') && this.canRewind(h.target)));
     if (!hit) return null;
-    if (hit.kind === 'stone') return can('lift') && hit.target.state === 'rest' ? { kind: 'lift', word: 'Lift!', target: hit.target } : null;
-    return can('rewind') && this.canRewind(hit.target) ? { kind: 'rewind', word: 'Rewind!', target: hit.target } : null;
+    if (hit.kind === 'stone') return can('lift') && hit.target.state === 'rest' ? { kind: 'lift', word: 'Lift!', target: hit.target, t: hit.t, off: hit.off } : null;
+    return can('rewind') && this.canRewind(hit.target) ? { kind: 'rewind', word: 'Rewind!', target: hit.target, t: hit.t, off: 0 } : null;
   }
   // the float stone or clockwork thing on the ray (glass is see-through): the nearest one `pref` likes (one you can act on: the ray to the
   // bridge's far plank passes over the near ones), else the nearest. -> { kind: 'stone' | 'clock', target, t } or null
   pick(eye, dir, reach, pref = () => false) {
     const hits = [];
-    for (const S of this.stones) {
-      const t = rayBall(eye, dir, S.pos, FLOAT.r + 0.15);
-      if (t <= (reach ?? FLOAT.reach)) hits.push({ kind: 'stone', target: S, t });
+    for (const S of this.stones) { // (owner 2026-12-05: a float stone is small: aimed at with the aim rule's slack, aimrule.js)
+      const h = aimBall(eye, dir, S.pos, FLOAT.r + 0.15, reach ?? FLOAT.reach);
+      if (h) hits.push({ kind: 'stone', target: S, t: h.t, off: h.off });
     }
     for (const C of this.clocks) {
       const b = C.c.box, t = rayBox(eye, dir, { x0: b.x0 - 0.1, x1: b.x1 + 0.1, y0: b.y0 - 0.1, y1: b.y1 + 0.1, z0: b.z0 - 0.1, z1: b.z1 + 0.1 });
-      if (t <= (reach ?? REWIND.reach)) hits.push({ kind: 'clock', target: C, t });
+      if (t <= (reach ?? REWIND.reach)) hits.push({ kind: 'clock', target: C, t, off: 0 });
     }
-    hits.sort((a, b) => a.t - b.t);
-    const ok = hits.filter(h => !blocked(this.w, eye, dir, h.t));
+    hits.sort((a, b) => angleOf(a) - angleOf(b) || a.t - b.t); // (exact hits first, nearest first, as before; then the ones closest to your look)
+    const toward = h => { if (!h.off) return dir; const c = h.target.pos, dx = c.x - eye.x, dy = c.y - eye.y, dz = c.z - eye.z, L = Math.hypot(dx, dy, dz) || 1; return { x: dx / L, y: dy / L, z: dz / L }; };
+    const ok = hits.filter(h => !blocked(this.w, eye, toward(h), h.off ? Math.hypot(h.target.pos.x - eye.x, h.target.pos.y - eye.y, h.target.pos.z - eye.z) : h.t));
     return ok.find(pref) ?? ok[0] ?? null;
   }
   canRewind(C) { return C.state === 'down' && this.t - C.last < REWIND.back - REWIND.replay; }

@@ -501,7 +501,7 @@ export class Book {
     const ids = TYPE_ABILITIES[type] || [];
     const words = type === 'custom' ? 'Your guardian can fly if it has wings or a cloud, and does the one thing you choose for it.'
       : ids.length ? `Every ${cap(type)} creature can do this:` : `${cap(type)} creatures walk.`;
-    return el('div', { id: 'book-typeabis', class: 'book-sec' }, el('p', { class: 'book-note' }, words), abilityChips(ids));
+    return el('div', { id: 'book-typeabis', class: 'book-sec' }, el('p', { class: 'book-note' }, words), abilityChips(ids, { type }));
   }
 
   // "Yours": the levels of this creature in your team and box, with a link to the team screen.
