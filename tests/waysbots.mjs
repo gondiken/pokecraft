@@ -1167,7 +1167,7 @@ export function marshBrain(kind, { at = 0.7, startSecs = 6, phase = 0, delay = 0
     else if (kind === 'late') { if (R.meter < 0.12 && E.IM.inMarsh(pos)) R.use(p, ab(E)); } // (owner 2026-12-05: no "too inky" any more; the ink is real HP)
     else if (kind === 'start') { if (t < startSecs) R.use(p, ab(E)); }
     const x = 215, row = I.rows.findIndex(z => z + I.r + 0.35 > pos.z); // (the next row ahead, or none)
-    steer(p, x, I.chest[1] + 0.5);
+    steer(p, x, I.pal[1]);
     if (kind === 'noDodge' || row < 0) return { KeyW: true };
     const z = I.rows[row], edge = z - I.r - 0.35;
     if (pos.z < edge - 0.05) return { KeyW: true }; // (walk up to the clean strip before it)
@@ -1178,6 +1178,7 @@ export function marshBrain(kind, { at = 0.7, startSecs = 6, phase = 0, delay = 0
 }
 export async function runMarsh({ fps = [60, 20], tries = 6 } = {}) {
   const E = await healSetup(), problems = [], out = {}, B = E.B, I = E.IM.INK;
+  E.w.marsh.clean = false;
   const rows = {
     skilled: [B.healer, 'skilled', {}, 'always'], food: [B.food, 'skilled', {}, 'always'], pixie: [B.pixie, 'skilled', {}, 'always'], grass: [B.climber, 'skilled', {}, 'always'], early: [B.healer, 'skilled', { at: 1.01 }, 'any'], kid: [B.healer, 'skilled', { delay: 0.35 }, 'always'], dawdle: [B.healer, 'skilled', { delay: 1.0 }, 'never'],
     late: [B.healer, 'late', {}, 'any'], start: [B.healer, 'start', {}, 'never'], noDodge: [B.healer, 'noDodge', {}, 'never'],
@@ -1197,6 +1198,25 @@ export async function runMarsh({ fps = [60, 20], tries = 6 } = {}) {
     out[`marsh.${name}@${f}`] = { wins, of: tries, times: times.join(' '), why };
     if (wantIs === 'always' && wins < tries) problems.push(`the Ink Marsh: ${name} at ${f} fps got across only ${wins}/${tries}`);
     if (wantIs === 'never' && wins) problems.push(`the Ink Marsh: ${name} at ${f} fps got across ${wins}/${tries}`);
+  }
+  // the end (owner 2026-12-05: not just a chest): Rubbit in its ink blob on the island. A healer pressing Heal! and keeping still frees it
+  // (the marsh is clean); anyone else, or a healer who keeps walking, never does. Once clean the ink takes no HP and nothing is sticky.
+  const free = { healer: [B.healer, 'still', 'always'], food: [B.food, 'still', 'always'], walker: [B.walker, 'still', 'never'], flier: [B.flier, 'still', 'never'], wander: [B.healer, 'wander', 'never'], onFoot: [null, 'still', 'never'] };
+  if (!want || want.includes('rubbit')) for (const [name, [body, how, wantIs]] of Object.entries(free)) for (const f of fps) {
+    E.w.marsh.clean = false;
+    const res = play(E, { body, start: [I.pal[0] + 1.5, I.y, I.pal[1] - 2.5], yaw: 0, phase: 0, fps: f, secs: 8, won: (E2, tr) => tr.marsh.clean,
+      brain: (E2, tr, t) => { const p = E2.player; steer(p, I.pal[0], I.pal[1]); if (Math.floor(t * 5) !== Math.floor((t - 1 / f) * 5)) tr.marsh.use(p, ab(E2)); return how === 'wander' ? (t % 1.5 < 0.75 ? { KeyW: true } : { KeyS: true }) : {}; } });
+    out[`marsh.rubbit.${name}@${f}`] = res.won;
+    if (wantIs === 'always' && !res.won) problems.push(`the Ink Marsh: ${name} at ${f} fps did not free Rubbit`);
+    if (wantIs === 'never' && res.won) problems.push(`the Ink Marsh: ${name} at ${f} fps freed Rubbit`);
+  }
+  { // clean: wading the marsh takes nothing, the ink is not sticky, no geyser splashes
+    E.w.marsh.clean = true;
+    const tr = new E.W.Trials(E.w), p = E.player; p.pos.set(215, I.y, I.ink0 + 2); p.be = { ...B.healer };
+    let splashed = 0; for (let t = 0; t < 20; t += 1 / 60) { p.pos.z += 0.05; for (const e of tr.step(p, 1 / 60)) if (e.kind === 'splashed') splashed++; }
+    const ok = tr.marsh.meter === 1 && !splashed && E.w.stickyAt(p.pos) == null;
+    out['marsh.clean'] = ok; if (!ok) problems.push(`the Ink Marsh: after Rubbit the marsh still hurts (meter ${tr.marsh.meter}, ${splashed} splashes, sticky ${E.w.stickyAt(p.pos)})`);
+    E.w.marsh.clean = false;
   }
   return { problems, out };
 }

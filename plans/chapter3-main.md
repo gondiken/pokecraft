@@ -127,11 +127,13 @@ Leaks into our world, flags, eggs and the workshop (STORY.md) come with or after
 
 | Note | Done / proposed |
 | --- | --- |
-| 1. "Can't the practice page be slightly smaller by making all these practice obstacles closer to each other? The blank distance is huge at times." | **Proposed (needs the owner's yes, it moves ~70 places):** see "A compact Practice Book" below |
+| 1. "Can't the practice page be slightly smaller by making all these practice obstacles closer to each other? The blank distance is huge at times." | **Approved** ("110x110 is also fine by me"); not built yet: its own session, see "A compact Practice Book" below |
 | 2. No strong opinion on which region first, or whether a knot waits for its journey; "mix & match ... whatever makes the game more fun" | **Decided:** Bumpy Hills first; fights are part of the journey, some before a step, some after, the knot at the end |
 | 3. The Practice Pages should be open, "maybe it should be the first thing players go through"; the current layout (meadow and ice on one side, the lab in the middle, the cave on the other) is "a bit messy" | Goes with 1 (below) |
 | 4. The Ink Marsh: "why another HP for ink? ... just use the regular HPs ... if all die, respawn at the beginning" | **Built:** the ink takes the three creatures' real HP; the one you are faints = the next takes over; all fainted = back to the mouth, rested. "Too inky to heal" is gone (a fainted healer simply cannot heal). Bots: dodging + healing in time always, a kid 0.35 s late too; healing only at the start, walking straight on, dawdling, every non-healer never |
-| 5. "Team being 6 normally and 3 in this world is confusing. Should we swap between 6?" | **Proposed:** see below |
+| 5. "Team being 6 normally and 3 in this world is confusing. Should we swap between 6?" | **Decided by the owner:** "let's just make the team 3 creatures in wobbleland ... don't show those 6 at the top or in the team view at all". **Built** (`src/teamsize.js`): in Wobbleland your team IS three (the HUD and the team screen show only them; the others wait at home and come back when you leave; a catch there goes to the box once three are with you); a toast says once who came along |
+| 8. "We should start building actual ideas in the ends of these places. After passing that ink marsh is again just a treasure chest? What's the point?" | **Built for the Ink Marsh:** its chest is gone; at the end a little Rubbit (the eraser bunny) is stuck grey in the Scribble's spilled ink. Heal it and keep still: its colours come back, it rubs the whole marsh out for good (no ink, no geysers, not sticky; saved) and joins you. Bots: every healer frees it, a fidgety healer and every non-healer never. **Next:** the same for the other ends (below) |
+| 9. "the side panel shows their portraits with HP bars, we literally don't need this" | **Built:** the marsh's panel is gone; the HUD's team list (top left) shows the HP |
 | 6. Mossback: "I tried to heal it ... saw those green dots ... nothing changed" | **Built:** the glowing thorn stays lit until healed (it used to hop on every 4 s, so you chased it round), five hearts over its shell fill one by one, the guide arrow leads a healer to the glowing thorn's side, a thump takes back only the last heal (it took all of them: "nothing changed"), a heal takes 1.3 s (it was 0.8: with a steady glow, ignoring the ring won otherwise). Bots: dodging always, a kid 0.3 s late too; standing still, ignoring the ring, circling, 0.7 s late never |
 | 7. "Too many settings in the main menu ... most used: sound, difficulty, play together, resume" | **Built:** Resume, Sound, the level and ⚙️ More; More holds Photo, Effects, Main menu, the page curl, the creature camera, Be me (and the keys help) |
 
@@ -150,8 +152,24 @@ empty paper between places, and four or five copies of some (mounds 1-6, boulder
   world (no lab between them), with room for regions without growing the page further.
 - **What it costs:** every place's coordinates move (11 place files, their specs and bots); the old saves' opened chests in the lab are
   dropped once (a realm version bump), so a chest there gives its 3 Capture Cubes again. About one long session.
+- **Measured 2026-12-05:** the places' boxes run from x 0 to 221 and z -2 to 208 (some natural spots sit in the meadow, the lake and on
+  the new land); the sky places (Tumble Run, Echo Path, sky bridge, clock span and bridge) hang together at one height off the Cloud
+  Stairs. Each place file keeps absolute coordinates, so the move needs one offset per place (a `PLACE_AT` table: every place's origin)
+  rather than a blind shift of numbers. The owner's size: about 110 x 110 is fine ("you don't have to push it so hard").
 
-### 6 creatures or 3 (proposal for 5)
+### Ends with a meaning (note 8, proposals for the next sessions)
+
+Each place should end in something that changes the world or gives you a friend, in the story's way (the Scribble greys creatures and
+land; you colour them back). Ideas, one per place, each a rescue or a lasting change, never only a chest:
+
+- **The Hurt Giant (Mossback):** a baby tortoise frozen in the Ice Fort (Burn melts it out); afterwards Mossback swims you to a new
+  place (a ferry that stays), not only to a chest.
+- **The Burrow Run:** a lost mole family at the end; once freed, the hill's tunnels stay open (a shortcut through the hill for good).
+- **The Glass Maze / the Clock Bridge / the Goat Lane:** each frees a creature of its ability's type that then joins the chapter's
+  story (it waits at the Camp and helps the Wizard), so the Camp fills up as you go.
+- **Wobbleland's regions** (the real journeys) end at their knot: the knot's Grumble freed is the region's ending (already so).
+
+### 6 creatures or 3 (proposal for 5; the owner chose 3, built)
 
 My view: **swap between all six in Wobbleland.** Your team is the six you chose, everywhere else in the game; "the first three" is a rule a
 child cannot see. Swap (F / the Place button) and 1-6 go round all six; the "Needs ..." card's 🔍 still finds one in the box. The scribble

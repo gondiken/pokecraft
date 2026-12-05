@@ -122,7 +122,7 @@
 //           Snugbun, E: Heal!, full HP, the badge resting (marsh-heal.png); the ink takes REAL HP: low (marsh-low.png), the creature you are
 //           faints and the next takes over, all fainted: puffed to the edge, rested;
 //           a geyser bubbling and splashing on you (marsh-bubble.png, marsh-splash.png); walking straight on: splashed; the model player
-//           through the game's loop over the last rows to the clean island and the chest (marsh-chest.png)
+//           through the game's loop over the last rows to the clean island; Rubbit stuck in the ink: E frees it, the marsh is clean for good, Rubbit joins (marsh-rubbit.png, marsh-free.png)
 //   healipad2: an emulated iPad: the action button at Mossback without Heal (why), Swap, a tap on the glowing thorn heals it; the marsh's
 //           meter, the action button heals (heal-ipad-giant.png, heal-ipad-marsh.png)
 //   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|heal|healipad|burrow|burrowipad|giant|marsh|healipad2|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
@@ -1216,7 +1216,7 @@ export default async function ({ browser, base, t }) {
     const press = async () => { if (ipad) await page.tap('#btn-act'); else await page.keyboard.press('KeyE'); await frames(page, 3); };
     const swap = async () => { if (ipad) await page.tap('#btn-place'); else await page.keyboard.press('KeyF'); await frames(page, 3); };
     const look = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.player.lookAt({ x, y, z }), [x, y, z]);
-    const wi = () => page.evaluate(() => { const i = window.pokecraft.gymLive.of('part:wobble').info(); return { giant: i.giant, giantShown: i.giantShown, thorns: i.giantThorns, ring: i.giantRing, gword: i.giantWord, marsh: i.marsh, marshShown: i.marshShown, splash: i.marshSplash, bubbles: i.marshBubbles, panel: !!document.getElementById('ink-meter'), hud: [...document.querySelectorAll('#party-mini .hpbar > div')].map(d => Math.round(parseFloat(d.style.width))) }; });
+    const wi = () => page.evaluate(() => { const i = window.pokecraft.gymLive.of('part:wobble').info(); return { giant: i.giant, giantShown: i.giantShown, thorns: i.giantThorns, ring: i.giantRing, gword: i.giantWord, marsh: i.marsh, rubbit: i.rubbit, rubbitGrey: i.rubbitGrey, mword: i.marshWord, marshShown: i.marshShown, splash: i.marshSplash, bubbles: i.marshBubbles, panel: !!document.getElementById('ink-meter'), hud: [...document.querySelectorAll('#party-mini .hpbar > div')].map(d => Math.round(parseFloat(d.style.width))) }; });
     const as = async sp => { for (let k = 0; k < 3 && (await be(page)).species !== sp; k++) await page.keyboard.press(['Digit1', 'Digit2', 'Digit3'][['scalewing', 'blazehound', 'snugbun'].indexOf(sp)]).then(() => frames(page, 3)); };
     const cubes = () => page.evaluate(() => window.pokecraft.cubes);
     const G = await page.evaluate(async () => (await import('/src/hurtgiant.js')).GIANT), I = await page.evaluate(async () => (await import('/src/inkmarsh.js')).INK);
@@ -1393,7 +1393,7 @@ export default async function ({ browser, base, t }) {
             if (pos.z > I.ink1 + 1.2 || (R.counts.fainted ?? 0) > f0 || performance.now() - t0 > 400000) { W(false); return res({ timeout: performance.now() - t0 > 400000, meter: +R.meter.toFixed(2), at: hit, z: pos.z, splashed: (R.counts.splashed ?? 0) - s0, fainted: (R.counts.fainted ?? 0) - f0, washed: (R.counts.washed ?? 0) - w0 }); }
             if ((R.counts.splashed ?? 0) > s0 + hit.length) hit.push(`${pos.z.toFixed(2)}@${(R.t % 100).toFixed(2)}`);
             if (R.meter < 0.7 && g.touch?.cur?.().act.label === 'Heal!') { key('KeyE', true); key('KeyE', false); }
-            p.yaw = Math.atan2(-(215 - pos.x), -(I.chest[1] + 0.5 - pos.z));
+            p.yaw = Math.atan2(-(215 - pos.x), -(I.pal[1] - pos.z));
             const row = I.rows.findIndex(z => z + I.r + 0.35 > pos.z);
             if (row < 0) { W(true); return requestAnimationFrame(go); }
             const edge = I.rows[row] - I.r - 0.5; // (a little further back than the bots' brain: the slow test browser stops late)
@@ -1406,12 +1406,20 @@ export default async function ({ browser, base, t }) {
         });
       }, [I]);
       await frames(page, 3);
-      await page.evaluate(([x, z]) => { const p = window.pokecraft.player; p.pos.set(x + 0.5, 21, z - 1.6); p.vel.set(0, 0, 0); }, I.chest);
-      await look(I.chest[0] + 0.5, I.y + 0.5, I.chest[1] + 0.5); await frames(page, 3);
-      await pic('marsh-chest.png');
-      const k0 = await cubes(); await page.keyboard.press('KeyE'); await frames(page, 3);
-      const opened = await page.evaluate(([x, z]) => window.pokecraft.world.get(x, 21, z), I.chest), k1 = await cubes(), m3 = await wi();
-      t.ok(run.z > I.ink1 + 1.2 && !run.splashed && !run.fainted && opened === 48 && k1 === k0 + 3 && m3.marsh.hp.every(h => h > 0), `the model player through the game's loop: waiting for each geyser to splash, over the last rows to the clean island (${JSON.stringify(run)}); all still standing; the chest (+${k1 - k0} cubes)`);
+      // the end (owner 2026-12-05: not just a chest): Rubbit grey in the spilled ink. E (Heal!) and keep still: free, the marsh rubbed
+      // out for good (saved), Rubbit in your box (three come along here)
+      const KEY = 'pw:wobble:inkclean', count = () => page.evaluate(() => { const g = window.pokecraft; return [...g.party, ...(g.awayTeam || []), ...(g.box || [])].filter(c => c.species === 'rubbit').length; });
+      await page.evaluate(([x, z]) => { const p = window.pokecraft.player; p.pos.set(x + 0.4, 21, z - 2.6); p.vel.set(0, 0, 0); }, I.pal);
+      await look(I.pal[0], I.y + 0.5, I.pal[1]); await frames(page, 3);
+      const r0 = await wi(), c0 = await count(), spot = await page.evaluate(() => window.pokecraft.toldOnce?.has('thing:rubbit'));
+      await pic('marsh-rubbit.png');
+      await page.keyboard.press('KeyE');
+      const freed = await poll(page, `g.world.trials.marsh.clean && g.world.trials.marsh.t`);
+      await frames(page, 4); await pic('marsh-free.png');
+      const r1 = await page.evaluate(([KEY]) => { const g = window.pokecraft, p = g.player; return { key: g.beaten.includes(KEY), saved: (localStorage.getItem('pokecraft-save-v2') || '').includes(KEY), sticky: g.world.stickyAt({ x: 215, y: 21, z: 150 }), party: g.party.length }; }, [KEY]), c1 = await count(), m3 = await wi();
+      t.ok(run.z > I.ink1 + 1.2 && !run.splashed && !run.fainted && run.washed >= 0 && m3.marsh.hp.every(h => h > 0), `the model player through the game's loop: waiting for each geyser to splash, over the last rows to the clean island (${JSON.stringify(run)}); all still standing`);
+      t.ok(r0.rubbit && r0.rubbitGrey && r0.mword === 'Heal!' && spot && freed && r1.key && r1.saved && r1.sticky == null && c1 === c0 + 1 && r1.party === 3 && m3.marsh.clean && !m3.splash, `the end: Rubbit grey in the spilled ink (told once you came close: ${spot}; the word ${r0.mword}); E and keeping still frees it: the marsh is rubbed out for good (saved, not sticky, no geysers), Rubbit joins (${c0} -> ${c1}; the team stays three)`);
+      await page.evaluate(([KEY]) => { const g = window.pokecraft, R = g.world.trials.marsh; g.beaten = g.beaten.filter(k => k !== KEY); R.setClean(false); }, [KEY]); await frames(page, 2);
       // walking straight on (W held, real key) through the first rows: splashed
       await page.evaluate(([I]) => { const g = window.pokecraft, R = g.world.trials.marsh, p = g.player; R.reset(); R.setAll(1); p.pos.set(215, I.y, I.ink0 + 0.5); p.vel.set(0, 0, 0); p.yaw = Math.PI; }, [I]);
       const s1 = await page.evaluate(() => window.pokecraft.world.trials.marsh.counts.splashed ?? 0);

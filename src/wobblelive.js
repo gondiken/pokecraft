@@ -27,11 +27,12 @@ import { CHARM, KINDS } from './charm.js'; // step D (night 2026-11-29/30): Char
 import { BURROW, faceOf } from './burrowrun.js'; // owner 2026-12-05: the Burrow Run (Dig)
 import { GIANT, SORES, soreAt, healSpot } from './hurtgiant.js'; // owner 2026-12-05: Heal's two places: the Hurt Giant
 import { INK, geyserAt, inMarsh } from './inkmarsh.js'; // and the Ink Marsh
+import { teamMax } from './teamsize.js'; // (Rubbit joins your team, or your box: three in Wobbleland)
 import { ABILITIES, senseLookOf, SENSE_LOOKS } from './abilities.js'; // (owner 2026-12-05: Sense's look by type)
 import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big button's one aim rule
 import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
-import { nameOf, statsFor } from './species.js';
+import { nameOf, statsFor, buildModel, animateModel, disposeModel, makeCreature } from './species.js';
 import { SELF_PIECES } from './selfpieces.js'; // owner 2026-12-05: Hide!, Rewind! on yourself, Sense alerts (anywhere in Wobbleland)
 
 export const POT = {
@@ -1880,24 +1881,84 @@ class MarshLook extends Piece {
     this.run.youOf = () => { const c = g.being?.creature; return c ? squad().indexOf(c) : -1; };
     this.run.swapTo = i => g.being?.become?.(i, false);
     this.run.rest = team => { for (const w of team) w.hp = w.maxHp(); g.ui?.renderHud?.(); };
+    // the end (owner 2026-12-05: "after passing that ink marsh is again just a treasure chest? what's the point?"): Rubbit, grey in an
+    // ink blob by the Scribble's spilled bottle. Healed: its colours come back, the ink is rubbed out for good (saved), it joins you
+    const [px, pz] = I.pal;
+    this.blob = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), new THREE.MeshLambertMaterial({ color: 0x1e1530, emissive: 0x0c0614 }));
+    this.blob.scale.set(1.1, 0.42, 1.0); this.blob.position.set(px, y + 0.05, pz);
+    const bottle = new THREE.Group(), glass = new THREE.MeshLambertMaterial({ color: 0x3a2f5a, transparent: true, opacity: 0.85 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.3, 14), glass), neck = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 10), glass);
+    const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.25, 8), new THREE.MeshLambertMaterial({ color: 0xb58a55 }));
+    neck.position.y = 0.9; cork.position.set(0.5, 0.05, 0.6);
+    bottle.add(body, neck); bottle.rotation.z = Math.PI / 2; bottle.rotation.y = -0.6; bottle.position.set(px + 2.1, y + 0.55, pz + 0.9);
+    const spill = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.03, 16), new THREE.MeshLambertMaterial({ color: 0x1a1424 }));
+    spill.scale.set(1.3, 1, 0.8); spill.position.set(px + 1.0, y + 0.02, pz + 0.4);
+    this.bottle = new THREE.Group(); this.bottle.add(bottle, spill, cork); cork.position.set(px + 2.9, y + 0.12, pz + 1.9);
+    this.group.add(this.blob, this.bottle);
+    this.palT = -1; this.freedT = -9; this.palModel = null;
   }
-  inMarsh(p) { return !!p && inMarsh(p.pos); }
+  get cleanKey() { return 'pw:wobble:inkclean'; }
+  // Rubbit's model (built when first near, greyed while inked)
+  palShow(on) {
+    if (on && !this.palModel) {
+      const m = buildModel('rubbit'); m.position.set(INK.pal[0], INK.y + 0.1, INK.pal[1]); m.rotation.y = Math.PI; m.scale.setScalar(1.1);
+      this.palModel = m; this.group.add(m); this.palGrey(1);
+    } else if (!on && this.palModel) { this.group.remove(this.palModel); disposeModel(this.palModel); this.palModel = null; }
+  }
+  palGrey(k) { // (as scribble.js' greyOut: pulls each colour toward its grey)
+    this.palModel?.traverse(o => {
+      if (!o.isMesh) return;
+      for (const mat of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!mat?.color) continue;
+        const c = mat.userData.palOrig ??= mat.color.clone(), l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+        mat.color.setRGB(c.r + (l * 0.8 - c.r) * 0.8 * k, c.g + (l * 0.8 - c.g) * 0.8 * k, c.b + (l * 0.82 - c.b) * 0.8 * k);
+      }
+    });
+  }
+  // freed: Rubbit joins your team (or your box), once; the key is saved at once
+  freed() {
+    const g = this.game;
+    if ((g.beaten || []).includes(this.cleanKey)) return;
+    (g.beaten ??= []).push(this.cleanKey);
+    const lv = Math.max(5, ...(g.being?.squad?.() ?? g.party ?? []).map(c => c.level | 0)) - 2;
+    const c = makeCreature('rubbit', Math.max(3, lv)), toTeam = (g.party?.length ?? 0) < teamMax(g);
+    (toTeam ? g.party : (g.box ??= [])).push(c);
+    g.book?.markSeen?.('rubbit'); g.book?.markCaught?.('rubbit');
+    g.ui?.renderHud?.();
+    g.ui?.celebrate?.('Rubbit is free!', toTeam ? 'It rubbed out all the ink, and it joins your team!' : 'It rubbed out all the ink! It waits for you in your box.', 5000);
+    g.save?.(true);
+  }
   near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
-  offer(p) { const a = this.run?.aimed(p, p.be?.abilities ?? []); return a ? { word: a.word, t: 0, off: 0, anywhere: true } : null; }
+  offer(p) { const a = this.run?.aimed(p, p.be?.abilities ?? []); return a ? { word: a.word, t: a.t ?? 0, off: a.off ?? 0, anywhere: a.anywhere } : null; }
+  inMarsh(p) { return !!p && (inMarsh(p.pos) || this.byPal(p)); }
+  byPal(p) { return !!this.run && !this.run.clean && p.pos.z > INK.ink1 + 0.6 && p.pos.y < INK.y + 3 && Math.hypot(p.pos.x - INK.pal[0], p.pos.z - INK.pal[1]) < INK.palReach; }
   use(p) { return !!this.run && this.inMarsh(p) && this.run.use(p, p.be?.abilities ?? []); }
-  hit() { const p = this.game.player; return !!this.run && this.inMarsh(p) && this.run.use(p, p.be?.abilities ?? []); } // (E in the marsh: heal, or why / too inky / resting)
+  hit() { const p = this.game.player; return !!this.run && this.inMarsh(p) && this.run.use(p, p.be?.abilities ?? []); } // (E in the marsh: heal, or why / resting; by Rubbit: free it)
   tap() { const p = this.game.player; return !!this.run && this.inMarsh(p) && this.run.use(p, p.be?.abilities ?? []); }
   pressWhy(p) { return !!this.run && this.inMarsh(p) && this.run.use(p, p.be?.abilities ?? []); } // (E looking along the marsh at nothing)
   update(dt) {
     if (!this.run) return;
     this.clock += dt;
     const R = this.run, I = INK, T = this.clock, me = this.game.player?.pos, d = this.d;
+    const key = (this.game.beaten || []).includes(this.cleanKey);
+    if (key !== R.clean && this.clock - this.freedT > 3) R.setClean(key); // (the saved key is the truth: a load, "Start this world over")
     for (const e of R.log.splice(0)) this.event(e);
-    if (me && inMarsh(me) && (this.hudT = (this.hudT ?? 0) + dt) > 0.25) { this.hudT = 0; this.game.ui?.renderHud?.(); } // (the HP bars in the team list follow the ink)
+    if (me && inMarsh(me) && !R.clean && (this.hudT = (this.hudT ?? 0) + dt) > 0.25) { this.hudT = 0; this.game.ui?.renderHud?.(); } // (the HP bars in the team list follow the ink)
     const cz = me ? Math.max(I.z0, Math.min(I.z1, me.z)) : 0, on = !!me && Math.hypot(me.x - (I.x0 + I.x1) / 2, me.z - cz) < FAR;
     this.group.visible = on;
     if (!on) return;
+    // clean: the ink is rubbed out (the walls' frozen ink shows clear ice, no puddles of ink, no geysers); Rubbit hops off after its thanks
+    const clean = R.clean, since = this.clock - this.freedT;
+    this.walls.visible = this.puddles.visible = this.blob.visible = this.bottle.visible = !clean;
+    this.palShow(!clean || since < 2.4);
+    if (this.palModel) {
+      const m = this.palModel, k = R.freeing ? 1 - Math.max(0, R.freeing.at - R.t) / INK.free : 0;
+      if (!clean) { this.palGrey(1 - k * 0.6); m.position.y = INK.y + 0.1 - 0.25 + Math.sin(this.clock * 9) * 0.03 * (1 + k * 3); animateModel(m, this.clock * 0.4, false); }
+      else { this.palGrey(0); const h = Math.max(0, Math.sin(since * 7)) * 0.6 * Math.max(0, 1 - since / 2.4); m.position.y = INK.y + 0.1 + h; m.rotation.y = Math.PI + since * 2; m.scale.setScalar(1.1 * Math.max(0.05, Math.min(1, (2.4 - since) * 1.5))); animateModel(m, this.clock, true); }
+    }
     let bi = 0, si = 0, fi = 0;
+    if (R.freeing) for (let j = 0; j < 14; j++) { const a = j / 14 * Math.PI * 2 + T * 4, r = 1.3 - (1 - Math.max(0, R.freeing.at - R.t) / INK.free) * 0.6; put(this.fx, fi++, INK.pal[0] + Math.cos(a) * r, INK.y + 0.3 + (j % 3) * 0.35, INK.pal[1] + Math.sin(a) * r, 1, 1, 1, HG_HEAL); }
+    if (clean) { this.bubbles.count = this.splash.count = 0; this.fx.count = fi; this.fx.instanceMatrix.needsUpdate = true; if (this.fx.instanceColor) this.fx.instanceColor.needsUpdate = true; return; }
     const put = (m, i, x, y, z, sx, sy, sz, c) => { d.position.set(x, y, z); d.rotation.set(0, 0, 0); d.scale.set(sx, sy, sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); if (c) m.setColorAt(i, c); };
     I.rows.forEach((z, i) => I.cols.forEach((x, j) => {
       if (Math.abs(z - me.z) > 40) return;
@@ -1923,11 +1984,16 @@ class MarshLook extends Piece {
     else if (e.kind === 'resting') whyOnce(this.game, 'inkrest', 'Your healer needs a little rest before it can heal again.');
     else if (e.kind === 'splashed') { snd('piesplat'); if (me) this.s.puff({ x: me.x, y: me.y + 1, z: me.z, colour: 0x2a1840 }); }
     else if (e.kind === 'fainted') { snd('boing'); whyOnce(this.game, 'inkfaint', 'All fainted in the ink! Back to the edge, rested.'); }
+    else if (e.kind === 'heavy' && e.what === 'rubbit') whyOnce(this.game, 'rubbitheal', 'Rubbit is stuck in the ink. Only a creature that can Heal can wash it off.');
     else if (e.kind === 'heavy') whyOnce(this.game, 'marshheal', 'Only a creature that can Heal can wash the ink off.');
+    else if (e.kind === 'spotted') whyOnce(this.game, 'rubbit', 'A little Rubbit is stuck in the spilled ink! Heal it.');
+    else if (e.kind === 'freeing') snd('heal');
+    else if (e.kind === 'moved') whyOnce(this.game, 'rubbitstill', 'Keep still while you heal Rubbit!');
+    else if (e.kind === 'freed') { this.freedT = this.clock; snd('flowerpop'); this.s.puff({ x: INK.pal[0], y: INK.y + 1, z: INK.pal[1], colour: 0xffffff }); this.freed(); }
   }
   info() {
     if (!this.run) return {};
-    return { marsh: this.run.info(), marshShown: this.group.visible, marshSplash: this.splash.count, marshBubbles: this.bubbles.count, marshWord: this.game.player ? this.near(this.game.player) : null };
+    return { marsh: this.run.info(), rubbit: !!this.palModel, rubbitGrey: this.palModel ? !this.run.clean : null, marshShown: this.group.visible, marshSplash: this.splash.count, marshBubbles: this.bubbles.count, marshWord: this.game.player ? this.near(this.game.player) : null };
   }
 
 }

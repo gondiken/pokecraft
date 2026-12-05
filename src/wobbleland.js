@@ -390,7 +390,7 @@ export function wobbleLand(world) {
   world.pushAt = p => rapidsFlow(world, p);
   world.fadedAt = (x, y, z) => fadedAt(world, x, y, z, world.slipT ?? 0); // (step D: a ghostly creature walks through these solid cells; slipthrough.js SlipRun keeps world.slipT) // (step D: the rapids' spray pushes a flier back too, and nobody grips the wet walls there)
   world.dragAt = p => sluiceDrag(p);
-  world.stickyAt = p => inkSticky(p); // (owner 2026-12-05, inkmarsh.js: the Ink Marsh's sticky ink caps everyone's speed; player.js reads it)
+  world.stickyAt = p => (world.marsh?.clean ? null : inkSticky(p)); // (owner 2026-12-05, inkmarsh.js: the Ink Marsh's sticky ink caps everyone's speed; player.js reads it)
   world.liftAt = p => fanLift(world, p); // (step D, Zap: a running fan's wind carries you up; player.js reads world.liftAt)
   world.flyCeiling = FLY_CEILING; // owner 2026-11-14: wings go up to the cloud layer, the same height everywhere (player.js fly; never 6 over whatever is under you here) // step D: the Sluice Gate's kelp slows a swimmer (player.js; undefined in every other world)
   world.skyDim = (x, y, z) => (y < CAVE.roof && inCave(x, z) ? CAVE.dim : 1); // Glowcap Caves: no daylight inside (world.skyAt: the blocks' baked light; main.js: underground) // the floating river's current, the lake's chutes and leads (player.js)

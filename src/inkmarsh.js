@@ -1,9 +1,12 @@
 // Owner 2026-12-05 (plans/chapter3-abilities-build.md section 9, "Heal's two places"; ?preview only, Wobbleland): THE INK MARSH, Heal's
 // second deeper place. Pure, Node-runnable (wayland.js builds it into the land, its Trials steps MarshRun; tests/waysbots.mjs plays it with
-// the real Player). Nothing is saved but the chest (the game's own, +3 Capture Cubes).
+// the real Player). Saved: only `pw:wobble:inkclean` (the marsh is clean for good, wobblelive.js MarshLook).
 //
 //   On Glowcap Caves' hilltop, along its east edge: a long marsh of the Scribble's ink between two walls of frozen ink (ice nobody grips,
-//   higher than wings go), open only at its north end; the chest on a clean island at the far south end.
+//   higher than wings go), open only at its north end; at the far south end a clean island where a little Rubbit is stuck in an ink blob.
+//   * The end (owner 2026-12-05: "after passing that ink marsh is again just a treasure chest? what's the point?"): Rubbit, the eraser
+//     bunny, was rubbing out the ink when the Scribble spilled its whole bottle on it. "Heal!" by it (a healer, within INK.palReach, keep
+//     still INK.free s) washes it clean: it rubs the whole marsh out (no ink, no geysers, nothing sticky, for good) and joins you.
 //   * Inside, the ink hurts your team all the time, even outside fights: owner 2026-12-05 ("why would you set up yet another hp for ink?
 //     ... just use the regular HPs that our creatures have. and if all die, we respawn back ... to the beginning of that ink splash area"):
 //     it takes your three creatures' REAL HP (each loses its max HP in INK.life s; the HUD's portraits fill with ink as they lose it).
@@ -22,11 +25,11 @@ import { B } from './blocks.js';
 // lane: the marsh between its walls (x0..x1 inclusive cells; walls at x0 - 1 and x1 + 1; z0..z1 its walls' run, the south wall z1 + 1;
 // walls to `top`, only to `lowTop` before z `lowTo`);
 // ink: where the ink is (z from ink0 to ink1), the clean island after it; mouth: where you start (and are puffed back to); life: s from clean
-// to all inky; eyes: the healer cannot heal once the meter is under this; rest: s between two heals; cast: a heal's washing; clean: s to
-// get clean outside the marsh; cap: the sticky ink's speed (blocks a second); rows / cols: the geysers (z middles, x middles), r: a splash's
+// to all inky; rest: s between two heals; cast: a heal's washing; pal: Rubbit (stuck in its ink blob), palReach: how close a heal reaches
+// it, free: s of keeping still while it is washed, spot: how close you are when you first see it; cap: the sticky ink's speed (blocks a second); rows / cols: the geysers (z middles, x middles), r: a splash's
 // radius, high: how high it reaches over the ground, period / warn / splash / hit: each geyser's clock and how much ink a splash adds
 export const INK = {
-  id: 'inkmarsh', x0: 209, x1: 220, z0: 122, z1: 220, ink0: 124, ink1: 211, y: 21, mouth: [214.5, 120.6], chest: [214, 217],
+  id: 'inkmarsh', x0: 209, x1: 220, z0: 122, z1: 220, ink0: 124, ink1: 211, y: 21, mouth: [214.5, 120.6], pal: [214.5, 216.5], palReach: 4.5, free: 1.6, spot: 9,
   life: 28, rest: 10, cast: 0.8, clean: 2, cap: 2.0, top: 28, lowTo: 144, lowTop: 22,
   rows: Array.from({ length: 14 }, (_, i) => 128.5 + 6 * i), cols: [211, 215, 219], r: 2.0, high: 7, period: 3.4, warn: 1.2, splash: 0.5, hit: 0.3,
 };
@@ -43,8 +46,11 @@ export const inMarsh = pos => pos.x >= INK.x0 && pos.x < INK.x1 + 1 && pos.z >= 
 export const inLane = pos => pos.x >= INK.x0 - 1 && pos.x < INK.x1 + 2 && pos.z >= INK.z0 && pos.z < INK.z1 + 2 && pos.y < SURFACE + 12;
 // world.stickyAt (player.js): the most you move per second in the ink, or null
 export const stickyAt = pos => (inMarsh(pos) ? INK.cap : null);
+// on the island by Rubbit (close enough for "Heal!")
+export const byPal = pos => pos.z > INK.ink1 + 0.6 && pos.y < SURFACE + 4 && Math.hypot(pos.x - INK.pal[0], pos.z - INK.pal[1]) < INK.palReach;
 
-// The blocks (wayland.js waysLand): levelled to the hilltop, mud, the frozen-ink walls, the clean island and its chest. Registers world.marsh.
+// The blocks (wayland.js waysLand): levelled to the hilltop, mud, the frozen-ink walls, the clean island. Registers world.marsh (`clean`:
+// Rubbit freed; wobbleland.js' world.stickyAt reads it).
 export function marshLand(world, put) {
   const I = INK, y0 = SURFACE, x0 = I.x0 - 3, x1 = 223, z0 = I.z0 - 2, z1 = 222;
   for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
@@ -54,14 +60,14 @@ export function marshLand(world, put) {
     const wall = (x === I.x0 - 1 || x === I.x1 + 1) && z >= I.z0 && z <= I.z1 + 1 || z === I.z1 + 1 && x >= I.x0 - 1 && x <= I.x1 + 1;
     if (wall) for (let y = y0 + 1; y <= (z < I.lowTo ? I.lowTop : I.top); y++) put(x, y, z, B.ICE); // (ice: nobody grips it; to `top` 28, over the wings' cloud ceiling, but only two high by the mouth (z < lowTo): going in there is going into the ink anyway, and the low walls keep its corner of the hill out of the Camp's view (draw calls))
   }
-  put(I.chest[0], y0 + 1, I.chest[1], B.CHEST);
-  world.marsh = { ...I };
+  world.marsh = { ...I, clean: false }; // (the island's chest is gone: Rubbit is the end now; an old save's opened-chest edit there is dropped)
   (world.colourSpots ??= []).push([(I.x0 + I.x1 + 1) / 2, (I.z0 + I.z1) / 2, 10]);
   return [{ id: I.id, needs: 'heal', box: { x0: I.x0 - 1, x1: I.x1 + 2, y0: y0 - 1, y1: y0 + 10, z0: I.z0 - 3, z1: I.z1 + 2 } }];
 }
 
 // The rules, one step after the player moved. -> events [{ kind: 'enter' | 'casting' | 'washed' | 'resting' | 'splash' | 'splashed' |
-// 'swap' (the creature you are fainted: you are creature `to` now) | 'fainted' (all three) | 'heavy', ... }]
+// 'swap' (the creature you are fainted: you are creature `to` now) | 'fainted' (all three) | 'heavy' | 'spotted' (Rubbit, the first time
+// close) | 'freeing' | 'freed' (the marsh is clean) | 'moved' (a freeing spoilt by moving), ... }]
 // The team: `teamOf()` -> the creatures whose HP the ink takes ({ hp, maxHp }, changed in place; the game: your three, being.js `squad`),
 // `youOf()` -> which of them you are, `swapTo(i)` -> become creature i, `rest(team)` -> after all fainted (the game: full HP). Without them
 // (Node bots) the run keeps three of its own with 100 HP.
@@ -75,8 +81,11 @@ export class MarshRun {
     this.reset();
   }
   reset() {
-    this.casting = null; this.restUntil = -1; this.inside = false; this.hits = new Set(); this.wasIn = false;
+    this.casting = null; this.restUntil = -1; this.inside = false; this.hits = new Set(); this.wasIn = false; this.freeing = null;
   }
+  // the marsh is clean (Rubbit freed; the game sets it from the saved key): no ink, no geysers, nothing sticky
+  get clean() { return !!this.R?.clean; }
+  setClean(v) { if (this.R) this.R.clean = !!v; if (v) { this.casting = null; this.freeing = null; } }
   team() { return this.teamOf?.() ?? this.own; }
   you() { return this.youOf ? this.youOf() : this.ownYou; }
   maxOf(c) { return Math.max(1, typeof c.maxHp === 'function' ? c.maxHp() : c.maxHp ?? 1); }
@@ -93,11 +102,18 @@ export class MarshRun {
   restLeft() { return Math.max(0, this.restUntil - this.t); }
   // the big button: "Heal!" anywhere in the marsh for a healer that can heal now. -> { kind, word, anywhere } or null
   aimed(p, abilities) {
-    if (!this.R || !inMarsh(p.pos) || !(abilities || []).includes('heal') || !this.ready()) return null;
+    if (this.R && !this.clean && byPal(p.pos)) return (abilities || []).includes('heal') && !this.freeing ? { kind: 'free', word: 'Heal!', anywhere: false, t: Math.hypot(p.pos.x - INK.pal[0], p.pos.z - INK.pal[1]), off: 0 } : null;
+    if (!this.R || this.clean || !inMarsh(p.pos) || !(abilities || []).includes('heal') || !this.ready()) return null;
     return { kind: 'wash', word: 'Heal!', anywhere: true, t: 0, off: 0 };
   }
   use(p, abilities) {
-    if (!this.R || !inMarsh(p.pos)) return false;
+    if (this.R && !this.clean && byPal(p.pos)) { // Rubbit: keep still while it is washed (no rest needed: it is the end)
+      if (!(abilities || []).includes('heal')) { this.events.push({ kind: 'heavy', what: 'rubbit' }); return true; }
+      if (this.freeing) return false;
+      this.freeing = { at: this.t + INK.free, x: p.pos.x, z: p.pos.z }; this.events.push({ kind: 'freeing' });
+      return true;
+    }
+    if (!this.R || this.clean || !inMarsh(p.pos)) return false;
     if (!(abilities || []).includes('heal')) { this.events.push({ kind: 'heavy', what: 'marsh' }); return true; }
     if (this.casting) return false;
     if (!this.ready()) { this.events.push({ kind: 'resting', left: this.restLeft() }); return true; }
@@ -108,7 +124,12 @@ export class MarshRun {
     this.t += dt;
     const ev = this.events; this.events = [];
     if (!this.R) return ev;
-    const t = this.t, pos = p.pos, here = inMarsh(pos);
+    const t = this.t, pos = p.pos, here = inMarsh(pos) && !this.clean;
+    if (!this.clean && !this.seen && pos.z > INK.ink1 + 0.6 && Math.hypot(pos.x - INK.pal[0], pos.z - INK.pal[1]) < INK.spot) { this.seen = true; ev.push({ kind: 'spotted' }); }
+    if (this.freeing) {
+      if (Math.hypot(pos.x - this.freeing.x, pos.z - this.freeing.z) > 0.8 || !byPal(pos)) { this.freeing = null; ev.push({ kind: 'moved' }); }
+      else if (t >= this.freeing.at) { this.freeing = null; this.setClean(true); ev.push({ kind: 'freed' }); }
+    }
     if (here && !this.wasIn) ev.push({ kind: 'enter' });
     this.wasIn = here;
     const team = this.team();
@@ -156,5 +177,5 @@ export class MarshRun {
   }
   // tests: every creature at fraction f of its HP (the one you are at `youF`)
   setAll(f, youF = f) { this.team().forEach((c, i) => { c.hp = Math.max(1, Math.round(this.maxOf(c) * (i === this.you() ? youF : f))); this.acc.set(c, 0); }); }
-  info() { return { meter: +this.meter.toFixed(3), hp: this.team().map(c => c.hp), you: this.you(), casting: !!this.casting, rest: +this.restLeft().toFixed(2), ready: this.ready(), inMarsh: this.wasIn }; }
+  info() { return { clean: this.clean, freeing: !!this.freeing, meter: +this.meter.toFixed(3), hp: this.team().map(c => c.hp), you: this.you(), casting: !!this.casting, rest: +this.restLeft().toFixed(2), ready: this.ready(), inMarsh: this.wasIn }; }
 }
