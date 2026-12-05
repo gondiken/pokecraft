@@ -1940,9 +1940,9 @@ class MarshLook extends Piece {
     if (!this.run) return;
     this.clock += dt;
     const R = this.run, I = INK, T = this.clock, me = this.game.player?.pos, d = this.d;
-    const key = (this.game.beaten || []).includes(this.cleanKey);
-    if (key !== R.clean && this.clock - this.freedT > 3) R.setClean(key); // (the saved key is the truth: a load, "Start this world over")
     for (const e of R.log.splice(0)) this.event(e);
+    const key = (this.game.beaten || []).includes(this.cleanKey);
+    if (key !== R.clean) R.setClean(key); // (the saved key is the truth: a load, "Start this world over"; a fresh freeing saved it just above)
     if (me && inMarsh(me) && !R.clean && (this.hudT = (this.hudT ?? 0) + dt) > 0.25) { this.hudT = 0; this.game.ui?.renderHud?.(); } // (the HP bars in the team list follow the ink)
     const cz = me ? Math.max(I.z0, Math.min(I.z1, me.z)) : 0, on = !!me && Math.hypot(me.x - (I.x0 + I.x1) / 2, me.z - cz) < FAR;
     this.group.visible = on;
@@ -1957,9 +1957,9 @@ class MarshLook extends Piece {
       else { this.palGrey(0); const h = Math.max(0, Math.sin(since * 7)) * 0.6 * Math.max(0, 1 - since / 2.4); m.position.y = INK.y + 0.1 + h; m.rotation.y = Math.PI + since * 2; m.scale.setScalar(1.1 * Math.max(0.05, Math.min(1, (2.4 - since) * 1.5))); animateModel(m, this.clock, true); }
     }
     let bi = 0, si = 0, fi = 0;
+    const put = (m, i, x, y, z, sx, sy, sz, c) => { d.position.set(x, y, z); d.rotation.set(0, 0, 0); d.scale.set(sx, sy, sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); if (c) m.setColorAt(i, c); };
     if (R.freeing) for (let j = 0; j < 14; j++) { const a = j / 14 * Math.PI * 2 + T * 4, r = 1.3 - (1 - Math.max(0, R.freeing.at - R.t) / INK.free) * 0.6; put(this.fx, fi++, INK.pal[0] + Math.cos(a) * r, INK.y + 0.3 + (j % 3) * 0.35, INK.pal[1] + Math.sin(a) * r, 1, 1, 1, HG_HEAL); }
     if (clean) { this.bubbles.count = this.splash.count = 0; this.fx.count = fi; this.fx.instanceMatrix.needsUpdate = true; if (this.fx.instanceColor) this.fx.instanceColor.needsUpdate = true; return; }
-    const put = (m, i, x, y, z, sx, sy, sz, c) => { d.position.set(x, y, z); d.rotation.set(0, 0, 0); d.scale.set(sx, sy, sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); if (c) m.setColorAt(i, c); };
     I.rows.forEach((z, i) => I.cols.forEach((x, j) => {
       if (Math.abs(z - me.z) > 40) return;
       const g = geyserAt(i, j, R.t);
