@@ -431,7 +431,7 @@ export class UI {
 
   // Set the filter (null = all). scroll: bring the box into view (a badge on a team card, the "Needs ..." card).
   filterBox(f, scroll = false) {
-    this.boxFilter = f && (f.type && TYPE_COLORS[f.type] ? { type: f.type } : f.ability && ABILITIES[f.ability] ? { ability: f.ability } : null);
+    this.boxFilter = f && (f.type && TYPE_COLORS[f.type] ? { type: f.type } : f.ability && ABILITY_IDS.includes(f.ability) ? { ability: f.ability } : null); // (a retired ability, Grow, is never a filter)
     this.closeFilter();
     this.refreshPanel();
     if (scroll) document.getElementById('box-title')?.scrollIntoView?.({ block: 'start' });

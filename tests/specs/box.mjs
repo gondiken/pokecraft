@@ -75,8 +75,8 @@ export default async function ({ browser, base, t }) {
   await press(page, '#box-filter-btn');
   t.ok(await sheetOpen(page), 'Filter opens the sheet');
   const abis = await page.$$eval('#box-filter .bf-abi', bs => bs.map(b => `${b.dataset.ability}:${b.querySelector('.bf-n').textContent}:${b.classList.contains('none') ? 0 : 1}`));
-  t.ok(abis.length === 19 && abis.includes('glow:3:1') && abis.includes('burn:2:1') && abis.includes('push:1:1') && abis.includes('fly:0:0'), `the sheet shows all 19 abilities with counts, none dimmed (${abis.filter(a => !a.endsWith(':0')).join(' ')})`);
-  t.ok(await page.$$eval('#box-filter .bf-abi svg', s => s.length) === 19, 'each ability is its drawn badge');
+  t.ok(abis.length === 18 && !abis.some(a => a.startsWith('grow:')) && abis.includes('glow:3:1') && abis.includes('burn:2:1') && abis.includes('push:1:1') && abis.includes('fly:0:0'), `the sheet shows all 18 abilities (no Grow: owner 2026-12-05) with counts, none dimmed (${abis.filter(a => !a.endsWith(':0')).join(' ')})`);
+  t.ok(await page.$$eval('#box-filter .bf-abi svg', s => s.length) === 18, 'each ability is its drawn badge');
   const chips = await page.$$eval('#box-filter .bf-type', bs => bs.map(b => b.textContent));
   t.ok(chips.join() === 'normal 1,fire 2,grass 1,electric 1', `type chips show only the types in the box, with counts (${chips})`);
   await page.screenshot({ path: path.join(FSHOTS, 'desktop-open.png') });
@@ -100,8 +100,8 @@ export default async function ({ browser, base, t }) {
   await click(page, '#box-filter .bf-abi[data-ability="climb"]');
   t.ok((await cards(page)).sort().join() === 'Rocky,Sproutle', `Climb: Sproutle and the guardian who chose it (${await cards(page)})`);
   // a badge on a card filters
-  await press(page, '#box-list .mon:has-text("Sproutle") .abi[data-ability="grow"]');
-  t.ok(await onChip(page) === 'ability:grow' && (await cards(page)).join() === 'Sproutle', `a tap on a card's badge filters by it (${await cards(page)})`);
+  await press(page, '#box-list .mon:has-text("Sproutle") .abi[data-ability="heal"]');
+  t.ok(await onChip(page) === 'ability:heal' && (await cards(page)).join() === 'Sproutle', `a tap on a card's badge filters by it (${await cards(page)})`);
   await page.evaluate(() => { const g = window.pokecraft; g.box.splice(g.box.findIndex(c => c.species === 'guardian'), 1); g.ui.filterBox(null); });
   await press(page, '#box-filter-btn');
   await click(page, '#box-filter .bf-type[data-type="fire"]');

@@ -14,7 +14,7 @@ export async function runAim() {
   const body = id => C.bodyOf(id, S.SPECIES[id]);
   const tr = new W.Trials(w);
   const offerOf = a => (a?.word ? { word: a.word, t: a.t ?? 0, off: a.off ?? 0 } : null);
-  const offers = () => { const ab = p.be?.abilities ?? []; return [offerOf(tr.bean?.aimed(p, ab)), offerOf(tr.growheal.aimed(p, ab)), offerOf(tr.rootrun?.aimed(p, ab)), offerOf(tr.liftrewind.aimed(p, ab)), offerOf(tr.charm?.aimed(p, ab)), tr.sneaksense.canEcho(ab) ? { word: AB.senseLookOf(p.be.type).word, t: 0, off: 0, anywhere: true } : null]; };
+  const offers = () => { const ab = p.be?.abilities ?? []; return [offerOf(tr.burrow?.aimed(p, ab)), offerOf(tr.growheal.aimed(p, ab)), offerOf(tr.liftrewind.aimed(p, ab)), offerOf(tr.charm?.aimed(p, ab)), tr.sneaksense.canEcho(ab) ? { word: AB.senseLookOf(p.be.type).word, t: 0, off: 0, anywhere: true } : null]; };
   const word = () => A.pickOffer(offers())?.word ?? null;
   const at = (id, x, y, z) => { p.be = body(id); p.carry = null; p.ride = null; p.pos.set(x, y, z); p.vel.set(0, 0, 0); };
   const check = (name, got, want) => { out[name] = got; if (got !== want) problems.push(`${name}: ${got} (want ${want})`); };

@@ -19,12 +19,12 @@ import { DIG_PATCH } from './earthworks.js';
 import { windAt, RAPID, WIND, WIND_LOOK } from './fireice.js';
 import { bouldersAt, smudgeAt } from './slipthrough.js';
 import { ZAP, SLAM, TOP as SKY_TOP } from './zapsprint.js'; // step D (night 2026-11-29/30): Zap and Sprint
-import { GROW, SUN, SHIELD, wellFor, boulderAt, laneX, stopZ } from './growheal.js'; // step D (night 2026-11-29/30): Grow and Heal
+import { HEAL, SUN, wellFor } from './growheal.js'; // step D (night 2026-11-29/30): Heal (Grow was taken out, owner 2026-12-05)
 import { B } from './blocks.js';
 import { ECHO, HUSH, WALK, TOP } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense
 import { FLOAT, REWIND, shutterBox } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
 import { CHARM, KINDS } from './charm.js'; // step D (night 2026-11-29/30): Charm
-import { BEAN, CLIMB as BEAN_CLIMB } from './beanstalk.js'; // step D (owner 2026-12-02): magic beans and the Beanstalk (Grow)
+import { BURROW, faceOf } from './burrowrun.js'; // owner 2026-12-05: the Burrow Run (Dig)
 import { ABILITIES, senseLookOf, SENSE_LOOKS } from './abilities.js'; // (owner 2026-12-05: Sense's look by type)
 import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big button's one aim rule
 import { abilitySvg } from './abilityicons.js';
@@ -907,95 +907,47 @@ class ZapSprint extends Piece {
   info() { return this.run ? { zapsprint: this.run.info(), dash: +(this.game.player?.dash ?? 0).toFixed(2), sprint: !!this.game.player?.be?.sprint, bolt: !!this.bolt?.visible, chunks: this.chunks?.length ?? 0 } : {}; }
 }
 
-// Step D, night 2026-11-29/30, pair 2 (growheal.js): Grow and Heal. The rules are wayland.js Trials' GrowHealRun; this draws the geodes
-// (round stone eggs with a green mossy seam round their middle: split, they fall open in two halves with purple crystals inside), the
-// grotto's seamed slab, roots growing into a seam, the grey buds and the flower curtain (healed: they open in colour, their petals fall
-// one by one until they wilt shut), Root Shield (owner 2026-12-02, it replaced the Geode Drop: the three seamed stones, split open by
-// their roots, the roots shooting across a lane as a thick green net that browns and sags as it withers, the stone healing shut with a
-// dim seam that turns bright again; the grey scribbled boulders rolling down, held and crushed by the roots; a flower blooming in the bed
-// for each one stopped, all gone when one gets through; the holes they come out of) and the Sunflower Steps (owner 2026-12-02 "make it
-// readable": wilted = a thick grey-green stem with leaves, a big head hanging with dull droopy petals; healed: the stem stands up, the
-// head rises flat as a platform with yellow petals that fall one by one; the next wilted head ringed by pulsing gold diamonds exactly
-// while a heal now gets you across, GrowHealRun.healGlow; gold sparkles round the chest on the pillar). Instanced where there are many;
-// far ones hidden (FAR). It is the big button's "Grow!" / "Heal!", and a tap on a sunflower or a stone acts on it (Root Shield: the
-// moment the finger touches).
-const GH_SAGE = new THREE.Color(0x87957a), GH_STRAW = new THREE.Color(0xc9bb8c), GH_GLOW = new THREE.Color(0xffd84a), GH_SEAM = new THREE.Color(0x4ae04a), GH_SEAMDIM = new THREE.Color(0x2e4a2a), GH_ROOT = new THREE.Color(0x3fb03a), GH_ROOTDRY = new THREE.Color(0x8a6a3a), GH_ROCK = new THREE.Color(0x8c8a86), GH_WHITE = new THREE.Color(0xf6f2ea), GH_ORANGE = new THREE.Color(0xff9a3a);
-const GH_GREY = new THREE.Color(0x9a968e), GH_PINK = new THREE.Color(0xf07ab8), GH_LILAC = new THREE.Color(0xb07af0), GH_YELLOW = new THREE.Color(0xffd21a), GH_GEM = new THREE.Color(0x3fe07a), GH_DARK = new THREE.Color(0x3a3a44), GH_STEM = new THREE.Color(0x3a9a3a), GH_BROWN = new THREE.Color(0x6a3a1a), GH_GREYDARK = new THREE.Color(0x857f76);
+// Step D, night 2026-11-29/30, pair 2 (growheal.js): Heal (Grow was taken out, owner 2026-12-05). The rules are wayland.js Trials'
+// GrowHealRun; this draws the grey buds and the flower curtain (healed: they open in colour, their petals fall one by one until they wilt
+// shut) and the Sunflower Steps (owner 2026-12-02 "make it readable": wilted = a thick grey-green stem with leaves, a big head hanging with
+// dull droopy petals; healed: the stem stands up, the head rises flat as a platform with yellow petals that fall one by one; the next
+// wilted head ringed by pulsing gold diamonds exactly while a heal now gets you across, GrowHealRun.healGlow; gold sparkles round the
+// chest on the pillar). Instanced where there are many; far ones hidden (FAR). It is the big button's "Heal!", and a tap on a sunflower
+// acts on it.
+const GH_SAGE = new THREE.Color(0x87957a), GH_STRAW = new THREE.Color(0xc9bb8c), GH_GLOW = new THREE.Color(0xffd84a);
+const GH_GREY = new THREE.Color(0x9a968e), GH_PINK = new THREE.Color(0xf07ab8), GH_LILAC = new THREE.Color(0xb07af0), GH_YELLOW = new THREE.Color(0xffd21a), GH_STEM = new THREE.Color(0x3a9a3a), GH_BROWN = new THREE.Color(0x6a3a1a), GH_GREYDARK = new THREE.Color(0x857f76);
 class GrowHeal extends Piece {
   constructor(scene) {
     super(scene);
     this.run = this.s.world.trials?.growheal ?? null;
     if (!this.run) return;
-    const R = this.run, G = this.s.world.growheal;
+    const R = this.run;
     this.d = new THREE.Object3D(); this.clock = 0;
-    const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o }), ink = new THREE.MeshBasicMaterial({ color: 0x2a2018, side: THREE.BackSide });
-    const stone = lam(0x9a968e), stoneIn = lam(0x9a968e, { side: THREE.DoubleSide }), moss = new THREE.MeshLambertMaterial({ color: 0x3fc04a, emissive: 0x1a5a1a }), crystal = lam(0xb070ff, { emissive: 0x4a2a8a });
-    // the natural geodes and the grotto's slab: their halves open apart when split
-    this.stones = R.seams.map(S => {
-      const g = new THREE.Group(), halves = [];
-      if (S.s.kind === 'geode') {
-        for (const side of [0, 1]) {
-          const h = new THREE.Group(), geo = new THREE.SphereGeometry(1.65, 14, 10, side ? Math.PI / 2 : -Math.PI / 2, Math.PI); // (side 1: the x >= 0 half)
-          h.add(new THREE.Mesh(geo, stoneIn)); const o = new THREE.Mesh(geo, ink); o.scale.setScalar(1.05); h.add(o);
-          h.scale.y = 1.05; g.add(h); halves.push(h);
-        }
-        const seam = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.11, 6, 28), moss); seam.rotation.y = Math.PI / 2; seam.scale.y = 1.05; g.add(seam); // (the green line round it where it splits, over its top and down both faces; gone once split)
-        for (let k = 0; k < 6; k++) { const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), moss); const a = k * 1.05 + 0.4; leaf.position.set(Math.cos(a) * 1.72, Math.sin(a) * 1.78, 0); leaf.scale.set(1, 0.6, 1.6); seam.add(leaf); } // (little leaves along it)
-        for (const [cx, cz, sc] of [[0.5, 0.4, 1], [-0.4, 0.5, 0.8], [0.1, -0.5, 0.9], [-0.5, -0.3, 0.7]]) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.32 * sc, 0), crystal); c.position.set(cx, -0.9, cz); c.scale.set(1, 1.8, 1); g.add(c); } // (crystals inside, round the chest)
-        g.position.set(S.s.x, S.s.y, S.s.z);
-        g.userData.seam = seam;
-      } else {
-        for (const side of [-1, 1]) {
-          const h = new THREE.Group(), geo = new THREE.BoxGeometry(1.02, 2, 0.5);
-          h.add(new THREE.Mesh(geo, stone)); const o = new THREE.Mesh(geo, ink); o.scale.setScalar(1.04); h.add(o);
-          h.position.z = side * 0.25; g.add(h); halves.push(h);
-        }
-        for (let k = 0; k < 4; k++) for (const sx of [-0.53, 0.53]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.55, 0.12), moss); m.position.set(sx, -0.75 + k * 0.5, k % 2 ? 0.25 : -0.25); m.rotation.x = k % 2 ? 0.45 : -0.45; halves[k % 2].add(m); } // (a zigzag green seam down its middle, on both faces)
-        g.position.set(S.s.x, S.s.y, S.s.z);
-      }
-      this.group.add(g);
-      return { S, g, halves, open: 0 };
-    });
-    // roots growing into a seam (and into Root Shield's stones): thin green tendrils
-    this.roots = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.08, 1, 5), moss, 48); this.roots.count = 0;
     // bud doors and the flower curtain: petals (grey and closed, or open in colour), instanced
     this.doorList = R.doors.map(D => ({ D, open: 0 }));
     this.petals = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.max(1, R.doors.length * 6));
-    // Root Shield: the stones' halves and the holes (boxes, coloured), their seams, the roots across the lanes, the boulders and their
-    // crumbs, the scribble round them, the flowers in the bed
-    this.shield = G.shield;
-    const white = (o = {}) => new THREE.MeshLambertMaterial({ color: 0xffffff, ...o });
-    this.shStones = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), white({ flatShading: true }), 12); // (rounded rock)
-    this.shSeams = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), white({ emissive: 0x1a4a1a }), 3 * 5);
-    this.shRoots = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.15, 1, 6), white({ emissive: 0x0e300e }), 64);
-    this.boulders = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), white({ flatShading: true }), 64);
-    this.scribbles = new THREE.InstancedMesh(new THREE.TorusGeometry(1.02, 0.045, 4, 16), new THREE.MeshBasicMaterial({ color: 0x2a2a30 }), 24);
-    this.bed = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), white(), SHIELD.need * 9);
-    this.bloomT = []; this.crumbs = [];
-    for (const m of [this.shRoots, this.boulders, this.bed]) { m.count = 0; m.setColorAt(0, GH_GREY); }
     // the Sunflower Steps: stems (two pieces each: up, and the drooping neck), heads (a flat brown disc), petals round each head
     this.flowers = R.flowers;
     this.stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.28, 1, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.max(1, this.flowers.length * 4)); // (stem, neck, two leaves: a squashed stem)
     this.heads = new THREE.InstancedMesh(new THREE.CylinderGeometry(SUN.r, SUN.r * 0.9, 0.3, 18), new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.max(1, this.flowers.length));
     this.sunPetals = new THREE.InstancedMesh(new THREE.BoxGeometry(0.75, 0.12, 0.42), new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.max(1, this.flowers.length * SUN.petals));
     const n0 = (m, n) => { for (let i = 0; i < n; i++) m.setColorAt(i, GH_GREY); };
-    n0(this.petals, this.petals.count); n0(this.stems, this.stems.count); n0(this.heads, this.heads.count); n0(this.sunPetals, this.sunPetals.count); n0(this.shStones, this.shStones.count); n0(this.shSeams, this.shSeams.count);
+    n0(this.petals, this.petals.count); n0(this.stems, this.stems.count); n0(this.heads, this.heads.count); n0(this.sunPetals, this.sunPetals.count);
     // the glow: gold diamonds round the next wilted head while a heal now gets you across, and sparkles round the chest on the pillar
-    this.sunGlow = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: 0xffd84a }), 30); this.sunGlow.count = 0; // (Root Shield's case sparkles too)
-    this.group.add(this.roots, this.petals, this.shStones, this.shSeams, this.shRoots, this.boulders, this.scribbles, this.bed, this.stems, this.heads, this.sunPetals, this.sunGlow);
+    this.sunGlow = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: 0xffd84a }), 30); this.sunGlow.count = 0;
+    this.group.add(this.petals, this.stems, this.heads, this.sunPetals, this.sunGlow);
     this.group.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
   }
   near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
   offer(p) { return offerOf(this.run?.aimed(p, p.be?.abilities ?? [])); }
-  tapOffer(o, d) { const p = this.game.player; return this.run && p?.be ? offerOf(this.run.aimedRay(o, d, p.be.abilities, GROW.reach + o.distanceTo(p.eyePos))) : null; }
+  tapOffer(o, d) { const p = this.game.player; return this.run && p?.be ? offerOf(this.run.aimedRay(o, d, p.be.abilities, HEAL.reach + o.distanceTo(p.eyePos))) : null; }
   use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
-  hit(block) { return !!this.run && this.run.tapped(block, this.game.player?.be?.abilities ?? []); } // (a tap on a seam or a wilted door: act on it, or why once)
-  tap(origin, dir) { // a tap on a sunflower or one of Root Shield's stones (the ray from the camera: a bit more reach, the camera may be behind you)
+  hit(block) { return !!this.run && this.run.tapped(block, this.game.player?.be?.abilities ?? []); } // (a tap on a wilted door: act on it, or why once)
+  tap(origin, dir) { // a tap on a sunflower (the ray from the camera: a bit more reach, the camera may be behind you)
     const p = this.game.player;
     if (!this.run || !p?.be) return false;
-    return this.run.useRay(origin, dir, p.be.abilities, GROW.reach + origin.distanceTo(p.eyePos));
+    return this.run.useRay(origin, dir, p.be.abilities, HEAL.reach + origin.distanceTo(p.eyePos));
   }
-  tapsOnDown() { return !!this.run?.inShield && (this.game.player?.be?.abilities ?? []).includes('grow'); } // (Root Shield: a tap acts the moment the finger touches)
   update(dt, p) {
     if (!this.run) return;
     this.clock += dt;
@@ -1003,19 +955,6 @@ class GrowHeal extends Piece {
     for (const e of R.log.splice(0)) this.event(e);
     const reset = () => { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); };
     const set = (mesh, i) => { d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); };
-    // the geodes and the slab: closed, or fallen open
-    for (const T of this.stones) {
-      T.g.visible = !far(T.S.s.x, T.S.s.z);
-      T.open += ((T.S.split ? 1 : 0) - T.open) * Math.min(1, dt * 6);
-      if (T.S.s.kind === 'geode') { T.halves[0].rotation.z = T.open * 0.8; T.halves[0].position.x = -T.open * 0.7; T.halves[1].rotation.z = -T.open * 0.8; T.halves[1].position.x = T.open * 0.7; T.halves.forEach(h => { h.position.y = -T.open * 0.5; }); T.g.userData.seam.visible = T.open < 0.1; }
-      else { T.halves[0].position.z = -0.25 - T.open * 0.55; T.halves[1].position.z = 0.25 + T.open * 0.55; T.halves.forEach((h, k) => { h.rotation.x = (k ? 1 : -1) * T.open * 0.25; }); }
-    }
-    // roots: a few tendrils creeping into each seam that is rooting, and into each of Root Shield's stones
-    let n = 0;
-    const tendrils = (x, y, z, k, size) => { for (let j = 0; j < 5 && n < 48; j++, n++) { const a = j * 1.26; reset(); d.position.set(x + Math.cos(a) * size * 0.6, y + Math.sin(a * 1.7) * size * 0.5, z + Math.sin(a) * size * 0.6); d.rotation.set(a, a * 0.7, a * 1.3); d.scale.set(1, size * (0.3 + k), 1); set(this.roots, n); } };
-    for (const S of R.seams) if (S.root != null) tendrils(S.s.x, S.s.y, S.s.z, Math.min(1, (R.t - S.root) / GROW.root), S.s.kind === 'geode' ? 1.8 : 1.1);
-    for (const S of R.stones) { const st = R.stoneState(S); if (st.st === 'rooting' && !far(S.q.x, S.q.z)) tendrils(S.q.x + 0.6, S.q.y - 0.5, S.q.z, st.k, 1.1); }
-    this.roots.count = n; this.roots.visible = n > 0; this.roots.instanceMatrix.needsUpdate = true;
     // the doors: closed grey buds, or open in colour; the petals fall one by one as the bloom runs out
     let any = false;
     const v1 = this.v1 ??= new THREE.Vector3(), v2 = this.v2 ??= new THREE.Vector3(), v3 = this.v3 ??= new THREE.Vector3(), q1 = this.q1 ??= new THREE.Quaternion(), q2 = this.q2 ??= new THREE.Quaternion(), e1 = this.e1 ??= new THREE.Euler(), m1 = this.m1 ??= new THREE.Matrix4();
@@ -1039,7 +978,6 @@ class GrowHeal extends Piece {
       }
     });
     this.petals.visible = any; this.petals.instanceMatrix.needsUpdate = true; if (this.petals.instanceColor) this.petals.instanceColor.needsUpdate = true;
-    this.drawShield(dt, far, reset, set);
     // the Sunflower Steps: wilted (a grey-green stem with drooping leaves, the big head hanging, its dull petals droopy) or well (the stem
     // up, leaves up, the head flat as a platform, yellow petals that fall one by one as its time runs out); the next head's gold ring
     // while a heal now gets you across; sparkles round the chest on the pillar until it is opened
@@ -1083,308 +1021,115 @@ class GrowHeal extends Piece {
         reset(); d.position.set(chx + 0.5 + Math.cos(an) * 1.0, P.top + 1.3 + u * 1.6, chz + 0.5 + Math.sin(an) * 1.0); d.rotation.y = this.clock * 3 + j; d.scale.setScalar(2.2 * Math.sin(u * Math.PI)); set(this.sunGlow, gi++);
       }
     }
-    const Hs = this.shield; // (Root Shield's chest on the back wall sparkles too, until it is opened: the goal, in view from the lookout)
-    if (Hs && !far(laneX(1), Hs.back) && this.s.world.get(Hs.case.x, Hs.caseG + 1, Hs.case.z) === B.CHEST) for (let j = 0; j < 8; j++) {
-      const an = j / 8 * Math.PI * 2 + this.clock * 0.9, u = (this.clock * 0.6 + j / 8) % 1;
-      reset(); d.position.set(Hs.case.x + 0.5 + Math.cos(an) * 1.9, Hs.caseG + 1.3 + u * 2.4, Hs.case.z + 0.5 + Math.sin(an) * 1.9); d.rotation.y = this.clock * 3 + j; d.scale.setScalar(2.4 * Math.sin(u * Math.PI)); set(this.sunGlow, gi++);
-    }
     this.sunGlow.count = gi; this.sunGlow.visible = gi > 0; this.sunGlow.instanceMatrix.needsUpdate = true; this.ringN = ring;
-  }
-  // Root Shield (see above): everything from the run's state at its clock, no state of its own but the flowers' bloom times
-  drawShield(dt, far, reset, set) {
-    const H = this.shield, R = this.run, d = this.d, on = H && !far(laneX(1), (H.back + H.net) / 2);
-    for (const m of [this.shStones, this.shSeams, this.shRoots, this.boulders, this.scribbles, this.bed]) m.visible = !!on;
-    if (!on) return;
-    const g = H.g, t = R.t, col = (m, i, c) => m.setColorAt(i, c);
-    let si = 0, se = 0, ri = 0, bi = 0, ci = 0;
-    const rolling = new Set(R.boulders.filter(b => !b.gone && b.stopped == null && !b.through).map(b => b.lane));
-    R.stones.forEach(S => {
-      const st = R.stoneState(S), xw = S.q.x - 0.5, open = st.st === 'net' ? Math.min(1, st.k * 6) : st.st === 'rest' ? Math.max(0, 1 - st.k * 2.5) : 0;
-      for (const side of [-1, 1]) { // the stone: two halves that crack apart while its roots are out
-        reset(); d.position.set(xw + 0.6, g + 2.0, H.net + side * (0.5 + open * 0.3)); d.rotation.x = side * open * 0.22; d.scale.set(0.72, 1.12, 0.62); set(this.shStones, si); col(this.shStones, si++, GH_GREY);
-      }
-      const ready = st.st === 'ready', bright = ready ? (rolling.has(S.q.k) ? 0.75 + 0.25 * Math.sin(this.clock * 9) : 0.75) : st.st === 'rooting' ? 1 : 0.15;
-      const seamCol = (this.sc ??= new THREE.Color()).copy(GH_SEAMDIM).lerp(GH_SEAM, bright);
-      for (let j = 0; j < 5; j++) { // the green seam down its lane side (and four little leaves on it); hidden while it is split open
-        reset();
-        if (j === 0) { d.position.set(xw + 1.28, g + 2.0, H.net); d.scale.set(0.1, 2.0 * (1 - open), 0.24); }
-        else { d.position.set(xw + 1.3, g + 1.2 + j * 0.4, H.net + (j % 2 ? 0.2 : -0.2)); d.rotation.x = j % 2 ? 0.6 : -0.6; d.scale.set(0.08, 0.36 * (1 - open), 0.2); }
-        set(this.shSeams, se); col(this.shSeams, se++, seamCol);
-      }
-      // the roots: shoot across the lane, hold, brown and sag as they wither, drop as the stone heals
-      if (st.st === 'net' || (st.st === 'rest' && st.k < 0.2)) {
-        const net = st.st === 'net', grow = net ? Math.min(1, st.k * H.last / 0.15) : 1, wither = net ? Math.max(0, (st.k - 0.55) / 0.45) : 1, fall = net ? 0 : st.k / 0.2;
-        const c = (this.rc ??= new THREE.Color()).copy(GH_ROOT).lerp(GH_ROOTDRY, wither), L = 3 * grow;
-        for (let j = 0; j < 8 && ri < 60; j++) {
-          const y0 = g + 1.3 + j * 0.24 - (wither * 0.25 + fall * 1.2) * (0.5 + (j % 3) * 0.25), tilt = (j % 2 ? 0.14 : -0.14) * (1 + wither);
-          reset(); d.position.set(xw + 1 + L / 2, y0 - 0.85 + (j % 3) * 0.1, H.net + Math.sin(j * 1.7) * 0.22); d.rotation.set(0, 0, Math.PI / 2 + tilt); d.scale.set(j % 3 ? 1 : 1.4, Math.max(0.05, L + 0.2), j % 3 ? 1 : 1.4);
-          set(this.shRoots, ri); col(this.shRoots, ri++, c);
-        }
-      }
-    });
-    for (let k = 0; k < H.lanes; k++) { reset(); d.position.set(laneX(k), g + 8.5, H.back + 0.56); d.scale.set(0.95, 0.9, 0.05); set(this.shStones, si); col(this.shStones, si++, GH_DARK); } // (the holes they come out of)
-    // the boulders: rolling (two scribble rings round each), held and shaking in the roots (roots wrapped round), then crumbs
-    for (const b of R.boulders) {
-      if (b.gone) continue;
-      if (b.stopped != null) {
-        const s = t - b.stopped, z = stopZ(b), y = g + 1 + b.r;
-        if (s < 0.3) {
-          reset(); d.position.set(laneX(b.lane) + Math.sin(s * 70) * 0.06, y, z); d.scale.setScalar(b.r); set(this.boulders, bi); col(this.boulders, bi++, GH_ROCK);
-          for (let j = 0; j < 3 && ri < 64; j++) { reset(); d.position.set(laneX(b.lane), y, z); d.rotation.set(j * 1.05, j * 0.7, 0.3 + j); d.scale.set(b.r * 7.5, 0.3, b.r * 7.5); set(this.shRoots, ri); col(this.shRoots, ri++, GH_ROOT); } // (roots round it)
-        } else for (let j = 0; j < 6 && bi < 64; j++) {
-          const u = (s - 0.3) / 0.9, an = j * 1.047;
-          if (u >= 1) break;
-          reset(); d.position.set(laneX(b.lane) + Math.cos(an) * u * 1.4, y + u * 1.2 - u * u * 2.2, z + Math.sin(an) * u * 0.8); d.rotation.set(an, u * 4, 0); d.scale.setScalar(b.r * 0.38 * (1 - u)); set(this.boulders, bi); col(this.boulders, bi++, GH_ROCK);
-        }
-        continue;
-      }
-      const c = boulderAt(b, t, g), roll = (c.z - SHIELD.z0) / b.r;
-      reset(); d.position.set(c.x, c.y, c.z); d.rotation.x = roll; d.scale.setScalar(b.r); set(this.boulders, bi); col(this.boulders, bi++, GH_ROCK);
-      for (const a of [0.4, 1.9]) if (ci < 24) { reset(); d.position.set(c.x, c.y, c.z); d.rotation.set(roll + a, a * 1.3, a); d.scale.setScalar(b.r); set(this.scribbles, ci++); }
-    }
-    // the flower bed: one flower blooms for each boulder stopped in a row; all gone when one gets through
-    const FL = [GH_PINK, GH_YELLOW, GH_WHITE, GH_LILAC, GH_ORANGE];
-    let fi = 0;
-    for (let i = 0; i < SHIELD.need; i++) {
-      if (i < R.stopped) this.bloomT[i] ??= this.clock; else if (this.bloomT[i] != null && !(this.bloomT[i] < 0)) this.bloomT[i] = -this.clock; // (negative: wilting since)
-      const T = this.bloomT[i];
-      if (T == null) continue;
-      const k = T >= 0 ? Math.min(1, (this.clock - T) / 0.5) : Math.max(0, 1 - (this.clock + T) / 0.3);
-      if (k <= 0 && T < 0) { this.bloomT[i] = null; continue; }
-      const x = SHIELD.x0 + 2.5 + i * 2, z = H.bed + 0.45, y = g + H.up + 1, top = y + 0.9 * k; // (on the lookout's front row: right below your view)
-      const put = (px, py, pz, sx, sy, sz, c, rx = 0, rz = 0) => { reset(); d.position.set(px, py, pz); d.rotation.set(rx, 0, rz); d.scale.set(sx, sy, sz); set(this.bed, fi); col(this.bed, fi++, c); };
-      put(x, y + 0.45 * k, z, 0.07, 0.45 * k, 0.07, GH_STEM);
-      put(x + 0.18, y + 0.3 * k, z, 0.2 * k, 0.05, 0.1 * k, GH_STEM, 0, 0.5);
-      for (let j = 0; j < 6; j++) { const an = j / 6 * Math.PI * 2; put(x + Math.cos(an) * 0.24 * k, top + Math.sin(an) * 0.24 * k, z + 0.02, 0.2 * k, 0.11 * k, 0.05, FL[i], 0, an); }
-      put(x, top, z + 0.06, 0.13 * k, 0.13 * k, 0.07, GH_YELLOW);
-    }
-    this.shStones.count = si; this.shSeams.count = se; this.shRoots.count = ri; this.boulders.count = bi; this.scribbles.count = ci; this.bed.count = fi;
-    for (const m of [this.shStones, this.shSeams, this.shRoots, this.boulders, this.scribbles, this.bed]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   event(e) {
     const snd = n => { try { sound.play(n); } catch { /* optional */ } };
-    if (e.kind === 'rooting') snd('springsquish');
-    else if (e.kind === 'split') {
-      snd('crumble'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0x3fc04a });
-    } else if (e.kind === 'roots') { snd('crumble'); const S = this.run.stones[e.lane]?.q; if (S) this.s.puff({ x: S.x + 1.5, y: S.y, z: S.z, colour: 0x3fc04a }); }
-    else if (e.kind === 'stopped') { snd('crumble'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0x9a968e }); snd('flowerpop'); }
-    else if (e.kind === 'through') { // (one short line the first time: what went wrong, the roots told it already)
-      snd('wobble'); const st = this.run.stoneState(this.run.stones[e.lane]).st;
-      if (st === 'rest') whyOnce(this.game, 'shieldEarly', 'Too soon! The roots withered.'); else if (st === 'rooting') whyOnce(this.game, 'shieldLate', 'Too late! The roots were still growing.');
-    } else if (e.kind === 'bonk') { snd('boing'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0x9a968e }); }
-    else if (e.kind === 'crumble') this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0x9a968e });
-    else if (e.kind === 'case') { snd('win'); if (!e.fun) whyOnce(this.game, 'shieldCase', 'Five in a row! The case is open!'); }
-    else if (e.kind === 'healed') { snd('flowerpop'); if (e.x != null) this.s.puff({ x: e.x, y: e.y + 1, z: e.z, colour: 0xf07ab8 }); }
+    if (e.kind === 'healed') { snd('flowerpop'); if (e.x != null) this.s.puff({ x: e.x, y: e.y + 1, z: e.z, colour: 0xf07ab8 }); }
     else if (e.kind === 'rise') snd('heal');
     else if (e.kind === 'droop' || e.kind === 'wilted') { if (e.what !== 'sunflower' || e.kind === 'droop') snd('wobble'); }
     else if (e.kind === 'heavy') whyOnce(this.game, e.what);
   }
-  info() { return this.run ? { growheal: this.run.info(), roots: this.roots?.count ?? 0, netRoots: this.shRoots?.visible ? this.shRoots.count : 0, bouldersDrawn: this.boulders?.visible ? this.boulders.count : 0, flowersDrawn: this.bed?.visible ? this.bed.count : 0, glowing: this.run.flowers.map(f => this.run.healGlow(f)), glowDrawn: this.sunGlow?.visible ? this.ringN ?? 0 : 0 } : {}; }
+  info() { return this.run ? { growheal: this.run.info(), glowing: this.run.flowers.map(f => this.run.healGlow(f)), glowDrawn: this.sunGlow?.visible ? this.ringN ?? 0 : 0 } : {}; }
 }
 
-// Owner 2026-12-02 (rootrun.js): Root Run, Grow's second deeper place. The rules are wayland.js Trials' RootRun; this draws the seams
-// THROUGH the stone hill (the Wizard's drawing shows what is inside: bright green lines along the floor of every seam, branching where it
-// forks, a red scribble at each dead end, the gold chest glowing; seen from close by, outside and in), and in the world: the green seam
-// on each stone you can grow now (pulsing while the roots wait at a fork), thick roots creeping into a stone and lying along every split
-// one (green, brown as it is about to grow back shut, grey when the Scribble spoiled them). Two instanced meshes, hidden when far (FAR).
-// Owner 2026-12-05 (the x-ray "confusing / forced"): the drawing through the stone shows only while the creature you are can Grow; anyone
-// else sees a plain stone hill with the green seam on its entrance stone.
-const RR_SEAM = new THREE.Color(0x4ae04a), RR_ROOT = new THREE.Color(0x3fb03a), RR_DRY = new THREE.Color(0x8a6a3a), RR_GREY = new THREE.Color(0x8c8a86), RR_RED = new THREE.Color(0xe8302a), RR_GOLD = new THREE.Color(0xffd84a), RR_LEAF = new THREE.Color(0x6ad84a), RR_XRAY = new THREE.Color(0x5af05a);
-class RootRunLook extends Piece {
+// Owner 2026-12-05 (burrowrun.js): the Burrow Run, Dig's deeper place in Root Run's place. The rules are wayland.js Trials' BurrowRun; this
+// draws the clue on every face of earth you can dig now: a pink worm wriggling in and out of the earth that leads on, a grey scribble curl
+// spinning out of a dead end (the same "something pokes out", so you must look); a dig crumbling (crumbs burst off its face); the earth
+// falling back in behind you (in a dug block's last BURROW.warn s: a crack in its roof, crumbs trickling down, then a curtain of earth
+// coming down from the roof); a scribble's cave-in (every open block fills, the scribble grows in the dead end); gold sparkles under the
+// skylight while the chest is shut. Two instanced meshes (the clues unlit, so they show in the dark tunnel; the earth lit), hidden when far.
+const BW_PINK = new THREE.Color(0xf27aa0), BW_HEAD = new THREE.Color(0xff9cc0), BW_EYE = new THREE.Color(0x1a1016), BW_INK = new THREE.Color(0x3a3a46), BW_RED = new THREE.Color(0xe8302a), BW_GOLD = new THREE.Color(0xffd84a);
+const BW_EARTH = new THREE.Color(0x8a5a32), BW_CRUMB = new THREE.Color(0x6e4626), BW_CRACK = new THREE.Color(0x2a1a10);
+class BurrowLook extends Piece {
   constructor(scene) {
     super(scene);
-    this.run = this.s.world.trials?.rootrun ?? null;
+    this.run = this.s.world.trials?.burrow ?? null;
     if (!this.run) return;
     this.d = new THREE.Object3D(); this.clock = 0;
     const geo = new THREE.BoxGeometry(1, 1, 1);
-    // the drawing through the stone: drawn last, over everything (depthTest off), see-through
-    this.xray = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthTest: false, depthWrite: false }), 160);
-    this.xray.renderOrder = 6; this.xray.count = 0;
-    this.solid = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x0c2a0c }), 200); this.solid.count = 0;
-    for (const m of [this.xray, this.solid]) { m.frustumCulled = false; m.setColorAt(0, RR_SEAM); this.group.add(m); }
-    const R = this.s.world.rootrun; this.mid = [(R.x0 + R.x1 + 1) / 2, (R.z0 + R.z1 + 1) / 2];
+    this.clue = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff }), 200);
+    this.dirt = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x24180c }), 260);
+    for (const m of [this.clue, this.dirt]) { m.frustumCulled = false; m.count = 0; m.setColorAt(0, BW_PINK); this.group.add(m); }
+    const R = this.s.world.burrow; this.mid = [(R.x0 + R.x1 + 1) / 2, (R.z0 + R.z1 + 1) / 2];
   }
   near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
   offer(p) { return offerOf(this.run?.aimed(p, p.be?.abilities ?? [])); }
-  tapOffer(o, d) { const p = this.game.player; return this.run && p?.be ? offerOf(this.run.aimedRay(o, d, p.be?.abilities ?? [], GROW.reach + o.distanceTo(p.eyePos))) : null; }
+  tapOffer(o, d) { const p = this.game.player; return this.run && p?.be ? offerOf(this.run.aimedRay(o, d, p.be?.abilities ?? [], BURROW.reach + o.distanceTo(p.eyePos))) : null; }
   use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
-  hit(block) { return !!this.run && this.run.tapped(block, this.game.player?.be?.abilities ?? []); } // (a tap on a seam: grow it, or why once)
-  tap(origin, dir) { // a tap on the stone you can grow (the ray from the camera: a bit more reach, the camera may be behind you)
+  hit(block) { return !!this.run && this.run.tapped(block, this.game.player?.be?.abilities ?? []); } // (E / a tap on its earth: dig it, or why once)
+  tap(origin, dir) { // a tap on the earth you can dig (the ray from the camera: a bit more reach, the camera may be behind you)
     const p = this.game.player;
     if (!this.run || !p?.be) return false;
-    return this.run.useRay(origin, dir, p.be.abilities, GROW.reach + origin.distanceTo(p.eyePos));
+    return this.run.useRay(origin, dir, p.be.abilities, BURROW.reach + origin.distanceTo(p.eyePos));
   }
-  update(dt, p) {
+  update(dt) {
     if (!this.run) return;
     this.clock += dt;
-    const R = this.run, W = R.R, me = this.game.player?.pos, d = this.d, f = W.f;
+    const R = this.run, W = R.R, me = this.game.player?.pos, d = this.d, F = W.f, T = this.clock, cells = W.cells;
     for (const e of R.log.splice(0)) this.event(e);
-    const dist = me ? Math.hypot(me.x - this.mid[0], me.z - this.mid[1]) : Infinity;
-    this.solid.visible = dist < FAR;
-    this.xray.visible = dist < W.xray && (this.game.player?.be?.abilities ?? []).includes('grow'); // (owner 2026-12-05: the seams through the stone only for a grower; everyone else sees the hill and the seam on its face)
-    if (!this.solid.visible) return;
+    const on = !!me && Math.hypot(me.x - this.mid[0], me.z - this.mid[1]) < FAR;
+    this.clue.visible = this.dirt.visible = on;
+    if (!on) return;
     const put = (m, i, x, y, z, sx, sy, sz, c, ry = 0, rx = 0, rz = 0) => { d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, c); };
-    const cells = W.cells, ctr = c => [c.x + 0.5, c.z + 0.5];
-    const from = c => (c.parent != null ? ctr(cells[c.parent]) : [c.x + 0.5, c.z + 1.5]); // (the entrance grows in from the hill's face)
-    let xi = 0, si = 0;
-    // the drawing through the stone
-    if (this.xray.visible) {
-      this.xray.material.opacity = 0.62 * Math.min(1, (W.xray - dist) / 5);
-      const cam = this.game.camera?.position;
-      for (const c of cells) {
-        const [ax, az] = from(c), [bx, bz] = ctr(c), len = Math.hypot(bx - ax, bz - az);
-        const near = cam && Math.hypot(cam.x - bx, cam.z - bz) < 1.6 && cam.y < f + 3; // (not the line under your feet: you see the roots there)
-        if (R.cells[c.k].open == null && !near) put(this.xray, xi++, (ax + bx) / 2, f + 0.06, (az + bz) / 2, Math.abs(bx - ax) > 0 ? len + 0.1 : 0.12, 0.08, Math.abs(bz - az) > 0 ? len + 0.1 : 0.12, RR_XRAY);
-        if (c.scribble) for (let j = 0; j < 5; j++) put(this.xray, xi++, c.scribble[0] + 0.5, f + 0.55 + (j % 2) * 0.25, c.scribble[1] + 0.5, 0.95, 0.09, 0.09, RR_RED, j * 0.63 + this.clock * 0.6, j * 1.1, j * 0.7); // (a red scribble)
-      }
-      const [cx, cz] = W.chest;
-      if (this.s.world.get(cx, f, cz) === B.CHEST && !(cam && Math.hypot(cam.x - cx - 0.5, cam.z - cz - 0.5) < 3)) { // the chest, gold, with sparkles rising round it (not over the real one once you are by it)
-        put(this.xray, xi++, cx + 0.5, f + 0.45, cz + 0.5, 0.85, 0.7, 0.7, RR_GOLD);
-        for (let j = 0; j < 8; j++) { const an = j / 8 * Math.PI * 2 + this.clock * 0.9, u = (this.clock * 0.6 + j / 8) % 1; put(this.xray, xi++, cx + 0.5 + Math.cos(an) * 1.1, f + 0.4 + u * 1.4, cz + 0.5 + Math.sin(an) * 1.1, 0.16 * Math.sin(u * Math.PI) + 0.02, 0.16 * Math.sin(u * Math.PI) + 0.02, 0.05, RR_GOLD, this.clock * 3 + j, 0.6); }
+    let ci = 0, di = 0;
+    const CN = 196, DN = 256;
+    // the clues on every face you can dig now
+    for (const fc of R.faces()) {
+      const f = faceOf(cells, F, fc.k), bx = -f.dx, bz = -f.dz, sx = f.dz, sz = -f.dx; // (b: out of the face toward you; s: along it)
+      if (fc.worm) { // a pink worm wriggling out of the earth (in and out), its head bobbing, two eyes
+        const ext = 0.55 + 0.45 * Math.sin(T * 2.2 + fc.k * 1.7);
+        for (let j = 0; j < 6 && ci < CN - 2; j++) {
+          const o = 0.04 + j * 0.075 * ext, w = Math.sin(T * 7 + j * 0.9) * 0.07 * (j / 5), y = f.y - 0.12 + Math.sin(T * 5 + j) * 0.03 * (j / 5) + j * 0.025 * ext;
+          const s = j === 5 ? 0.15 : 0.12 - j * 0.004;
+          put(this.clue, ci++, f.x + bx * o + sx * w, y, f.z + bz * o + sz * w, s, s, s, j === 5 ? BW_HEAD : BW_PINK, Math.atan2(bx, bz));
+          if (j === 5) for (const e of [-1, 1]) put(this.clue, ci++, f.x + bx * (o + 0.075) + sx * (w + e * 0.045), y + 0.04, f.z + bz * (o + 0.075) + sz * (w + e * 0.045), 0.03, 0.04, 0.03, BW_EYE);
+        }
+      } else { // a grey scribble curl spinning out of a dead end (one red stroke in it)
+        for (let j = 0; j < 7 && ci < CN; j++) {
+          const a = T * 3.2 + j * 0.9, r = 0.16 - j * 0.012, o = 0.05 + j * 0.05;
+          put(this.clue, ci++, f.x + bx * o + sx * Math.cos(a) * r, f.y + Math.sin(a) * r, f.z + bz * o + sz * Math.cos(a) * r, 0.2, 0.035, 0.035, j === 3 ? BW_RED : BW_INK, Math.atan2(sx, sz), 0, a + 1.4);
+        }
       }
     }
-    // in the world: the seam on every stone you can grow now (pulsing while the roots wait at a fork), the roots in the split ones
-    const pulse = R.idle != null ? 0.5 + 0.5 * Math.sin(this.clock * 8) : 0;
-    for (const c of cells) {
-      const [ax, az] = from(c), [bx, bz] = ctr(c), dx = Math.sign(bx - ax), dz = Math.sign(bz - az), across = dx !== 0, st = R.stateOf(c.k);
-      if (R.plantable(c.k)) { // a green zigzag on its face toward you (where you came from), two little leaves, a mossy frame round it; seen
-        // from close by (in the tunnel) only the low part (the eye is half a block from the face there: big shapes at its edges are a blur)
-        const fx = bx - dx * 0.51, fz = bz - dz * 0.51, s = 1 + pulse * 0.6, cam = this.game.camera?.position, close = cam && Math.hypot(cam.x - fx, cam.z - fz) < 1.6;
-        const n = close ? 2 : 3, h = close ? 0.34 : 0.68, step = close ? 0.3 : 0.6, y0 = f + (close ? 0.2 : 0.35), th = close ? 0.05 : 0.1;
-        for (let j = 0; j < n; j++) { const y = y0 + j * step, o = (j % 2 ? 0.16 : -0.16); put(this.solid, si++, fx + (across ? 0 : o), y, fz + (across ? o : 0), across ? 0.06 : th * s, h, across ? th * s : 0.06, RR_SEAM, 0, across ? (j % 2 ? 0.5 : -0.5) : 0, across ? 0 : (j % 2 ? 0.5 : -0.5)); }
-        for (const k of close ? [0.12] : [0.3, 1.5]) put(this.solid, si++, fx - dx * 0.04, f + k, fz - dz * 0.04, 0.22 * s, 0.08, 0.22 * s, RR_LEAF, k);
-        for (const [o, y, w, hh] of close ? [[0, f + 0.03, 1, 0.06]] : [[0, f + 0.04, 1, 0.08], [0, f + 1.96, 1, 0.08], [-0.46, f + 1, 0.08, 2], [0.46, f + 1, 0.08, 2]]) // (a mossy frame round the stone: this one)
-          put(this.solid, si++, fx - dx * 0.03 + (across ? 0 : o), y, fz - dz * 0.03 + (across ? o : 0), across ? 0.06 : w, hh, across ? w : 0.06, RR_SEAM);
+    // a dig crumbling, earth falling back in, a cave-in
+    for (const C of R.cells) {
+      const k = C.c.k, st = R.stateOf(k), cx = C.c.x + 0.5, cz = C.c.z + 0.5;
+      if (st.st === 'digging') { // crumbs burst off its face
+        const f = faceOf(cells, F, k);
+        for (let j = 0; j < 8 && di < DN; j++) { const a = j * 0.785, u = st.k; put(this.dirt, di++, f.x - f.dx * u * 0.4 + f.dz * Math.cos(a) * 0.35 * u, f.y - 0.2 + Math.sin(a) * 0.5 * u - u * u * 0.5, f.z - f.dz * u * 0.4 - f.dx * Math.cos(a) * 0.35 * u, 0.12, 0.12, 0.12, BW_CRUMB, a); }
         continue;
       }
-      if (st.st === 'shut') continue;
-      // roots: three strands along the floor and the lower walls, from the stone before into this one (growing in while rooting)
-      const grow = st.st === 'rooting' ? st.k : 1, col = st.st === 'grey' ? RR_GREY : st.st === 'open' && st.k > 1 - W.wither ? RR_DRY : RR_ROOT;
-      const tone = st.st === 'open' && st.k > 1 - W.wither ? (this.tc ??= new THREE.Color()).copy(RR_ROOT).lerp(RR_DRY, (st.k - 1 + W.wither) / W.wither) : col;
-      const L = 1.05 * grow, mx = ax + dx * (0.5 + L / 2), mz = az + dz * (0.5 + L / 2), sag = st.st === 'grey' ? 0.15 : 0;
-      for (const [o, y, t] of [[-0.3, f + 0.05, 0.1], [0, f + 0.08, 0.16], [0.3, f + 0.05, 0.1]]) { // (along the floor: on the walls they would fill the eye in the tunnel)
-        if (si >= 195) break;
-        put(this.solid, si++, mx + (across ? 0 : o), y, mz + (across ? o : 0), across ? L : t, t, across ? t : L, tone);
+      if (st.st !== 'open' && st.st !== 'caving') continue;
+      const fill = st.st === 'caving' ? st.k : st.falling ? (st.k * W.fill - (W.fill - W.warn)) / W.warn : 0; // (0..1: how far the falling in has got)
+      if (fill <= 0) continue;
+      if (di < DN) put(this.dirt, di++, cx, F + 1.985, cz, 0.9, 0.03, 0.08 + 0.5 * fill, BW_CRACK, k * 0.7); // a crack in its roof
+      for (let j = 0; j < 5 && di < DN; j++) { // crumbs trickling down from the roof
+        const u = (T * 1.6 + j * 0.37 + k * 0.13) % 1, ox = Math.sin(j * 2.1 + k) * 0.3, oz = Math.cos(j * 1.3 + k) * 0.3;
+        put(this.dirt, di++, cx + ox, F + 2 - u * 2, cz + oz, 0.09, 0.09, 0.09, BW_CRUMB, j);
       }
-      if (grow > 0.6 && si < 198) put(this.solid, si++, bx + (across ? 0 : 0.18), f + 0.12 + sag * 0, bz + (across ? 0.18 : 0), 0.24, 0.06, 0.16, st.st === 'grey' ? RR_GREY : RR_LEAF, c.k); // (a leaf on it)
+      const h = 2 * Math.max(0, (fill - 0.4) / 0.6); // a curtain of earth coming down from the roof in the last part
+      if (h > 0 && di < DN) put(this.dirt, di++, cx, F + 2 - h / 2, cz, 0.98, h, 0.98, BW_EARTH);
+      if (st.st === 'caving' && C.c.leaf === 'dead') for (let j = 0; j < 10 && ci < CN; j++) { const a = T * 4 + j * 0.63; put(this.clue, ci++, cx + Math.cos(a) * 0.3, F + 1 + Math.sin(a * 1.3) * 0.5, cz + Math.sin(a) * 0.3, 0.5, 0.05, 0.05, j % 4 ? BW_INK : BW_RED, a, j, a * 0.7); } // (the Scribble: a big tangle)
     }
-    this.xray.count = xi; this.solid.count = si;
-    for (const m of [this.xray, this.solid]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    // gold sparkles under the skylight while the chest is shut (the goal, seen from the hill's top)
+    const [chx, chz] = W.chest;
+    if (this.s.world.get(chx, F, chz) === B.CHEST) for (let j = 0; j < 8 && ci < CN; j++) {
+      const an = j / 8 * Math.PI * 2 + T * 0.9, u = (T * 0.6 + j / 8) % 1, s = 0.14 * Math.sin(u * Math.PI) + 0.02;
+      put(this.clue, ci++, chx + 0.5 + Math.cos(an) * 0.9, F + 0.4 + u * 1.4, chz + 0.5 + Math.sin(an) * 0.9, s, s, 0.05, BW_GOLD, T * 3 + j, 0.6);
+    }
+    this.clue.count = ci; this.dirt.count = di;
+    for (const m of [this.clue, this.dirt]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   event(e) {
     const snd = n => { try { sound.play(n); } catch { /* optional */ } };
-    if (e.kind === 'rooting') snd('springsquish');
-    else if (e.kind === 'fork') snd('flowerpop');
-    else if (e.kind === 'scribbled') { snd('wobble'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0xe8302a }); }
-    else if (e.kind === 'caught') { snd('boing'); whyOnce(this.game, 'root' + e.why, e.why === 'scribble' ? 'Scribble! That seam was a dead end.' : 'The stone grew back! Keep up with the roots.'); }
-    else if (e.kind === 'reach') { snd('win'); const [x, z] = this.s.world.rootrun.chest; this.s.puff({ x: x + 0.5, y: this.s.world.rootrun.f + 1, z: z + 0.5, colour: 0x3fc04a }, 1); }
+    if (e.kind === 'dug') { snd('crumble'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0x8a5a32 }); }
+    else if (e.kind === 'scribbled') { snd('wobble'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0x3a3a46 }); }
+    else if (e.kind === 'caught') { snd('boing'); whyOnce(this.game, 'burrow' + e.why, e.why === 'scribble' ? 'Scribble! That way was a dead end. Dig where the worm is!' : 'The earth fell back in! Keep digging.'); }
+    else if (e.kind === 'reach') { snd('win'); const [x, z] = this.s.world.burrow.chest; this.s.puff({ x: x + 0.5, y: this.s.world.burrow.f + 1, z: z + 0.5, colour: 0xffd84a }, 1); }
     else if (e.kind === 'heavy') whyOnce(this.game, e.what);
   }
-  info() { return this.run ? { rootrun: this.run.info(), rootXray: this.xray.visible ? this.xray.count : 0, rootSolid: this.solid.visible ? this.solid.count : 0, rootWord: this.game.player ? this.near(this.game.player) : null } : {}; }
-}
-
-// Owner 2026-12-02 (beanstalk.js): magic beans and the Beanstalk, Grow's third deeper place. The rules are wayland.js Trials' BeanRun;
-// this draws every bean (a big green bean with a sprout, in a little mound of soil; gold with a ring of gold diamonds while growing it now
-// gets you there), the drifting clouds (puffs of white round each cloud's bean), every beanstalk as it shoots up (a thick stalk twisting
-// up, leaves unfolding along it, a big round leaf on top; brown as it wilts), roots (spreading on the ground as a bean roots, dangling
-// under a cloud its stalk holds still) and gold sparkles over every chest not opened yet. Three instanced meshes, each place hidden when far.
-const BN_GREEN = new THREE.Color(0x4cc83a), BN_DARK = new THREE.Color(0x2e8a2a), BN_GOLD = new THREE.Color(0xffd84a), BN_SOIL = new THREE.Color(0x7a5230), BN_STALK = new THREE.Color(0x3aa83a), BN_LEAF = new THREE.Color(0x5ad84a), BN_BROWN = new THREE.Color(0x9a7a3a), BN_CLOUD = new THREE.Color(0xffffff), BN_ROOT = new THREE.Color(0xc8a070), BN_SPOT = new THREE.Color(0x8a3ae0);
-class Beanstalks extends Piece {
-  constructor(scene) {
-    super(scene);
-    this.run = this.s.world.trials?.bean ?? null;
-    if (!this.run) return;
-    this.d = new THREE.Object3D(); this.clock = 0; this.tc = new THREE.Color();
-    const lam = () => new THREE.MeshLambertMaterial({ color: 0xffffff });
-    this.box = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lam(), 520);
-    this.ball = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), lam(), 120);
-    this.pad = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 20), lam(), 8);
-    for (const m of [this.box, this.ball, this.pad]) { m.frustumCulled = false; m.count = 0; m.setColorAt(0, BN_GREEN); this.group.add(m); }
-    const Bn = this.s.world.beans;
-    this.places = [{ id: BEAN_CLIMB.id, x: BEAN_CLIMB.ring[0], z: BEAN_CLIMB.ring[1], chest: [BEAN_CLIMB.chest[0], Bn.climb.bank.stand, BEAN_CLIMB.chest[1]] },
-      ...Bn.spots.map(q => ({ id: q.id, x: q.x + 0.5, z: q.z + 0.5, chest: [q.chest[0], q.stand, q.chest[1]] }))];
-  }
-  near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
-  offer(p) { return offerOf(this.run?.aimed(p, p.be?.abilities ?? [])); }
-  tapOffer(o, d) { const p = this.game.player; return this.run && p ? offerOf(this.run.aimedRay(o, d, p.be?.abilities ?? [], BEAN.reach + o.distanceTo(p.eyePos))) : null; }
-  use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
-  hit() { const p = this.game.player; return !!this.run && !!p && this.run.why(p.eyePos, p.forward, p.be?.abilities ?? []); } // (E at a bean without Grow: why, once)
-  tap(origin, dir) { // a tap on a bean (from the camera: a bit more reach)
-    const p = this.game.player;
-    if (!this.run || !p) return false;
-    const ab = p.be?.abilities ?? [], reach = BEAN.reach + origin.distanceTo(p.eyePos);
-    return this.run.useRay(origin, dir, ab, reach) || this.run.why(origin, dir, ab, reach);
-  }
-  tapsOnDown() { const p = this.game.player, A = BEAN_CLIMB.area; return !!this.run && !!p && (p.be?.abilities ?? []).includes('grow') && p.pos.x >= A.x0 && p.pos.x <= A.x1 && p.pos.z >= A.z0 && p.pos.z <= A.z1; } // (the Beanstalk: a tap grows the moment the finger touches)
-  update(dt, p) {
-    if (!this.run) return;
-    this.clock += dt;
-    const R = this.run, me = this.game.player?.pos, d = this.d, W = this.s.world;
-    for (const e of R.log.splice(0)) this.event(e);
-    const near = new Set(this.places.filter(q => me && Math.hypot(me.x - q.x, me.z - q.z) < FAR).map(q => q.id));
-    let bi = 0, ki = 0, pi = 0;
-    const put = (m, i, x, y, z, sx, sy, sz, c, ry = 0, rx = 0, rz = 0) => { d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, c); };
-    const B_ = (...a) => { if (bi < 516) put(this.box, bi++, ...a); }, K_ = (...a) => { if (ki < 118) put(this.ball, ki++, ...a); };
-    if (near.size) {
-      const pl = this.game.player;
-      // the clouds: puffs round the middle
-      if (near.has(BEAN_CLIMB.id)) for (const c of R.clouds) {
-        const q = R.cloudPos(c), rr = BEAN.cloud;
-        for (let j = 0; j < 7; j++) { const a = j / 7 * Math.PI * 2 + c.k, rj = j === 6 ? 0 : rr * 0.72; K_(q.x + Math.cos(a) * rj, c.y - 0.45 + (j % 2) * 0.12, q.z + Math.sin(a) * rj, j === 6 ? 1.05 : 0.75, j === 6 ? 0.55 : 0.45, j === 6 ? 1.05 : 0.75, BN_CLOUD); }
-        if (c.anchored) for (let j = 0; j < 3; j++) { const a = j * 2.1 + c.k, sw = Math.sin(this.clock * 1.5 + j) * 0.05; B_(q.x + Math.cos(a) * 0.45, c.y - 2.2, q.z + Math.sin(a) * 0.45, 0.09, 2.6, 0.09, BN_ROOT, a, sw, -sw); } // (roots dangling: the stalk holds it still)
-      }
-      for (const b of R.beans) {
-        if (!near.has(b.place)) continue;
-        const st = R.stateOf(b), bp = R.beanPos(b), r = b.r;
-        // the mound and the bean (gone while it is a stalk)
-        if (!b.cloud) K_(bp.x, bp.y - 0.02, bp.z, r * 1.6, r * 0.42, r * 1.6, BN_SOIL);
-        else K_(bp.x, bp.y - 0.02, bp.z, r * 1.3, r * 0.35, r * 1.3, BN_SOIL);
-        if (st === 'bean') {
-          const glow = R.glowOf(b, pl), pulse = glow ? 0.5 + 0.5 * Math.sin(this.clock * 10) : 0, col = glow ? this.tc.copy(BN_GREEN).lerp(BN_GOLD, 0.6 + 0.4 * pulse) : BN_GREEN, s = 1 + pulse * 0.12;
-          K_(bp.x, bp.y + r * 0.8, bp.z, r * 1.25 * s, r * 0.9 * s, r * s, col, 0.4);
-          for (const [ox, oz] of [[0.35, 0.3], [-0.3, -0.2]]) K_(bp.x + ox * r, bp.y + r * 1.2, bp.z + oz * r, r * 0.18, r * 0.12, r * 0.18, BN_SPOT); // (magic spots)
-          const sw = Math.sin(this.clock * 2 + b.r * 9) * 0.15;
-          B_(bp.x, bp.y + r * 1.75, bp.z, 0.07, r * 0.7, 0.07, BN_DARK, 0, sw, 0); // (its sprout)
-          B_(bp.x + 0.12, bp.y + r * 2.05, bp.z, 0.24, 0.04, 0.13, BN_LEAF, 0.3, 0, 0.4 + sw);
-          if (glow) for (let j = 0; j < 8; j++) { // (a ring of gold diamonds round it, and gold sparkles rising over it: seen over the creature standing on it)
-            const a = j / 8 * Math.PI * 2 + this.clock * 2.5, R0 = 1.25, u = (this.clock * 1.2 + j / 8) % 1;
-            B_(bp.x + Math.cos(a) * R0, bp.y + 0.35 + Math.sin(this.clock * 6 + j) * 0.1, bp.z + Math.sin(a) * R0, 0.2, 0.2, 0.2, BN_GOLD, a, Math.PI / 4, Math.PI / 4);
-            B_(bp.x + Math.cos(-a * 1.3) * 0.6, bp.y + 0.5 + u * 2.8, bp.z + Math.sin(-a * 1.3) * 0.6, 0.14, 0.14, 0.14, BN_GOLD, a, Math.PI / 4, Math.PI / 4);
-          }
-          continue;
-        }
-        // a stalk: twisting up from where it was grown, leaves along it, the big leaf on top
-        const a = R.axisOf(b), y0 = R.baseY(b), h = R.padAt(b), s = this.clock - 0, wilt = st === 'wilting' ? Math.min(1, (b.top - h) / Math.max(0.5, b.top - y0) * 3) : 0;
-        const stalk = wilt ? this.tc.copy(BN_STALK).lerp(BN_BROWN, wilt) : BN_STALK;
-        if (st === 'rooting') { const k = Math.min(1, (R.t - b.grown) / BEAN.root); for (let j = 0; j < 5; j++) { const an = j * 1.26; B_(a.x + Math.cos(an) * 0.45 * k, y0 + 0.03, a.z + Math.sin(an) * 0.45 * k, 0.9 * k + 0.05, 0.06, 0.07, BN_ROOT, -an); } }
-        const thick = 0.26 + b.r * 0.25;
-        for (let y = y0 + 0.25; y < h - 0.05; y += 0.5) { const an = y * 1.7 + b.r * 7; B_(a.x + Math.cos(an) * 0.12, y, a.z + Math.sin(an) * 0.12, thick, 0.56, thick, stalk, an); }
-        let k = 0;
-        for (let y = y0 + 1.1; y < h - 0.5; y += 1.3, k++) { const an = k * 2.4 + b.r * 5, u = Math.min(1, (h - y) / 1.6); B_(a.x + Math.cos(an) * 0.5 * u, y, a.z + Math.sin(an) * 0.5 * u, 0.9 * u + 0.05, 0.05, 0.42 * u + 0.05, wilt ? stalk : BN_LEAF, -an, 0, 0.35 - wilt * 0.9); }
-        if (pi < 8) { // the big leaf you stand on (drooping as it wilts)
-          const lc = wilt ? this.tc.copy(BN_LEAF).lerp(BN_BROWN, wilt) : BN_LEAF;
-          put(this.pad, pi++, a.x, h - 0.08, a.z, BEAN.pad, 0.14, BEAN.pad, lc, 0, wilt * 0.5, 0);
-          B_(a.x, h + 0.005, a.z, BEAN.pad * 1.8, 0.03, 0.08, BN_DARK, b.r * 3, wilt * 0.5, 0); // (its middle vein)
-        }
-      }
-      // gold sparkles over each chest not opened yet (the goal: in view from the start)
-      for (const q of this.places) {
-        if (!near.has(q.id) || W.get(q.chest[0], q.chest[1], q.chest[2]) !== B.CHEST) continue;
-        for (let j = 0; j < 8; j++) { const an = j / 8 * Math.PI * 2 + this.clock * 0.9, u = (this.clock * 0.5 + j / 8) % 1, sz = 0.2 * Math.sin(u * Math.PI) + 0.03; B_(q.chest[0] + 0.5 + Math.cos(an) * 1.1, q.chest[1] + 0.3 + u * 1.8, q.chest[2] + 0.5 + Math.sin(an) * 1.1, sz, sz, 0.06, BN_GOLD, this.clock * 3 + j, 0.6); }
-      }
-    }
-    this.box.count = bi; this.ball.count = ki; this.pad.count = pi;
-    for (const m of [this.box, this.ball, this.pad]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-  }
-  event(e) {
-    const snd = n => { try { sound.play(n); } catch { /* optional */ } };
-    if (e.kind === 'rooting') snd('springsquish');
-    else if (e.kind === 'rise') snd('flowerpop');
-    else if (e.kind === 'step') { snd('springboing'); const c = this.run.centreOf({ cloud: this.run.clouds.find(q => q.id === e.on) }); this.s.puff({ x: c.x, y: c.y, z: c.z, colour: 0xffffff }); }
-    else if (e.kind === 'slid') { snd('boing'); if (e.on?.startsWith('climb')) whyOnce(this.game, 'beanmiss', 'Missed! Grow it when your bean glows gold.'); }
-    else if (e.kind === 'heavy') whyOnce(this.game, e.what);
-  }
-  info() { return this.run ? { bean: this.run.info(), beanDrawn: { box: this.box.count, ball: this.ball.count, pad: this.pad.count }, beanWord: this.game.player ? this.near(this.game.player) : null, beanGlow: this.run.beans.filter(b => this.run.glowOf(b, this.game.player)).map(b => b.id) } : {}; }
+  info() { return this.run ? { burrow: this.run.info(), burrowClues: this.clue.visible ? this.clue.count : 0, burrowDirt: this.dirt.visible ? this.dirt.count : 0, burrowWord: this.game.player ? this.near(this.game.player) : null } : {}; }
 }
 
 // Step D, night 2026-11-29/30, pair 3 (sneaksense.js): Sneak and Sense. The rules are wayland.js Trials' SneakSenseRun; this draws the
@@ -1993,7 +1738,7 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, Beanstalks, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, RootRunLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; Beanstalks before Earthworks: a press at a bean on the ground is about the bean, not the grass under it)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it)
 
 export class WobbleLive {
   constructor(game, part) {

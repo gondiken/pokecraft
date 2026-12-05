@@ -11,6 +11,7 @@
 import { B } from './blocks.js';
 export const THINGS = {
   soft: { needs: 'dig', how: 'aim', word: 'Dig!', why: 'Soft earth! Only a digger can dig it.' },
+  burrow: { needs: 'dig', how: 'aim', word: 'Dig!', why: 'Soft earth! Only a digger can dig it.' },              // burrowrun.js (the Burrow Run's earth: its own rules, `run: 'burrowrun'`)
   boulder: { needs: 'push', how: 'walk', why: 'Too heavy! Only a strong creature can push it.' },
   ball: { needs: 'push', how: 'walk', why: 'A stone ball! Too heavy to push.' },
   thorns: { needs: 'burn', how: 'aim', word: 'Burn!', why: 'Thorns! Only fire can burn them away.' },          // fireice.js
@@ -24,9 +25,7 @@ export const THINGS = {
   falls: { needs: 'freeze', how: 'aim', word: 'Freeze!', why: 'A waterfall! Only ice could stop it.' },
   crack: { needs: 'squeeze', how: 'walk', why: 'Too narrow! Only a squishy creature fits in a crack.' },                  // slipthrough.js
   faded: { needs: 'pass', how: 'walk', why: 'A faded pencil wall! Only a ghostly creature can pass through it.' },
-  seam: { needs: 'grow', how: 'aim', word: 'Grow!', why: 'A mossy seam! Only a growing creature can split it.' },                  // growheal.js (geodes, slabs, Root Shield's stones); rootrun.js (Root Run's seams: `run: 'rootrun'`)
-  seed: { needs: 'grow', how: 'aim', word: 'Grow!', why: 'A magic bean! Only a growing creature can make it grow.' },          // beanstalk.js (aimed at by its own ray: a bean on the ground or on a drifting cloud)
-  wilted: { needs: 'heal', how: 'aim', word: 'Heal!', why: 'A wilted flower! Only a healer can bring it back.' },
+  wilted: { needs: 'heal', how: 'aim', word: 'Heal!', why: 'A wilted flower! Only a healer can bring it back.' },        // growheal.js (Heal only since owner 2026-12-05: Grow's `seam` / `seed` are gone)
   float: { needs: 'lift', how: 'aim', word: 'Lift!', why: 'A float stone! Only a creature that can lift things can float it.' },        // liftrewind.js (not blocks: the stones and clockwork are aimed at by their own ray)
   clock: { needs: 'rewind', how: 'aim', word: 'Rewind!', why: 'Clockwork! Only a time creature can turn it back.' },
   grump: { needs: 'charm', how: 'aim', word: 'Charm!', why: 'Hmph! Only a charming creature can cheer it up.' },             // charm.js (a grumpy creature: aimed at by its own ray)

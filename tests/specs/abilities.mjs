@@ -18,15 +18,17 @@ const want = part => !ONLY || ONLY.split(',').includes(part);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const SHOTS = `${ROOT}/tests/screenshots`;
 
-// The owner's list (2026-11-14), in this order; ids are saved later, so this list may only grow at the end.
-const IDS = 'fly swim climb dig squeeze pass glow burn freeze zap sprint rewind push sneak lift charm sense grow heal'.split(' ');
+// The owner's list (2026-11-14), in this order; ids are saved later, so this list may only grow at the end. Owner 2026-12-05: Grow was
+// taken out: its id stays (ALL_ABILITY_IDS) but it is retired (no type, never shown, a saved choice of it becomes Heal).
+const ALL_IDS = 'fly swim climb dig squeeze pass glow burn freeze zap sprint rewind push sneak lift charm sense grow heal'.split(' ');
+const IDS = ALL_IDS.filter(id => id !== 'grow');
 
 async function node(t) {
   const { SPECIES, TYPE_COLORS } = await import('../../src/species.js');
   const { KIT, BARE, cleanDesign } = await import('../../src/guardiankit.js');
   const { TRAITS } = await import('../../src/traits.js');
   const A = await import('../../src/abilities.js');
-  t.ok(same(A.ABILITY_IDS, IDS), `the 19 abilities in the owner's order (${A.ABILITY_IDS.join(' ')})`);
+  t.ok(same(A.ALL_ABILITY_IDS, ALL_IDS) && same(A.ABILITY_IDS, IDS) && A.ABILITIES.grow.retired && A.RETIRED.grow === 'heal', `the 19 saved ids in the owner's order, 18 in the game (Grow retired: ${A.ABILITY_IDS.join(' ')})`);
   t.ok(IDS.every(id => { const a = A.ABILITIES[id]; return a.id === id && a.icon && a.name && a.line && a.line.length <= 70; }), 'each has an icon, a name and a short line');
   const types = Object.keys(TYPE_COLORS);
   const missing = types.filter(ty => !A.TYPE_ABILITIES[ty]);
@@ -34,8 +36,11 @@ async function node(t) {
   const wildTypes = [...new Set(Object.values(SPECIES).filter(s => !s.designed).map(s => s.type))];
   const empty = wildTypes.filter(ty => !A.TYPE_ABILITIES[ty]?.length);
   t.ok(!missing.length && !unknown.length && !empty.length && types.length === 47, `every type mapped (${types.length}), no unknown ids, every wild type has one at least (${missing} ${unknown.map(u => u[0])} ${empty})`);
-  t.ok(A.TYPE_ABILITIES.custom.length === 0 && same(A.TYPE_ABILITIES.time, ['rewind']) && same(A.TYPE_ABILITIES.grass, ['climb', 'grow']) && same(A.TYPE_ABILITIES.bubble, ['swim', 'fly']),
-    'Custom has none of its own; Time rewinds, Grass climbs and grows, Bubble swims and flies');
+  t.ok(A.TYPE_ABILITIES.custom.length === 0 && same(A.TYPE_ABILITIES.time, ['rewind']) && same(A.TYPE_ABILITIES.grass, ['climb', 'heal']) && same(A.TYPE_ABILITIES.bubble, ['swim', 'fly']),
+    'Custom has none of its own; Time rewinds, Grass climbs and heals (owner 2026-12-05), Bubble swims and flies');
+  const growers = Object.entries(A.TYPE_ABILITIES).filter(([, l]) => l.includes('grow')).map(e => e[0]);
+  t.ok(!growers.length && !A.CHOOSABLE.includes('grow') && A.cleanChoice('grow') === 'heal' && A.cleanChoice('heal') === 'heal' && A.cleanChoice('fly') === null,
+    `Grow is gone: no type has it (${growers}), it is not chosen, a saved choice of it cleans to Heal`);
   const unused = IDS.filter(id => !Object.values(A.TYPE_ABILITIES).some(l => l.includes(id)));
   t.ok(!unused.length, `every ability belongs to a type (${unused})`);
 
@@ -61,6 +66,8 @@ async function node(t) {
   t.ok(same(A.abilitiesOf(g, { paint: des(wings, 1, 'heal') }), ['fly', 'heal']) && same(A.abilitiesOf(g, { paint: des(0, 1, 'dig') }), ['dig']), 'plus the one ability chosen');
   t.ok(des(0, 1, 'heal').ab === 'heal' && !('ab' in des(0, 1, 'fly')) && !('ab' in des(0, 1, 'nope')) && !('ab' in des(0, 1, 7)) && !('ab' in cleanDesign(null)),
     'cleanDesign keeps a chosen ability and drops Fly and junk');
+  t.ok(des(0, 1, 'grow').ab === 'heal' && same(A.abilitiesOf(g, { paint: des(wings, 1, 'grow') }), ['fly', 'heal']) && same(A.abilitiesOf(g, { paint: { ...des(wings, 1), ab: 'grow' } }), ['fly', 'heal']),
+    'a guardian that chose Grow (an old save) gets Heal instead (owner 2026-12-05), also from a design never cleaned');
   t.ok(same(A.abilitiesOf(g, null), []) && same(A.abilitiesOf(g, { paint: [1, 2, 3] }), []) && same(A.abilitiesOf(SPECIES.inkwing, { paint: [1, 2, 3] }), []),
     'no design (or an old retired guardian) = no abilities');
 }
@@ -78,7 +85,7 @@ function save(design) {
 
 async function browserPart(t, browser, base, ipad) {
   const tag = ipad ? 'ipad' : 'desktop';
-  const design = { n: 'Sparky', p: [0, 0, 0, 1, 0, 1, 0], c: [2, 2, 7, 2, 2, 7, 2], ab: 'heal' };
+  const design = { n: 'Sparky', p: [0, 0, 0, 1, 0, 1, 0], c: [2, 2, 7, 2, 2, 7, 2], ab: 'grow' }; // (owner 2026-12-05: a save from before Grow was taken out: it heals)
   const p = await openGame(browser, base, { setup: seedSave(save(design)), ...(ipad ? { contextOptions: devices['iPad (gen 7) landscape'] } : {}) });
   await continueGame(p);
   await waitFor(p, () => window.pokecraft.started);
@@ -90,7 +97,7 @@ async function browserPart(t, browser, base, ipad) {
   await p.waitForTimeout(400);
   const team = await chipsOf('#party-list .mon');
   t.ok(same(team[0], ['glow', 'burn']) && same(team[0], team[1]), `${tag}: the team screen: Emberpup and Blazehound (both Fire) show the same chips (${JSON.stringify(team)})`);
-  t.ok(same(team[2], ['swim']) && same(team[3], ['fly', 'heal']), `${tag}: Bubbuck swims, the guardian with wings flies and heals as chosen`);
+  t.ok(same(team[2], ['swim']) && same(team[3], ['fly', 'heal']), `${tag}: Bubbuck swims, the guardian with wings flies and heals (it chose Grow, an old save: Heal instead)`);
   const box = await chipsOf('#box-list .mon, #party-panel .mon');
   t.ok(box.some(l => same(l, ['glow', 'zap'])) && box.some(l => same(l, ['push'])), `${tag}: the box cards too (Voltwing glows and zaps, Fluffin pushes)`);
   const size = await p.evaluate(() => { const a = document.querySelector('#party-list .abi'); const r = a.getBoundingClientRect(); return { h: r.height, f: parseFloat(getComputedStyle(a).fontSize) }; });
@@ -141,7 +148,7 @@ async function browserPart(t, browser, base, ipad) {
   const board = await p.evaluate(() => ({ n: document.querySelectorAll('#db-parts .db-abil').length, fly: !!document.querySelector('#db-parts [data-ability="fly"]'),
     on: document.querySelector('#db-parts .db-abil.on')?.dataset.ability, line: document.querySelector('.db-abline')?.textContent }));
   const stray = await p.evaluate(() => /false/.test(document.getElementById('db-tabs').textContent));
-  t.ok(tabs === 8 && !stray && board.n === 18 && !board.fly && board.on === 'heal' && /wings/.test(board.line), `${tag}: the board's Ability tab: 18 to choose (no Fly), the saved pick shown (${JSON.stringify(board)}, ${tabs} tabs)`);
+  t.ok(tabs === 8 && !stray && board.n === 17 && !board.fly && !(await p.evaluate(() => !!document.querySelector('#db-parts [data-ability="grow"]'))) && board.on === 'heal' && /wings/.test(board.line), `${tag}: the board's Ability tab: 17 to choose (no Fly, no Grow), the saved Grow shown as Heal (${JSON.stringify(board)}, ${tabs} tabs)`);
   await p.evaluate(() => document.querySelector('#db-parts [data-ability="dig"]').click());
   await p.waitForTimeout(300);
   await quiet(); await p.screenshot({ path: `${SHOTS}/abilities-board-${tag}.png` });
