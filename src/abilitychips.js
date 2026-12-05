@@ -12,11 +12,14 @@ export function abilityIcon(id, px) {
 }
 
 // ids -> a row of chips (null when there are none). icons: the HUD's small row (the name stays in the chip's title).
-export function abilityChips(ids, { icons = false, cls = '' } = {}) {
+// onPick(id): the chips can be tapped (owner 2026-12-05: on the team screen's cards a badge filters the storage box by it).
+export function abilityChips(ids, { icons = false, cls = '', onPick = null } = {}) {
   if (!ids?.length) return null;
   return el('div', { class: `abis${icons ? ' icons' : ''}${cls ? ' ' + cls : ''}` }, ...ids.map(id => {
     const a = ABILITIES[id];
-    return el('span', { class: 'abi', 'data-ability': id, title: `${a.name}: ${a.line}` }, abilityIcon(id, icons ? 22 : 24), icons ? '' : a.name);
+    const pick = onPick && { role: 'button', tabindex: '0', onclick: e => { e.stopPropagation(); onPick(id); } };
+    return el('span', { class: `abi${onPick ? ' pick' : ''}`, 'data-ability': id, title: onPick ? `${a.name}: ${a.line} (tap: find all in your box)` : `${a.name}: ${a.line}`, ...pick },
+      abilityIcon(id, icons ? 22 : 24), icons ? '' : a.name);
   }));
 }
 // A creature's chips: sp = its SPECIES entry, c = the creature (the guardian's come from its design).

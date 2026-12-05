@@ -143,8 +143,15 @@ export default async function ({ browser, base, t }) {
       await B.evaluate(() => window.pokecraft.ui.askYes());
       await Promise.all([A, B].map(P => waitFor(P, () => document.getElementById('party').classList.contains('trading'), null, 30000)));
       t.ok(await A.evaluate(() => !!document.querySelector('#box-tools [data-sort]') && document.querySelectorAll('#party .mon').length === window.pokecraft.party.length + window.pokecraft.box.length),
-        'both open their own team screen in trade mode: the same cards, sorting and type chips');
+        'both open their own team screen in trade mode: the same cards, sorting and the Filter');
       t.ok(await A.evaluate(() => document.querySelector('#party-list .mon button.offer').classList.contains('dim')), 'the last team creature stays with you');
+      // owner 2026-12-05: the box's Filter works in trade mode too (the trade bar stays, the cards keep their Offer button)
+      await A.click('#box-filter-btn');
+      await A.click('#box-filter .bf-abi[data-ability="burn"]');
+      const tf = await A.evaluate(() => ({ trading: document.getElementById('party').classList.contains('trading') && !!document.querySelector('#trade-bar .tb'),
+        cards: [...document.querySelectorAll('#box-list .mon')].map(m => `${m.querySelector('.nm').textContent}:${!!m.querySelector('button[data-offer]')}`).join() }));
+      t.ok(tf.trading && tf.cards === 'Blazehound:true', `trade mode: Filter > Burn shows only Blazehound with its Offer button, the trade bar stays (${tf.cards})`);
+      await A.click('#box-tools .bf-on');
       // A present: Dad offers, Kid gives nothing, both Ready
       const before = await creature(A, 'abox2');
       await A.click('#party .mon button[data-offer="abox2"]'); // (scrolls the card into view first, like a player would)

@@ -8,7 +8,8 @@ import { hpColor, el } from './util.js';
 import { GYMS } from './gyms.js';
 import { STAR_WORLDS, starsWon } from './pictureworlds.js'; // T38a; wave 18: the row and the count are the worlds of the bridge (a removed world's star stays in the save, unseen)
 import { typeLink } from './book.js';
-import { creatureChips } from './abilitychips.js'; // chapter 3 step B: ability chips on every card
+import { creatureChips, abilityIcon } from './abilitychips.js'; // chapter 3 step B: ability chips on every card
+import { ABILITIES, ABILITY_IDS, abilitiesOf } from './abilities.js'; // owner 2026-12-05: the box's Filter sheet
 import { Glint } from './glint.js';
 
 const BOX_SORT_KEY = 'pokecraft-box-sort';
@@ -75,7 +76,7 @@ export class UI {
     this.missionsPanel = document.getElementById('missions'); // T29
     this.navPanel = document.getElementById('nav'); // T39a
     this.slots = [];
-    // Storage box view: the sort is remembered on this device, the type filter is not.
+    // Storage box view: the sort is remembered on this device, the filter is not.
     // Both are only for showing: game.box keeps its order, so saves don't change.
     // Owner 2026-11-08: a second tap on the chosen sort button turns the order round (saved as e.g. 'level' or 'level:rev').
     this.boxSort = 'newest'; this.boxRev = false;
@@ -83,7 +84,9 @@ export class UI {
       const [v, rev] = (localStorage.getItem(BOX_SORT_KEY) || '').split(':');
       if (BOX_SORTS.some(([k]) => k === v)) { this.boxSort = v; this.boxRev = rev === 'rev'; }
     } catch { /* ignore */ }
-    this.boxType = 'all';
+    // Owner 2026-12-05: ONE filter at a time, a type or an ability (null = all): { type } | { ability }. Chosen in the Filter sheet,
+    // by a badge on a card, or by the "Needs ..." card in chapter 3's lands (game.findInBox). Never saved.
+    this.boxFilter = null;
     this.confirmBox = document.getElementById('box-confirm');
     document.getElementById('box-confirm-no').addEventListener('click', e => { e.stopPropagation(); this.closeConfirm(); });
     document.getElementById('box-confirm-yes').addEventListener('click', e => { e.stopPropagation(); this.confirmYes?.(); });
@@ -391,7 +394,8 @@ export class UI {
       btns.push(sp.designed ? el('button', { class: 'letgo dim', title: 'Your guardian is one of a kind' }, 'Stays with you') // a designed guardian never goes (the Wizard's Tower)
         : el('button', { class: 'letgo', onclick: () => this.askLetGo(c) }, 'Let go'));
     }
-    return el('div', { class: `mon${inParty && i === 0 ? ' lead' : ''}` },
+    const match = inParty && this.boxFilter && this.boxMatch(c, sp); // a team card that fits the box's filter is ringed
+    return el('div', { class: `mon${inParty && i === 0 ? ' lead' : ''}${match ? ' match' : ''}` },
       el('div', { class: 'top' },
         el('button', { class: 'wlink pic', 'data-species': c.species, title: `${sp.name} in the Creature Book`, onclick: () => this.openBook({ species: c.species }) },
           el('img', { src: portrait(c.species, 70, 60, false, c.paint), width: 70, height: 60, alt: sp.name })),
@@ -400,7 +404,7 @@ export class UI {
           el('div', {}, typeLink(sp.type, t => this.openBook({ type: t })), ` Lv${c.level}`),
           (c.traits || []).length > 0 && el('div', { class: 'traits' }, ...c.traits.filter(id => TRAITS[id]).map(id =>
             el('span', { class: 'trait', 'data-trait': id }, TRAITS[id].text))))),
-      creatureChips(sp, c), // chapter 3 step B: what it can do, the card's full width
+      creatureChips(sp, c, { onPick: id => this.filterBox({ ability: id }, true) }), // chapter 3 step B: what it can do, the card's full width; owner 2026-12-05: a tap on a badge filters the box by it
       el('div', {}, `HP ${c.hp}/${st.maxHp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd}`),
       el('div', { class: 'hpbar' }, el('div', { style: `width:${frac * 100}%;background:${hpColor(frac)}` })),
       el('div', { class: 'xpbar' }, el('div', { style: `width:${Math.max(0, Math.min(1, xpFrac)) * 100}%` })),
@@ -417,15 +421,66 @@ export class UI {
     this.renderHud();
   }
 
-  // The storage box: sort buttons, type chips (only types in the box, with a count) and the cards.
+  // Owner 2026-12-05 ("the type wall is already a lot"): does creature c fit the box's filter?
+  boxMatch(c, sp = SPECIES[c.species]) {
+    const f = this.boxFilter;
+    if (!f) return true;
+    if (f.type) return sp.type === f.type;
+    return abilitiesOf(sp, c).includes(f.ability); // the guardian's chosen ability counts
+  }
+
+  // Set the filter (null = all). scroll: bring the box into view (a badge on a team card, the "Needs ..." card).
+  filterBox(f, scroll = false) {
+    this.boxFilter = f && (f.type && TYPE_COLORS[f.type] ? { type: f.type } : f.ability && ABILITIES[f.ability] ? { ability: f.ability } : null);
+    this.closeFilter();
+    this.refreshPanel();
+    if (scroll) document.getElementById('box-title')?.scrollIntoView?.({ block: 'start' });
+  }
+
+  get filterOpen() { return !!this.filterSheet && !this.filterSheet.classList.contains('hidden'); }
+  closeFilter() { this.filterSheet?.classList.add('hidden'); }
+
+  // The Filter sheet: two picture grids, what it can do (the 19 drawn badges) on top and the types below, each with how many in the box.
+  // A tap picks and closes it; Esc or a tap outside closes it (main.js asks filterOpen first).
+  openFilter() {
+    const g = this.game;
+    if (!this.filterSheet) {
+      this.filterSheet = el('div', { id: 'box-filter', class: 'hidden', onclick: e => { e.stopPropagation(); if (e.target === this.filterSheet) this.closeFilter(); } });
+      this.partyPanel.append(this.filterSheet);
+    }
+    const types = {}, abis = {};
+    for (const c of g.box) {
+      const sp = SPECIES[c.species];
+      types[sp.type] = (types[sp.type] || 0) + 1;
+      for (const id of abilitiesOf(sp, c)) abis[id] = (abis[id] || 0) + 1;
+    }
+    const f = this.boxFilter;
+    const abiBtn = id => el('button', {
+      class: `bf-abi${f?.ability === id ? ' sel' : ''}${abis[id] ? '' : ' none'}`, 'data-ability': id, title: ABILITIES[id].line,
+      onclick: e => { e.stopPropagation(); if (abis[id]) this.filterBox({ ability: id }); },
+    }, abilityIcon(id, 40), el('span', { class: 'bf-nm' }, ABILITIES[id].name), el('span', { class: 'bf-n' }, abis[id] || 0));
+    const typeBtn = ty => el('button', {
+      class: `chip bf-type${f?.type === ty ? ' sel' : ''}`, 'data-type': ty, style: `background:${TYPE_COLORS[ty]}`,
+      onclick: e => { e.stopPropagation(); this.filterBox({ type: ty }); },
+    }, `${ty} ${types[ty]}`);
+    this.filterSheet.replaceChildren(el('div', { class: 'bf-sheet' },
+      el('div', { class: 'bf-head' },
+        el('button', { class: `bf-all${f ? '' : ' sel'}`, 'data-filter': 'all', onclick: e => { e.stopPropagation(); this.filterBox(null); } }, `Show all ${g.box.length}`),
+        el('button', { class: 'bf-close', title: 'Close', onclick: e => { e.stopPropagation(); this.closeFilter(); } }, '✕')),
+      el('h3', {}, 'What can it do?'),
+      el('div', { class: 'bf-abis' }, ...ABILITY_IDS.map(abiBtn)),
+      el('h3', {}, 'Type'),
+      el('div', { class: 'bf-types' }, ...TYPE_ORDER.filter(ty => types[ty]).map(typeBtn))));
+    this.filterSheet.classList.remove('hidden');
+  }
+
+  // The storage box: sort buttons, the Filter button (+ the chosen filter as one chip with ✕) and the cards.
   renderBox() {
     const g = this.game;
-    const counts = {};
-    for (const c of g.box) { const ty = SPECIES[c.species].type; counts[ty] = (counts[ty] || 0) + 1; }
-    if (this.boxType !== 'all' && !counts[this.boxType]) this.boxType = 'all';
+    const f = this.boxFilter;
     document.getElementById('box-title').textContent = g.box.length ? `Storage Box (${g.box.length})` : 'Storage Box';
     const tools = document.getElementById('box-tools');
-    if (g.box.length > 1) {
+    if (g.box.length > 1 || (f && g.box.length)) {
       const sortBtn = ([key, label]) => el('button', {
         class: key === this.boxSort ? 'sel' : '', 'data-sort': key, 'data-rev': key === this.boxSort && this.boxRev ? '1' : '',
         title: key === this.boxSort ? 'Tap again to turn the order round' : '',
@@ -436,18 +491,17 @@ export class UI {
           this.renderBox();
         },
       }, key === this.boxSort ? `${label} ${this.boxRev ? '▲' : '▼'}` : label);
-      const chip = (type, label, color) => el('button', {
-        class: `chip${type === this.boxType ? ' sel' : ''}`, 'data-type': type, style: `background:${color}`,
-        onclick: () => { this.boxType = type; this.renderBox(); },
-      }, label);
+      const on = f && el('button', {
+        class: `bf-on${f.type ? ' chip' : ''}`, 'data-filter': f.type ? `type:${f.type}` : `ability:${f.ability}`, title: 'Show all again',
+        style: f.type ? `background:${TYPE_COLORS[f.type]}` : '', onclick: e => { e.stopPropagation(); this.filterBox(null); },
+      }, f.ability && abilityIcon(f.ability, 24), f.type || ABILITIES[f.ability].name, el('b', { class: 'bf-x' }, '✕'));
       tools.replaceChildren(
-        el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Sort:'), ...BOX_SORTS.map(sortBtn)),
-        el('div', { class: 'row' }, chip('all', `All ${g.box.length}`, '#c8ccd8'),
-          ...TYPE_ORDER.filter(ty => counts[ty]).map(ty => chip(ty, `${ty} ${counts[ty]}`, TYPE_COLORS[ty]))));
+        el('div', { class: 'row' }, el('span', { class: 'lbl' }, 'Sort:'), ...BOX_SORTS.map(sortBtn),
+          el('button', { id: 'box-filter-btn', class: f ? 'sel' : '', onclick: e => { e.stopPropagation(); this.openFilter(); } }, 'Filter ▾'), on));
     } else tools.replaceChildren();
 
     let list = g.box.map((c, i) => ({ c, i, sp: SPECIES[c.species] }));
-    if (this.boxType !== 'all') list = list.filter(e => e.sp.type === this.boxType);
+    if (f) list = list.filter(e => this.boxMatch(e.c, e.sp));
     const byName = (a, b) => a.sp.name.localeCompare(b.sp.name);
     const sorts = {
       newest: (a, b) => b.i - a.i,
@@ -457,9 +511,12 @@ export class UI {
     };
     const sort = sorts[this.boxSort] || sorts.newest;
     list.sort(this.boxRev ? (a, b) => sort(b, a) : sort);
+    const none = !g.box.length ? 'Empty. Catch more than 6 creatures and the extras land here.'
+      : f?.type ? `No ${f.type} creatures in your box. Tap ✕ to see all.`
+        : `Nobody in your box can ${ABILITIES[f?.ability]?.name}. Tap ✕ to see all.`;
     document.getElementById('box-list').replaceChildren(...(list.length
       ? list.map(e => this.monCard(e.c, e.i, false))
-      : [el('div', { class: 'empty' }, 'Empty. Catch more than 6 creatures and the extras land here.')]));
+      : [el('div', { class: 'empty' }, none)]));
   }
 
   // "Let go" on a box card: ask first, in big friendly words. The Creature Book keeps it as caught.
@@ -601,6 +658,7 @@ export class UI {
 
   closePanel() {
     this.closeConfirm();
+    this.closeFilter(); // owner 2026-12-05: the box's Filter sheet (the filter itself stays until the page reloads, like before)
     this.teamScroll = null;
     this.partyPanel.classList.add('hidden');
     this.blocksPanel.classList.add('hidden');
