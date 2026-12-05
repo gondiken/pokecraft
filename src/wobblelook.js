@@ -10,7 +10,7 @@
 // afterRender in main.js), so nothing far away sinks into the curled ground.
 import * as THREE from 'three';
 import { wobbleLook as U, caveLight } from './caves.js';
-import { PATCHES, CAMP, patchKey, REGIONS, SIZE, regionState, regionAt, RIVER_UP, CHUTES, LEADS, inCave, darkIn, CAVE } from './wobbleland.js';
+import { PATCHES, CAMP, patchKey, REGIONS, PAGE, regionState, regionAt, RIVER_UP, CHUTES, LEADS, inCave, darkIn, CAVE } from './wobbleland.js';
 import { GROUND } from './groundrules.js'; // Glowcap Caves: how far your light reaches (Dark.sight)
 import { SPECIES } from './species.js';
 import { B } from './blocks.js';
@@ -38,12 +38,14 @@ export const WOBBLE_LOOK = {
 };
 export const curlLift = d => (WOBBLE_LOOK.curl ? WOBBLE_LOOK.curlK * Math.max(0, d - WOBBLE_LOOK.curlFrom) ** 2 : 0);
 
+export const LAB_WORDS = { in: "📓 The Practice Pages! Try your creatures' abilities here.", out: '🖍️ Back in Wobbleland.' };
 export function createWobbleLook(game, { materials, scene, camera }) {
-  const N = SIZE / WOBBLE_LOOK.cell, data = new Uint8Array(N * N * 4);
-  const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  let lastHere = null, toldLab = -1e9, clock = 0;
+  const N = PAGE.W / WOBBLE_LOOK.cell, ND = PAGE.D / WOBBLE_LOOK.cell, data = new Uint8Array(N * ND * 4); // (N texels a row, ND rows)
+  const tex = new THREE.DataTexture(data, N, ND, THREE.RGBAFormat);
   tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.colorSpace = THREE.NoColorSpace;
   U.uWobColour.value = tex;
-  let active = false, world = null, floods = [], sig = '', lifted = [], ice = new Uint8Array(N * N), shade = new Uint8Array(N * N), under = 0;
+  let active = false, world = null, floods = [], sig = '', lifted = [], ice = new Uint8Array(N * ND), shade = new Uint8Array(N * ND), under = 0;
   const FOG = new THREE.Color();
   // Glowcap Caves: the share of each cell's columns inside the cave (where your creature's light shines)
   function shadeMap() {
@@ -54,7 +56,7 @@ export function createWobbleLook(game, { materials, scene, camera }) {
   function iceMap() {
     ice.fill(0);
     if (!world?.get) return;
-    for (let x = 0; x < SIZE; x++) for (let z = 0; z < SIZE; z++) {
+    for (let x = 0; x < PAGE.W; x++) for (let z = 0; z < PAGE.D; z++) {
       const y = world.ground?.[x + z * world.W];
       if (y != null && world.get(x, y, z) === B.ICE) ice[Math.floor(x / WOBBLE_LOOK.cell) + Math.floor(z / WOBBLE_LOOK.cell) * N] = 255;
     }
@@ -64,7 +66,8 @@ export function createWobbleLook(game, { materials, scene, camera }) {
   // how coloured a texel's middle is (0..1): the Camp, cleared patches (a flood grows from 0 to its radius), cleared regions
   function paint() {
     const keys = new Set(game.beaten || []);
-    const bright = new Set(PATCHES.filter(p => p.last && keys.has(patchKey(p.id))).map(p => p.region)); // a region whose knot is cleared is all in colour
+    const bright = new Set(PATCHES.filter(p => p.last && keys.has(patchKey(p.id))).map(p => p.region));
+    bright.add('lab'); // owner 2026-12-05: the Practice Pages are in colour (the Scribble never got there): one look says it is another place // a region whose knot is cleared is all in colour
     const river = []; // the floating river is always in colour (a child must see it is water to step in)
     for (let z = RIVER_UP.z1; z <= RIVER_UP.z0; z += 4) river.push([(RIVER_UP.x0 + RIVER_UP.x1 + 1) / 2, z, 4]);
     for (const c of [...CHUTES, ...LEADS]) for (let z = Math.min(c.z0, c.z1); z <= Math.max(c.z0, c.z1); z += 4) river.push([(c.x0 + c.x1 + 1) / 2, z, 3.5]); // (Slippy Lake's chutes and leads too)
@@ -73,7 +76,7 @@ export function createWobbleLook(game, { materials, scene, camera }) {
       const f = floods.find(q => q.id === p.id);
       circles.push([p.x, p.z, WOBBLE_LOOK.cleared * (f ? Math.min(1, f.t / WOBBLE_LOOK.flood) : 1)]);
     }
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    for (let j = 0; j < ND; j++) for (let i = 0; i < N; i++) {
       const x = (i + 0.5) * WOBBLE_LOOK.cell, z = (j + 0.5) * WOBBLE_LOOK.cell;
       let v = bright.has(regionAt(x, z)) ? 1 : 0;
       for (const [cx, cz, r] of circles) if (r > 0) v = Math.max(v, Math.min(1, Math.max(0, (r - Math.hypot(x - cx, z - cz)) / 3)));
@@ -96,7 +99,7 @@ export function createWobbleLook(game, { materials, scene, camera }) {
     U.uCurlFrom.value = WOBBLE_LOOK.curlFrom;
     U.uWobJig.value = active ? WOBBLE_LOOK.jig : 0;
     U.uDraft.value.set(...WOBBLE_LOOK.draft); U.uWobSat.value = WOBBLE_LOOK.sat; U.uWobLine.value = WOBBLE_LOOK.line; U.uWobCrayon.value = WOBBLE_LOOK.crayon;
-    U.uWobSize.value.set(SIZE, SIZE);
+    U.uWobSize.value.set(PAGE.W, PAGE.D);
     if (!active) { U.uWobLight.value.w = 0; U.uWobFlash.value.w = 0; return; }
     // the light: round your creature in a fight in the dark (scribble.js), else round you; its radius = your creature's sight, its
     // colour your creature's type's
@@ -149,8 +152,13 @@ export function createWobbleLook(game, { materials, scene, camera }) {
       sky?.update(dt, camera);
       const here = game.player ? regionAt(game.player.pos.x, game.player.pos.z) : 'meadow';
       if (REGIONS[here]?.soon && !game.toldOnce?.has(`wobble-${here}`)) { game.toldOnce?.add(`wobble-${here}`); game.ui?.toast(`🧙 ${REGIONS[here].name} is still being drawn. Coming soon!`); }
+      // owner 2026-12-05: the Practice Pages (the ability places' fenced corner) say so as you walk in through a gate, at most once a minute
+      if (here !== lastHere && (here === 'lab' || lastHere === 'lab') && lastHere && (here !== 'lab' || clock - toldLab > 60)) {
+        if (here === 'lab') { toldLab = clock; game.ui?.toast?.(LAB_WORDS.in); } else game.ui?.toast?.(LAB_WORDS.out);
+      }
+      lastHere = here; clock += dt;
       const reg = REGIONS[here]?.soon ? 'meadow' : here, m = regionState(game.beaten, reg); // the region's meter (step 6): the one you are in
-      if (!game.inBattle && !game.scribble?.fighting) game.ui?.setScore?.({ text: `🎨 ${m.name} ${m.n} / ${m.of}`, done: m.n >= m.of });
+      if (!game.inBattle && !game.scribble?.fighting) game.ui?.setScore?.(REGIONS[here]?.practice ? { text: `📓 ${REGIONS[here].name}`, done: false } : { text: `🎨 ${m.name} ${m.n} / ${m.of}`, done: m.n >= m.of });
       const s = (game.beaten || []).filter(k => k.startsWith('pw:wobble:')).join();
       if (floods.length) { for (const f of floods) f.t += dt; paint(); floods = floods.filter(f => f.t < WOBBLE_LOOK.flood); }
       else if (s !== sig) paint();
@@ -185,7 +193,7 @@ export function createWobbleLook(game, { materials, scene, camera }) {
     afterRender() { for (const [o, l] of lifted) o.position.y -= l; lifted = []; },
     // ?preview: the pause screen's switch
     toggleCurl() { WOBBLE_LOOK.curl = !WOBBLE_LOOK.curl; uniforms(); return WOBBLE_LOOK.curl; },
-    colourAt(x, z) { const i = Math.floor(x / WOBBLE_LOOK.cell), j = Math.floor(z / WOBBLE_LOOK.cell); return i < 0 || j < 0 || i >= N || j >= N ? 0 : data[(i + j * N) * 4] / 255; },
+    colourAt(x, z) { const i = Math.floor(x / WOBBLE_LOOK.cell), j = Math.floor(z / WOBBLE_LOOK.cell); return i < 0 || j < 0 || i >= N || j >= ND ? 0 : data[(i + j * N) * 4] / 255; },
     info() { return { on: active, under: +under.toFixed(2), light: active ? U.uWobLight.value.toArray().map(v => +v.toFixed(2)) : null, curl: WOBBLE_LOOK.curl && active, jig: active ? WOBBLE_LOOK.jig : 0, sky: !!sky, floods: floods.length, defines: mats.map(k => !!materials[k]?.defines?.WOBBLE) }; },
   };
   return api;

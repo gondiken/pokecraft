@@ -264,7 +264,7 @@ function createWorld(seed, edits, size, opts = {}) {
   game.world = world;
   game.wobbleLook?.reset(world); // chapter 3: Wobbleland's look (the WOBBLE define only there)
   game.sketch?.reset(world); // T45: the pencil look, only in a sketch world (before the people and creatures are made: they are drawn in pencil too)
-  resolution.setHeavy(!!game.sketch?.on); applyPixelRatio(); // owner 2026-11-23: the pencil look is drawn per pixel: fewer of them
+  resolution.setHeavy(!!game.sketch?.on || !!world.realm?.look?.wobble, !game.sketch?.on); applyPixelRatio(); // owner 2026-11-23: the pencil look is drawn per pixel: fewer of them; owner 2026-12-05: Wobbleland (its look is per pixel too, and the bigger page shows more land) keeps the old ratio and steps down only while slow (plans/chapter3-main.md)
   game.player = new Player(world);
   game.creatures.setWorld(world);
   game.spawnPoint.copy(findSpawn(world));

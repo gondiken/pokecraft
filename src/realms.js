@@ -24,7 +24,7 @@ import { bubbleLand, bubbleAim, SIZE as BUBBLE_SIZE } from './bubbleland.js'; //
 import { mirrorLand, mirrorAim, SIZE as MIRROR_SIZE, ARRIVAL as MIRROR_ARRIVAL } from './mirrorland.js'; // wave 18, the Mirror Palace
 import { BUBBLE_SPAWNS } from './species.js'; // the Bubble Well
 import { wizardLand, wizardAim } from './wizardland.js'; // wave 19, the Wizard's Tower
-import { wobbleLand, wobbleAim, SIZE as WOBBLE_SIZE, CAMP as WOBBLE_CAMP, FREED_SPAWNS, freedSpawns } from './wobbleland.js'; // chapter 3, Wobbleland
+import { wobbleLand, wobbleAim, PAGE as WOBBLE_PAGE, CAMP as WOBBLE_CAMP, FREED_SPAWNS, freedSpawns } from './wobbleland.js'; // chapter 3, Wobbleland
 
 export const MAIN = 'main';
 export const REALMS = {
@@ -226,9 +226,10 @@ if (worldOpen('wizard')) REALMS.wizard = pictureRealm({ id: 'wizard', name: "Wiz
 // Chapter 3 (plans/chapter3-world.md; open for everyone since 2026-12-05, plans/chapter3-multiplayer.md): the Wizard's very first drawing,
 // under his tower. Its Paper Door (portal.js) is drawn only for the Wizard's Ally. The whole page is a
 // keep (nothing can be built: no realm edits). A lost fight rests you at Inkpot Camp (`lose: 'stay'`, world.rests).
-REALMS.wobble = pictureRealm({ id: 'wobble', locked: false /* chapter 3: its own keep rules */, name: 'Wobbleland', seedSalt: 0x30bb1e, size: [WOBBLE_SIZE, WOBBLE_SIZE], terrain: 'wobbleLand',
-  arrive: [WOBBLE_CAMP.x, WOBBLE_CAMP.z + 2], arriveYaw: 0, biome: 'wobble', entrance: 'paper', spawns: { wobble: FREED_SPAWNS, wobbleHills: [], wobbleLake: freedSpawns('lake'), wobbleCave: freedSpawns('cave'), cave: [] }, wild: { max: 8, every: 1.5 }, // (owner 2026-11-11: more creatures)
-  walk: [B.GRASS, B.SNOW, B.ICE, B.GRAVEL], crewAim: false, be: true /* chapter 3: be your creature here (being.js) */, zoneNames: { wobble: 'Wobbleland · Puddle Meadow', wobbleHills: 'Wobbleland · Bumpy Hills', wobbleLake: 'Wobbleland · Slippy Lake', wobbleCave: 'Wobbleland · Glowcap Caves' }, // B (owner 2026-11-11): riding and flying allowed
+REALMS.wobble = pictureRealm({ id: 'wobble', locked: false /* chapter 3: its own keep rules */, name: 'Wobbleland', seedSalt: 0x30bb1e, size: [WOBBLE_PAGE.W, WOBBLE_PAGE.D], terrain: 'wobbleLand',
+  version: 2, convert: { 1: [224, 224] }, // owner 2026-12-05: the page grew east and south (an opened chest's edit moves with its cell; nothing old moved)
+  arrive: [WOBBLE_CAMP.x, WOBBLE_CAMP.z + 2], arriveYaw: 0, biome: 'wobble', entrance: 'paper', spawns: { wobble: FREED_SPAWNS, wobbleHills: [], wobbleLab: [], wobbleBlank: [], wobbleLake: freedSpawns('lake'), wobbleCave: freedSpawns('cave'), cave: [] }, wild: { max: 8, every: 1.5 }, // (owner 2026-11-11: more creatures)
+  walk: [B.GRASS, B.SNOW, B.ICE, B.GRAVEL], crewAim: false, be: true /* chapter 3: be your creature here (being.js) */, zoneNames: { wobble: 'Wobbleland · Puddle Meadow', wobbleHills: 'Wobbleland · Bumpy Hills', wobbleLab: 'Wobbleland · Practice Pages', wobbleBlank: 'Wobbleland · Blank Page', wobbleLake: 'Wobbleland · Slippy Lake', wobbleCave: 'Wobbleland · Glowcap Caves' }, // B (owner 2026-11-11): riding and flying allowed
   look: { sky: 0xfff3c4, fog: [60, 190], time: null, weather: false, light: 1, still: true, stars: false, wobble: true },
   clock: '🖍️ Wobbleland', travelText: 'Down the paper stairs...', travelIcon: '🖍️', enterText: "Welcome to Wobbleland, the Wizard's very first drawing!",
   arriveHint: 'Grey means the Scribble. Win, and the colour comes back!', doorName: 'Way back', doorVerb: 'go back up to the Wizard', doorAction: 'Up!',

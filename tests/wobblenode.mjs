@@ -15,7 +15,7 @@ export async function wobbleEnv() {
   const { B, isSolid } = await import('../src/blocks.js');
   const L = await import('../src/wobbleland.js');
   const { Player } = await import('../src/player.js');
-  const W = L.SIZE, D = L.SIZE, H = 48;
+  const W = L.PAGE.W, D = L.PAGE.D, H = 48;
   const w = { W, D, H, data: new Uint8Array(W * D * H), ground: new Uint8Array(W * D), index: (x, y, z) => x + W * (z + D * y),
     inBounds: (x, y, z) => x >= 0 && z >= 0 && y >= 0 && x < W && z < D && y < H, gravity: 1 };
   w.get = (x, y, z) => (w.inBounds(x, y, z) ? w.data[w.index(x, y, z)] : B.AIR);

@@ -33,7 +33,7 @@
 //   caveipad: the same on an emulated iPad: the joystick into the dark, a fight in the dark (readable on a small screen: a screenshot)
 //   cavebots: tests/wobblebots.mjs runCave: every cave patch with the glowing, the neutral and the owner's team (mashing under a quarter with
 //           the neutral team, skilled wins with all three; the person bot's numbers, the light alone, the dark's cost reported)
-//   WOBBLE_ONLY=land|ride|hops|bugs|springs|river|door|look|patches|loop|ipad|knot|ice|lake|lakeipad|lakebots|cave|caveipad|cavebots      screenshots: tests/screenshots/wobble-*.png
+//   WOBBLE_ONLY=page|land|ride|hops|bugs|springs|river|door|look|patches|loop|ipad|knot|ice|lake|lakeipad|lakebots|cave|caveipad|cavebots      screenshots: tests/screenshots/wobble-*.png
 import path from 'node:path';
 import { devices } from 'playwright';
 import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
@@ -63,7 +63,43 @@ export default async function ({ browser, base, t }) {
   if (want('land')) {
     const { checkWobble } = await import('../wobblecheck.mjs');
     const r = await checkWobble();
-    t.ok(!r.problems.length, `Wobbleland: every patch reachable from the Camp, rings walkable (${r.out.rings.map(q => `${q.id}: ${q.walk} %${q.wet ? ` ${q.wet} wet` : ''}`).join(', ')}), no overlap, the wall closes Bumpy Hills (${r.out.hills} cells behind it) ${r.problems.slice(0, 4).join('; ')}`);
+    t.ok(!r.problems.length, `Wobbleland: every patch reachable from the Camp, rings walkable (${r.out.rings.map(q => `${q.id}: ${q.walk} %${q.wet ? ` ${q.wet} wet` : ''}`).join(', ')}), no overlap, every gate of the Practice Pages a way through, the first page unchanged (hash ${r.out.oldHash}) ${r.problems.slice(0, 4).join('; ')}`);
+  }
+
+  // Owner 2026-12-05 (plans/chapter3-main.md): the page grew east and south (352 x 304, the first 224 x 224 unchanged: wobblecheck's hash),
+  // and the ability places are the Practice Pages, a fenced corner in colour with gates. Real keys walk through the meadow's gate and back.
+  if (want('page')) {
+    const page = await openGame(browser, base, {});
+    await newGame(page, 0);
+    await intoWobble(page);
+    const info = await page.evaluate(async () => {
+      const g = window.pokecraft, L = await import('/src/wobbleland.js'), w = g.world, G = L.GATES.find(q => q.id === 'meadow'), gy = w.ground[G.x + G.z * w.W];
+      window.__toasts = []; const t0 = g.ui.toast.bind(g.ui); g.ui.toast = (m, ...a) => { window.__toasts.push(String(m)); return t0(m, ...a); };
+      let fence = 0; for (let x = G.x - 22; x <= G.x + 22; x++) if (x < G.x - 1 || x > G.x + 1) fence += w.get(x, w.ground[x + 133 * w.W] + 1, 133) ? 1 : 0;
+      return { W: w.W, D: w.D, paper: w.get(300, L.BASE, 290) === (await import('/src/blocks.js')).B.DO_PAPER, gateOpen: [0, 1, 2].every(k => !w.get(G.x - 1 + k, gy + 1, G.z) && !w.get(G.x - 1 + k, gy + 2, G.z)), arch: !!w.get(G.x, gy + 5, G.z), fence,
+        lab: g.wobbleLook.colourAt(100, 60), blank: g.wobbleLook.colourAt(300, 290), nav: g.nav.rows().some(r => r.dest.id === 'wobbleLab'), zone: w.realm.zoneNames.wobbleLab };
+    });
+    const res = await page.evaluate(async () => { const { Resolution } = await import('/src/resolution.js'); const r = new Resolution(); r.setHeavy(true, true); const a = r.ratio(2, true); for (let i = 0; i < 120; i++) r.tick(1 / 20, 2, true); const b = r.ratio(2, true); for (let i = 0; i < 2000; i++) r.tick(1 / 60, 2, true); return { game: window.pokecraft.resolution.info(), start: a, slow: b, fast: r.ratio(2, true) }; });
+    t.ok(res.game.heavy && res.game.full && res.start === 1.5 && res.slow < 1.5 && res.fast === 1.5, `Wobbleland's pixels: the old ratio on an iPad (1.5), fewer only while it is slow, back when fast (${JSON.stringify(res)})`);
+    t.ok(info.W === 352 && info.D === 304 && info.paper && info.gateOpen && info.arch && info.fence > 38 && info.lab > 0.9 && info.blank < 0.1 && info.nav, `the page is 352 x 304 (the new land a blank page), the Practice Pages are fenced (${info.fence} of 42 cells round the meadow gate) with an open gate under its arch, in colour, a "Where to go" row (${JSON.stringify(info)})`);
+    // walk north through the gate with W: the toast and the chip say where you are; back south: "Back in Wobbleland"
+    await page.evaluate(() => { const g = window.pokecraft; g.player.pos.set(129.5, 11, 139.5); g.player.vel.set(0, 0, 0); g.player.yaw = 0; g.player.pitch = -0.1; });
+    await frames(page, 4);
+    await page.keyboard.down('w'); await waitFor(page, () => window.pokecraft.player.pos.z < 128, null, 60000).catch(() => {}); await page.keyboard.up('w');
+    await frames(page, 6);
+    const inside = await page.evaluate(() => ({ z: +window.pokecraft.player.pos.z.toFixed(1), toasts: window.__toasts.slice(), chip: document.getElementById('score-chip')?.textContent }));
+    t.ok(inside.z < 128 && inside.toasts.some(m => /Practice Pages/.test(m)) && /Practice Pages/.test(inside.chip), `real keys: W walks through the meadow's gate into the Practice Pages; the toast and the chip say so (${JSON.stringify(inside)})`);
+    await page.evaluate(() => { const g = window.pokecraft; g.player.yaw = Math.PI; g.player.pitch = -0.05; });
+    await page.keyboard.down('w'); await waitFor(page, () => window.pokecraft.player.pos.z > 138, null, 60000).catch(() => {}); await page.keyboard.up('w');
+    await frames(page, 6);
+    const out = await page.evaluate(() => ({ z: +window.pokecraft.player.pos.z.toFixed(1), toasts: window.__toasts.slice(), chip: document.getElementById('score-chip')?.textContent }));
+    t.ok(out.z > 138 && out.toasts.some(m => /Back in Wobbleland/.test(m)) && /Puddle Meadow/.test(out.chip), `back out through the gate: "Back in Wobbleland", the meadow's meter again (${JSON.stringify(out)})`);
+    await page.evaluate(() => { const g = window.pokecraft; g.player.pos.set(129.5, 11, 146.5); g.player.yaw = 0; g.player.pitch = 0.05; });
+    await frames(page, 8); await shot(page, 'wobble-page-gate.png');
+    await page.evaluate(() => { const g = window.pokecraft; g.player.pos.set(214.5, 24, 60.5); g.player.yaw = -Math.PI / 2; g.player.pitch = -0.25; g.player.vel.set(0, 0, 0); g.player.flying = true; });
+    await frames(page, 8); await shot(page, 'wobble-page-blank.png');
+    t.ok(!page.errors?.length, `no page errors (${(page.errors || []).slice(0, 3).join(' | ')})`);
+    await page.context().close();
   }
 
   if (want('ice')) {
@@ -688,7 +724,7 @@ export default async function ({ browser, base, t }) {
     const perf0 = await page.evaluate(() => { const g = window.pokecraft, r = g.renderer; let ms = 0; for (let i = 0; i < 3; i++) { const t0 = performance.now(); r.render(g.scene, g.camera); ms += performance.now() - t0; } return { calls: r.info.render.calls, ms: Math.round(ms / 3) }; });
     await shot(page, 'wobble-look-flat.png');
     console.log(`  draw calls / software frame time: curl on ${perf.calls} / ${perf.ms} ms, off ${perf0.calls} / ${perf0.ms} ms`);
-    t.ok(perf.calls < 400, `draw calls in Wobbleland: ${perf.calls} (curl on), ${perf0.calls} (off)`);
+    t.ok(perf.calls < 410, `draw calls in Wobbleland (owner 2026-12-05: 399 before the page grew, a few chunks of the new land now in view; under 410): ${perf.calls} (curl on), ${perf0.calls} (off)`);
     await page.evaluate(() => window.pokecraft.wobbleLook.toggleCurl());
     // the Scribble's grey and the flood: patch 1 cleared, its colour floods out
     const grey = await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'), p = L.patchOf(1); return { patch: g.wobbleLook.colourAt(p.x, p.z), camp: g.wobbleLook.colourAt(L.CAMP.x, L.CAMP.z) }; });

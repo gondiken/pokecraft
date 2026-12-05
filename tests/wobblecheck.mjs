@@ -15,12 +15,12 @@ export async function checkWobble() {
   const { B } = await import('../src/blocks.js');
   const L = await import('../src/wobbleland.js');
   const { groundOf } = await import('../src/scribblefight.js');
-  const W = L.SIZE, D = L.SIZE, H = 48;
+  const W = L.PAGE.W, D = L.PAGE.D, H = 48;
   const w = { W, D, H, data: new Uint8Array(W * D * H), ground: new Uint8Array(W * D), index: (x, y, z) => x + W * (z + D * y),
     inBounds: (x, y, z) => x >= 0 && z >= 0 && y >= 0 && x < W && z < D && y < H };
   w.get = (x, y, z) => (w.inBounds(x, y, z) ? w.data[w.index(x, y, z)] : B.AIR);
   L.wobbleLand(w, { id: 'wobble', size: [W, D] });
-  const G = groundOf(w), problems = [], out = { rings: [] };
+  const G = groundOf(w), G0 = G, problems = [], out = { rings: [] };
   // a walk over cells (x, z, y = where you stand): the fight's stand rule (one block up, any drop up to 14)
   const key = (x, z, y) => `${x},${z},${y}`;
   function walk(x0, z0, y0, inside = () => true) {
@@ -80,9 +80,22 @@ export async function checkWobble() {
   // every region can be walked into from the Camp (no walls), and the lake is about as big as the meadow
   out.regions = {};
   for (const k of from.keys()) { const [x, z] = k.split(',').map(Number), r = L.regionAt(x, z); out.regions[r] = (out.regions[r] || 0) + 1; }
-  for (const r of Object.keys(L.REGIONS)) if (!(out.regions[r] > 1000)) problems.push(`region ${r}: only ${out.regions[r] || 0} cells can be walked from the Camp`);
+  const drawn = new Set(); for (let x = 0; x < W; x += 4) for (let z = 0; z < D; z += 4) drawn.add(L.regionAt(x, z)); // (a region not on the page yet, e.g. Bumpy Hills, is skipped)
+  for (const r of Object.keys(L.REGIONS).filter(k => drawn.has(k))) if (!(out.regions[r] > 1000)) problems.push(`region ${r}: only ${out.regions[r] || 0} cells can be walked from the Camp`);
   if (out.regions.lake < out.regions.meadow * 0.8) problems.push(`Slippy Lake (${out.regions.lake} cells) is much smaller than Puddle Meadow (${out.regions.meadow})`);
   if (out.regions.cave < out.regions.meadow * 0.8) problems.push(`Glowcap Caves (${out.regions.cave} cells) is much smaller than Puddle Meadow (${out.regions.meadow})`);
+  // Owner 2026-12-05 (plans/chapter3-main.md): the page grew east and south; the first 224 x 224 is block for block what it was, but for
+  // the Practice Pages' fence and gates (hash of the old page measured with the generator before the growth, those cells left out)
+  { let h = 2166136261; for (let x = 0; x < L.SIZE; x++) for (let z = 0; z < L.SIZE; z++) { if (L.onFence(x, z) || L.GATES.some(G => Math.abs(G.x - x) <= 2 && Math.abs(G.z - z) <= 2)) continue; for (let y = 0; y < H; y++) h = Math.imul(h ^ w.get(x, y, z), 16777619) >>> 0; }
+    out.oldHash = h; if (h !== 3695211169) problems.push(`the first page changed (hash ${h}): only the Practice Pages' fence may differ`); }
+  // every gate is a way through: walkable on both sides from the Camp
+  for (const G of L.GATES) for (const s of [-2, 2]) { const k = `${G.x + G.out[0] * s},${G.z + G.out[1] * s}`; if (!from.has(k)) problems.push(`gate ${G.id}: ${k} cannot be walked from the Camp`); }
+  // and a straight walk through it: 4 in from outside, then 12 into the Practice Pages, across its whole width (no place's wall behind it)
+  for (const G of L.GATES) for (const d of [-1, 0, 1]) {
+    const [dx, dz] = G.out, x0 = G.x + (dx ? 0 : d), z0 = G.z + (dz ? 0 : d);
+    let y = w.ground[(x0 + dx * 4) + (z0 + dz * 4) * W] + 1;
+    for (let s = -4; s <= 12; s++) { const ny = G0.stand(x0 - dx * s + 0.5, z0 - dz * s + 0.5, y); if (ny == null) { problems.push(`gate ${G.id}: a straight walk in stops ${s} blocks in`); break; } y = ny; }
+  }
   // Glowcap Caves: the skylights are lit (no roof), the dark river is water all the way, its banks walkable, the big mushrooms' chests
   // out of a plain jump's reach (only their Bounce Block gets you up)
   for (const c of L.SKYLIGHTS) if (L.darkIn({ x: c.x + 0.5, y: L.BASE + 1, z: c.z + 0.5 })) problems.push(`the skylight at ${c.x}, ${c.z} is dark`);
@@ -141,12 +154,30 @@ export async function checkWobble() {
     out.kid = { order, steps, stuck, at: [x, z, y].map(v => +v.toFixed(1)) };
     if (order.length < L.PATCHES.length) problems.push(`the arrow-following kid reached only patches ${order.join(', ')} (${stuck} stuck steps)`);
   }
+  // owner 2026-12-05: the same kid starting deep in the Practice Pages (anywhere a place left room) follows the arrow out through a gate
+  out.labKids = [];
+  for (const [sx, sz] of [[112, 60], [30, 40], [200, 20], [100, 110], [150, 85], [210, 66]]) {
+    const y0 = from.get(`${sx},${sz}`);
+    if (y0 == null) { problems.push(`the Practice Pages' start ${sx}, ${sz} cannot be walked from the Camp`); continue; }
+    let x = sx + 0.5, z = sz + 0.5, y = y0, steps = 0;
+    while (L.inLab(Math.floor(x), Math.floor(z)) && steps < 4000) {
+      const aim = L.wobbleAim(w, { x, y, z }, { beaten: [] }), dx = aim.x - x, dz = aim.z - z, d = Math.hypot(dx, dz) || 1;
+      for (const turn of [0, 0.6, -0.6, 1.2, -1.2]) {
+        const c = Math.cos(turn), sn = Math.sin(turn), nx = x + (dx * c - dz * sn) / d * 0.3, nz = z + (dz * c + dx * sn) / d * 0.3, ny = G.stand(nx, nz, y, 1.25);
+        if (ny != null) { x = nx; z = nz; y = ny; break; }
+      }
+      steps++;
+    }
+    out.labKids.push(`${sx},${sz}: ${steps}`);
+    if (L.inLab(Math.floor(x), Math.floor(z))) problems.push(`the kid starting at ${sx}, ${sz} in the Practice Pages never got out (ends at ${x.toFixed(1)}, ${z.toFixed(1)})`);
+  }
   return { problems, out, w };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const r = await checkWobble();
   console.log(`the arrow-following kid: patches in the order ${r.out.kid.order.join(', ')} in ${r.out.kid.steps} steps of 0.3 (${r.out.kid.stuck} stuck, ends at ${r.out.kid.at})`);
+  console.log(`out of the Practice Pages by the arrow (steps): ${r.out.labKids.join('; ')}`);
   console.log(`reachable from the Camp: ${r.out.reach} cells (${Object.entries(r.out.regions).map(([k, v]) => `${k} ${v}`).join(', ')})`);
   for (const q of r.out.rings) console.log(`patch ${q.id}: ring ${q.walk} % walkable, ${q.wet} wet cells${q.ice != null ? `, ${q.ice} % ice` : ''}${q.dark != null ? `, ${q.dark} % dark` : ''}`);
   for (const p of r.problems) console.log('PROBLEM', p);

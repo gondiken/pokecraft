@@ -7,7 +7,7 @@
 //   A2 scribble bugs (scribblebugs.js, pure rules): four round every patch not cleared yet; walk into one and it pops into colour.
 import * as THREE from 'three';
 import { sound } from './sound.js';
-import { PATCHES, CAMP_POT, patchKey, heightAt, FLOATERS, RIVER_UP, riverY, inCave, FLY_CEILING, SIZE } from './wobbleland.js';
+import { PATCHES, CAMP_POT, patchKey, heightAt, FLOATERS, RIVER_UP, riverY, inCave, FLY_CEILING, PAGE } from './wobbleland.js';
 import { BugField, bugsFor } from './scribblebugs.js';
 import { curlLift } from './wobblelook.js';
 import { SkidMarks } from './skidmarks.js'; // Slippy Lake
@@ -1972,11 +1972,11 @@ class CloudLayer extends Piece {
     super(scene);
     if (!this.s.world.flyCeiling) return;
     this.puffs = []; this.hidden = new Set();
-    const n = 110, per = 4, geo = new THREE.SphereGeometry(1, 12, 8), mat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xe8eef6, emissiveIntensity: 0.55 });
+    const n = Math.round(110 * PAGE.W * PAGE.D / (224 * 224)), per = 4, geo = new THREE.SphereGeometry(1, 12, 8), mat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xe8eef6, emissiveIntensity: 0.55 });
     const mesh = new THREE.InstancedMesh(geo, mat, n * per), d = new THREE.Object3D(), y = this.s.world.flyCeiling + 2.6; // (puffy cotton just over where wings stop)
     for (let i = 0; i < n; i++) {
       const h = (a, b) => ((Math.sin(i * a + b) * 43758.5453) % 1 + 1) % 1;
-      const cx = h(12.9, 1) * SIZE, cz = h(78.2, 3) * SIZE, big = 2.2 + h(5.7, 2) * 2.4;
+      const cx = h(12.9, 1) * PAGE.W, cz = h(78.2, 3) * PAGE.D, big = 2.2 + h(5.7, 2) * 2.4;
       for (let k = 0; k < per; k++) {
         const g = (a) => ((Math.sin(i * 31.7 + k * a) * 9187.13) % 1 + 1) % 1;
         d.position.set(cx + (g(1.3) - 0.5) * big * 2.4, y + g(2.9) * 0.8, cz + (g(4.1) - 0.5) * big * 1.6);

@@ -48,7 +48,7 @@ const PROFILES = {
 };
 
 const { server, base } = await serve();
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--js-flags=--expose-gc', '--enable-precise-memory-info'] });
+const browser = await chromium.launch({ executablePath: process.env.PC_CHROMIUM || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--js-flags=--expose-gc', '--enable-precise-memory-info'] });
 
 async function measure(profile) {
   const page = await openGame(browser, base, { contextOptions: PROFILES[profile], setup: seedSave(SAVE) });

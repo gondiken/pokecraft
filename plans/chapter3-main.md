@@ -1,0 +1,124 @@
+# Chapter 3's main game: the Practice Pages, the bigger page, and regions as journeys (owner 2026-12-05)
+
+Owner 2026-12-05: "it's time to start building the actual chapter 3, with the new areas, spaces, etc. the test games area is like the lab
+part of half life portal games, where we learned practicing. maybe we can move areas a bit around to keep that space separate, so that
+the ice area, the cave, etc that we already did are clearly part of the main game. and part of the main game should expand now with the
+new areas that'll be uniquely challenging that'd be managed with the different abilities of creatures".
+
+Read with: `plans/chapter3-abilities-build.md` section 10 (what we learned per ability: **skill, not one press**; the game matches the
+ability's meaning; conditional, not everywhere; show, don't map; one aim rule) and `plans/chapter3-world.md` (Wobbleland, the patches,
+the fight, places that change a fight).
+
+## 0. Decided with the owner (2026-12-05)
+
+| Question | Decision |
+| --- | --- |
+| Where do the ability places go? | **A fenced corner of Wobbleland** (not a page of their own) |
+| How does the main game grow? | "**Fit as much as possible in Wobbleland**, and I'm also ok to grow Wobbleland unless the performance in the tablet suffers. You can use sky / caves if it opens up more space, but ultimately, if the iPad will struggle, that's the most important restriction and then yes, we should do new pages (hopefully each holding at least a few areas)" |
+| What is a new region's challenge? | **A mixed journey**: a route that needs 3-5 different abilities in a row, so you swap creatures on the way and plan your team of three; plus its scribble patches |
+
+## 1. Built this session
+
+### The map now (x east, z south; one character = 16 blocks)
+
+```
+ x 0                       224                     352
+ z 0 +------------------------+-----------------------+
+     | PRACTICE PAGES (lab)   |                       |
+     |  every ability place   |                       |
+  72 |=====+..............+===|   BLANK PAGE          |
+     | Slip|  (lab middle) |Glow|   (new land: the     |
+ 134 | -py |===gate===gate=|cap |    regions to come)  |
+     | Lake|  Puddle Meadow|Caves                     |
+     |     |  Inkpot Camp  |    |                      |
+ 224 +-----+---------------+----+                      |
+     |   BLANK PAGE (new land)                         |
+ 304 +-------------------------------------------------+
+```
+
+- **The page grew** from 224 x 224 to **352 x 304** (`wobbleland.js` `PAGE`), east and south only, so **no old block moved**:
+  `tests/wobblecheck.mjs` hashes the first 224 x 224 against the generator before the growth (fence and gate cells left out). Every old
+  place keeps its coordinates (they are pinned to `SIZE` = 224, the first page). The realm is **version 2** with `convert: { 1: [224, 224] }`,
+  so an opened chest stays open and a saved spot stays where it was.
+- **The new land is a Blank Page**: flat, the Sketchbook's ruled paper (`B.DO_PAPER`), region `blank` ("still being drawn" once).
+- **The Practice Pages** (region `lab`): exactly the old "Bumpy Hills" cells, i.e. the north band (z 0..71) and the middle between the lake
+  and the caves (x 62..163, z 72..133): every ability skill place (Drip Tower, Sluice Gate, Burrow Run, Goat Lane, Glass Maze, ...).
+  - **In colour** (`wobblelook.js`: `bright.add('lab')`): the Scribble never got there, so one look says it is another place.
+  - **Fenced** (`practiceFence`): white paper pickets two high, a log post every six, built last and only into air (a place on the line
+    keeps its blocks). **Eight gates** (`GATES`) under rainbow arches, each with a clear straight walk 12 in and 4 out (checked).
+  - Walking in: "📓 The Practice Pages! Try your creatures' abilities here." (at most once a minute), out: "🖍️ Back in Wobbleland."; the
+    chip says 📓 Practice Pages there; "Where to go" has a 📓 row to the nearest gate.
+  - **The guide arrow never points into the fence** (`aroundLab`): inside, it follows a flow field from the gates over the walkable cells
+    (`labFlow`, round the places' buildings) and goes straight through the gate you stand on; outside, if the straight way crosses the
+    Practice Pages it goes round an outer corner. Checked: the arrow-following kid still clears all 20 patches with 0 stuck steps, and
+    kids starting at six spots deep inside get out by the arrow alone.
+- **Left in the main game on purpose** (the owner 2026-11-29: "one rule per ability, the same everywhere"): the small natural spots that sit in
+  the meadow, the lake and the caves (mounds 5-6, pencil house 2, ice huts 1-2, cloud 4) and **Mossback and the Ink Marsh** on the Glowcap
+  hill: they are the world, not the lab. The wizard's line after the caves now says he is drawing more land east and south.
+
+### Performance (`node tests/perf.mjs 1 --realm=wobble`, software WebGL, same machine; compare runs, not absolute numbers)
+
+| | main world 288 x 368 | Wobbleland before (224 x 224) | Wobbleland now (352 x 304) |
+| --- | --- | --- | --- |
+| generate + mesh (desktop / iPad profile) | 985 / 1046 ms | 387 / 442 ms | 594 / 600 ms |
+| enter (desktop / iPad) | | 651 / 805 ms | 857 / 1169 ms |
+| chunks / vertices / GPU | 414 / 1.69 M / 61 MB | 196 / 0.58 M / 21 MB | 418 / 0.83 M / 30 MB |
+| fps at the arrival (desktop / iPad) | 19.7 / 11.4 | 19.6 / 9.0 | 14.2 / 6.9 |
+
+**What it showed:** load and memory grew as expected and stay well under the main world. **The frame rate at the arrival fell by about a
+quarter** (desktop 19.6 -> 14.2, iPad profile 9.0 -> 6.9): the probe looks south from the Camp, where there was sky past the page's edge
+and is now land, drawn by the wobble shader (per pixel). Any land there costs the same, so it is the price of growing, not of the blank
+page itself. **The guard (built):** `resolution.js` now also covers Wobbleland in a `full` mode: it keeps the old pixel ratio and draws fewer
+pixels only while the frames are slow (under 38 fps for 1.2 s, down x0.85 to 0.6; back up over 56 fps), so a fast iPad sees no change and
+a struggling one stays playable (the Sketchbook's fix of 2026-11-23). The look spec's draw-call budget went from 400 to 410 (399 -> 403: a few
+chunks of new land at the view's edges). **To try on the real iPad:** walk south of the Camp and look round; if it feels slow, say so: the
+next step is a nearer fog in Wobbleland (fewer far chunks), then new pages.
+
+Frame cost depends on how far you see (the fog, `World.cull`), not on how big the map is; a bigger page costs load time and memory. The
+main world, which the iPad already runs, is the yardstick: **Wobbleland stays at or under the main world's area** (352 x 304 = 107 k
+columns, the main world 106 k). Wobbleland's frames already cost more than the main world's (the wobble shader), so every new region
+gets its own `perf.mjs` probe, and if the iPad struggles the next regions go on a new page (the owner's rule).
+
+## 2. A region is a journey (the rules)
+
+1. **One look, one line.** Each step of the way shows what it wants (a cliff, a river, a grumpy goat at a gate); the Needs card appears
+   only after real tries, with "🔍 Find one".
+2. **Each step = one ability with skill** (timing, aim, movement or reading), never one press. Reuse each ability's ONE rule (things.js,
+   the Runs); a step is a new arrangement, not a new rule.
+3. **3-5 abilities per region, over at least two creatures**: you plan your three at the Camp (the box's Filter by ability) and swap on
+   the way (F). A step may take one of two abilities only when both fit its meaning (a high ledge: Climb or Fly), never "any".
+4. **No shortcut** (easy to understand, hard to master): fliers stop at the cloud ceiling (`FLY_CEILING` 26) and under overhangs and roofs,
+   nobody builds in Wobbleland, the naive way (run straight, mash the button, fly over) fails; bots prove it, like every skill place.
+5. **A miss is never a fail**: a soft puff back to the step's start; the region keeps the steps you did (a `pw:wobble:<region>:<step>` key).
+6. **The Scribble is on the way**: the region's patches stand along the route, its knot (with its Grumble) at the end; the region's
+   ground twists the fights (chapter3-world.md section 6).
+7. **Levels and kind help** through `wayshelp.js` (each step's own clock) from the start.
+8. **Fun for two**: a friend can do a step alongside (each their own step, like the Practice Pages today); later, steps that need two.
+
+## 3. The regions (proposal for the owner)
+
+The space: east x 224..351 (all of z), south x 0..223 (z 224..303), the sky over them up to the cloud ceiling, and caves inside hills (as
+Glowcap: a hill raised to 20 with the cave down in it; the world is 48 high, the ground at 10).
+
+| Region | Where | The look | The journey (each step one ability) | The fight's twist |
+| --- | --- | --- | --- | --- |
+| **Bumpy Hills** | east, beside the Glowcap hill (x 224..351, z 150..303) | big bulgy hills, deep drops, a waterfall | **Climb** a cliff under an overhang (fliers bump the overhang) -> **Dig** through a landslide that falls back in -> **Push** a rolling boulder into a gap to stop the boulders racing down a valley -> **Zap** a fan to ride its wind up a ridge (or **Fly** a gusty gap) | high ground: a stomp reaches only its own height; Sky / Drake creatures hop two blocks |
+| **Smudge Shore** | south of the Camp and the lake (x 0..223, z 224..303) | a beach where the Scribble's ink leaks into the sea; a lighthouse | **Freeze** ink waves into stepping stones in time -> **Swim** under a pier through the dark (**Glow** lights it) -> **Pass through** a smudged sea wall -> **Heal** the lighthouse keeper before the ink takes your team (the Ink Marsh's meter) | wet sand: slow; Water creatures swim at full speed in the shallows |
+| **Clockwork Toytown** | north-east (x 224..351, z 0..150) | a wobbly toy town the Scribble wound up wrong: tin houses, a tram, wind-up guards | **Sneak** past wind-up guards in the streets -> **Zap** the tram's coil and ride it -> **Rewind** a toppling bridge of blocks -> **Lift** the last cog through a window into the clock -> **Charm** the grumpy gatekeeper | moving floors (conveyors carry everyone; Metal / Electric creatures grip) |
+| **Windy Heights** | the sky over the east (floating isles above the clouds) | cotton isles on strings, a weather vane | reached by **Climb** (a crag) or a **Zap** fan; **Sense** hidden cloud steps -> **Sprint** tumbling cloud bridges -> **Lift** a weathervane round to turn the wind -> **Fly** with the wind | gusts push everyone; heavy creatures (Rock, Metal) stand firm |
+| **The Big Knot** | the far south-east corner | the Scribble itself on the skyline, a huge tangle | the last journey: one step from every region, in a new order, and the Scribble's end (chapter 3's story: finishing its drawing) | all twists in turn |
+
+## 4. Build order (each one session; each with naive / skilled bots, real keys, an iPad run and a perf probe)
+
+1. **Done:** the bigger page, the Practice Pages, the arrow round them, perf measured.
+2. **Bumpy Hills** (it was always next; its abilities are the owner's "certain" ones): terrain on the new land, the four steps, 6 patches and
+   its knot, the guide along the route, perf probe there.
+3. Smudge Shore, 4. Clockwork Toytown, 5. Windy Heights (only if the sky's draw calls allow it on the iPad), 6. The Big Knot.
+Leaks into our world, flags, eggs and the workshop (STORY.md) come with or after these; they are separate plans.
+
+## 5. Questions for the owner
+
+1. Are these four regions and the Big Knot the right flavour? Any to swap, or an idea of the son's to put in?
+2. Bumpy Hills first?
+3. Should a region's knot wait until its journey is done (like a Boss's crew), or can a child fight it any time?
+4. The Practice Pages stay open from the start (to practise), and their chests stay. OK?
