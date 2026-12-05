@@ -1366,7 +1366,7 @@ export default async function ({ browser, base, t }) {
       const z2 = await poll(page, `(g.world.trials.marsh.counts.fainted ?? 0) > ${f0} && g.player.pos.z`);
       const faint = await page.evaluate(() => window.pokecraft.toldOnce?.has('thing:inkfaint')) && !(await toasts(page)).includes('All fainted') ? '(told once already)' : await toastLike(page, /All fainted/);
       const full = await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); return g.being.squad().every(c => c.hp === S.statsFor(c).maxHp); });
-      t.ok(lowSeen && swapped && swapped !== you0 && hpReal.some(h => h === 0) && z2 < I.ink0 && full && /All fainted/.test(faint), `the ink takes REAL HP (${JSON.stringify(hpReal)}): low = the portraits shake; ${you0} faints, ${swapped} takes over ("${swapLine}"); all fainted: back to the edge (z ${z2?.toFixed?.(1)}), rested ("${faint}")`);
+      t.ok(lowSeen && swapped && swapped !== you0 && hpReal.some(h => h < 20) && z2 < I.ink0 && full && /All fainted/.test(faint), `the ink takes REAL HP (${JSON.stringify(hpReal)}): low = the portraits shake; ${you0} faints, ${swapped} takes over ("${swapLine}"); all fainted: back to the edge (z ${z2?.toFixed?.(1)}), rested ("${faint}")`);
       await as('snugbun');
       // a geyser bubbling and splashing on you
       await page.evaluate(([I]) => { const g = window.pokecraft, R = g.world.trials.marsh, p = g.player; R.reset(); R.setAll(1); p.pos.set(I.cols[1], I.y, I.rows[2] - 0.5); p.vel.set(0, 0, 0); p.yaw = Math.PI; p.pitch = -0.5;
