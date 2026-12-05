@@ -1,6 +1,6 @@
 // Chapter 3's world, Wobbleland (plans/chapter3-world.md, ?preview only):
 //   land:   the terrain in Node (tests/wobblecheck.mjs): every patch reachable from Inkpot Camp, rings walkable, the wall closes the rest
-//   door:   the Paper Door on the Wizard's island: none without being his Ally, none without ?preview; the Ally steps in (the game's own use),
+//   door:   the Paper Door on the Wizard's island: none without being his Ally; owner 2026-12-05: open without ?preview too; the Ally steps in (the game's own use),
 //           arrives at the Camp, reloads inside, walks back up through the way back with real keys, and a following guest is let in
 //   look:   the curl (one switch), the first-draft colours, grey where the Scribble is and the colour flood; the main world draws the same
 //           frame byte for byte before and after a trip (the WOBBLE define only exists in Wobbleland); draw calls and frame time
@@ -713,13 +713,14 @@ export default async function ({ browser, base, t }) {
   }
 
   if (want('door')) {
-    // without ?preview: no realm, no door, even for the Ally
+    // owner 2026-12-05: open for everyone: without ?preview the Ally has the realm and the door too
     {
       const page = await openGame(browser, base);
       await newGame(page, 0);
       await intoSwirl(page);
+      await waitFor(page, () => window.pokecraft.portal.info?.()?.paper, null, 30000).catch(() => {});
       const r = await page.evaluate(async () => { const g = window.pokecraft, R = await import('/src/realms.js'), { paperDoor } = await import('/src/wobbleland.js'), c = paperDoor(g.world).cells[0]; return { realm: !!R.REALMS.wobble, block: g.world.get(...c), paper: g.portal.info?.()?.paper }; });
-      t.ok(!r.realm && r.block !== 129 && !r.paper, `without ?preview: no Wobbleland and no Paper Door, even for the Wizard's Ally (${JSON.stringify(r)})`);
+      t.ok(r.realm && r.paper, `without ?preview: Wobbleland and the Paper Door are there for the Wizard's Ally (${JSON.stringify(r)})`);
       await page.context().close();
     }
     const page = await openGame(browser, base, { query: '?preview' });

@@ -35,19 +35,44 @@ export function swapTo(need, from, n) {
 }
 
 // The hint comes only after trying (owner 2026-11-14: "doesn't give any chance to the player to think 'oh wait I have a climber'"):
-// no badge and no card at first. A try = walking into the place's box without what it needs, or every `every` s spent in it; after
-// `tries` tries its card shows (the badge, who has it) and Swap goes straight to one that can. Abilities need no button: you fly with
+// no badge and no card at first. Owner 2026-12-05 ("too many of these warnings ... the rule for showing these should be stricter"): a try
+// is now a REAL try only: walking into the place from at least `away` blocks outside it (hovering at its edge counts once), or pressing
+// the big button / tapping there (at most one a `gap` s: mashing is one try). Time spent in it no longer counts. After `tries` tries its
+// card shows (small; it folds to the badge after `fold` s) and Swap goes straight to one that can. Abilities need no button: you fly with
 // Jump (like riding), climb by walking into a wall, dive by looking down.
-export const HINT = { tries: 3, every: 8 };
+export const HINT = { tries: 3, away: 4, gap: 2, fold: 6 };
+// how far pos is outside a place's box (0 inside)
+export function boxDist(b, pos) {
+  const d = (v, a, z) => (v < a ? a - v : v > z + 1 ? v - z - 1 : 0);
+  return Math.hypot(d(pos.x, b.x0, b.x1), d(pos.y, b.y0, b.y1), d(pos.z, b.z0, b.z1));
+}
 export class NeedHints {
-  constructor() { this.n = new Map(); this.in = null; this.t = 0; }
-  // place = where you are now (or null), has = you can do what it needs. -> how many tries at it so far
-  step(place, has, dt) {
+  constructor() { this.n = new Map(); this.in = null; this.armed = new Set(); this.pressAt = new Map(); this.t = 0; this.since = 0; }
+  add(id) { this.n.set(id, (this.n.get(id) ?? 0) + 1); }
+  // place = where you are now (or null), has = you can do what it needs, pos + places = where you are (arms the places you are well away
+  // from; no pos = every place but this one is armed, the old callers). -> how many tries at it so far
+  step(place, has, dt, pos = null, places = null) {
+    this.t += dt;
+    if (pos && places) { for (const q of places) if (q !== place && boxDist(q.box, pos) >= HINT.away) this.armed.add(q.id); }
     if (!place) { this.in = null; return 0; }
-    if (this.in !== place.id) { this.in = place.id; this.t = 0; if (!has) this.n.set(place.id, (this.n.get(place.id) ?? 0) + 1); }
-    else if (!has && (this.t += dt) >= HINT.every) { this.t = 0; this.n.set(place.id, (this.n.get(place.id) ?? 0) + 1); }
+    if (this.in !== place.id) {
+      this.in = place.id; this.since = 0;
+      const first = !this.n.has(place.id) && !this.seen?.has(place.id);
+      if (!has && (first || this.armed.has(place.id) || !pos)) this.add(place.id);
+      (this.seen ??= new Set()).add(place.id);
+      this.armed.delete(place.id);
+    } else this.since += dt;
     return this.n.get(place.id) ?? 0;
+  }
+  // a press of the big button / a tap in the place without what it needs
+  press(place, has) {
+    if (!place || has) return false;
+    const last = this.pressAt.get(place.id) ?? -99;
+    if (this.t - last < HINT.gap) return false;
+    this.pressAt.set(place.id, this.t); this.add(place.id);
+    return true;
   }
   tries(id) { return this.n.get(id) ?? 0; }
   shown(id) { return this.tries(id) >= HINT.tries; }
+  folded() { return this.since >= HINT.fold; } // (the card folds to its badge after a while in the place)
 }

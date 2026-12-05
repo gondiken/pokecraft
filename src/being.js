@@ -15,7 +15,6 @@ import { SPECIES, nameOf, buildModel, animateModel, disposeModel } from './speci
 import { RIDE, fitRide } from './riding.js';
 import { sketchModel } from './sketch.js';
 import { sound } from './sound.js';
-import { PREVIEW } from './comingsoon.js';
 import { BODY, bodyOf, bodyStep, tightAt } from './creatureways.js';
 import { abilitiesOf } from './abilities.js';
 import { placeAt, needOf, swapTo, NeedHints } from './abilityplaces.js'; // step C: a place that needs an ability
@@ -39,7 +38,7 @@ export function createBeing(game, { scene }) {
   let jumped = null; // (the place where Swap already jumped to a creature that can)
   const tmp = { a: new THREE.Vector3(), b: new THREE.Vector3(), q: new THREE.Quaternion(), m: new THREE.Matrix4() };
   const squad = () => (game.party || []).filter(c => c && SPECIES[c.species]).filter(c => squadOf([c]).length).slice(0, BODY.squad); // (the fight's three)
-  const here = () => PREVIEW && !!game.started && !!game.world?.realm?.be;
+  const here = () => !!game.started && !!game.world?.realm?.be; // (owner 2026-12-05: open for everyone, no ?preview)
   const toast = s => game.ui?.toast(s);
 
   const being = {
@@ -112,6 +111,8 @@ export function createBeing(game, { scene }) {
       return n;
     },
     hints,
+    // a press of the big button or a tap (wobblelive.js): a real try at a place that needs what you lack
+    tried() { const n = being.need(); return !!n && hints.press(n.place, n.has); },
     swapTarget() { const n = being.need(); return n?.shown && jumped !== n.place.id ? swapTo(n, idx, squad().length) : null; }, // (the card marks it)
     setView(v, say = true) { view = v === 'eyes' ? 'eyes' : 'behind'; store.set(view); if (say) toast(view === 'eyes' ? '🎥 In its eyes' : '🎥 Behind it'); being.refresh(); },
     toggleView() { being.setView(view === 'eyes' ? 'behind' : 'eyes'); },
@@ -119,7 +120,7 @@ export function createBeing(game, { scene }) {
     step(dt) {
       t += dt;
       being.refresh();
-      if (here() && game.player && game.playing?.() !== false) { const n = being.need(); hints.step(n?.place ?? null, !!n?.has, dt); if (!n) jumped = null; } // (tries count as yourself too; leaving a place lets Swap jump there again)
+      if (here() && game.player && game.playing?.() !== false) { const n = being.need(); hints.step(n?.place ?? null, !!n?.has, dt, game.player.pos, game.world?.needPlaces); if (!n) jumped = null; } // (tries count as yourself too; leaving a place lets Swap jump there again)
       if (!here()) { if (idx != null) { drop(); idx = null; body = null; } me = false; return; } // left chapter 3's land: yourself again
       if (idx == null) { // creature mode by itself in chapter 3's lands, unless you chose to be you
         if (!me && !game.inBattle && !game.scribble?.fighting && game.playing?.() && squad().length) being.become(Math.min(last ?? 0, squad().length - 1), !game.toldOnce?.has('be:first'));
@@ -144,7 +145,7 @@ export function createBeing(game, { scene }) {
       tight = tightAt(game.world, p.pos) || game.player.climbing && !roomBehind(p);
       const behind = view === 'behind' && !tight;
       if (model) {
-        model.visible = behind && !fighting; // (in a fight scribble.js draws it)
+        model.visible = behind && !fighting && !game.selfParts?.hide?.hidden; // (in a fight scribble.js draws it; hidden (Hide!, selfpieces.js) it is a block)
         // climbing (owner 2026-11-14: "awkward to see the same character just moving vertically up near the wall"; 2026-11-15 night: from
         // behind it read as a flat slab): it turns to face the wall and leans into it, and four paws in its own colour grip the wall at
         // its sides, the two diagonal pairs reaching up in turn (left hand + right foot, then the others) in step with the climb; it sways

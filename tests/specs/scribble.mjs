@@ -3,7 +3,7 @@
 //   real:   real keys through the game's own loop: W walks you in, the ring snaps, the cube, the camera rises (screenshots of the move),
 //           Q / Space / D act, the camera turns by itself to bring a monster back in, a win: the camera glides back down and W walks on; a loss: try again
 //   ipad:   an emulated iPad: the joystick walks you in, three buttons: Dodge, Attack, Special (Ride and Down hidden), a tap picks a monster, all restored after
-//   closed: without ?preview there is no patch at all (and no "Where to go" row)
+//   closed: without ?preview the main world has no patch (the old Test A patch; owner 2026-12-05: Wobbleland's patches are open for everyone)
 //   nav:    the guide arrow leads to the patch until you cleared it once; "Where to go" (G) has a row for it, dim while it is gone
 //   kinds:  every attacking move has its live kind by its nature (src/movekinds.js MOVE_KIND, tests/movekinds.mjs in Node), help moves unchanged
 //   land:   Wobbleland as terrain in Node (tests/wobblecheck.mjs): every patch reachable from Inkpot Camp, rings 75 %+ walkable, no overlap, the wall closes the rest
@@ -39,8 +39,8 @@ export default async function ({ browser, base, t }) {
     const page = await openGame(browser, base);
     await newGame(page, 0);
     await page.waitForTimeout(1500);
-    const r = await page.evaluate(() => ({ on: window.pokecraft.scribble.on, info: window.pokecraft.scribble.info(), group: window.pokecraft.scene.getObjectByName('scribble') }));
-    t.ok(!r.on && !r.info.on && !r.group, 'without ?preview there is no scribbled patch at all (no scene object, nothing to fight)');
+    const r = await page.evaluate(() => ({ info: window.pokecraft.scribble.info(), group: window.pokecraft.scene.getObjectByName('scribble')?.children.length ?? 0 }));
+    t.ok(!r.info.spot && r.info.patch == null && !r.group, `without ?preview the main world has no scribbled patch (nothing drawn, nothing to fight) (${JSON.stringify({ spot: r.info.spot, group: r.group })})`);
     t.ok(await page.evaluate(() => !window.pokecraft.nav.rows().some(r => r.dest.id === 'scribble')), 'without ?preview "Where to go" has no scribble row');
     t.ok(!page.errors.length, `no page errors (${page.errors.join(' | ')})`);
     await page.context().close();

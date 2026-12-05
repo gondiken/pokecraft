@@ -32,6 +32,7 @@ import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big 
 import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
 import { nameOf } from './species.js';
+import { SELF_PIECES } from './selfpieces.js'; // owner 2026-12-05: Hide!, Rewind! on yourself, Sense alerts (anywhere in Wobbleland)
 
 export const POT = {
   r: 1.3,          // stand within this of a pot's middle to hop from it
@@ -1921,38 +1922,41 @@ class NeedPlaces extends Piece {
   update() {
     const need = this.s.playing() ? this.game.being?.need?.() ?? null : null;
     this.cur = need;
-    this.showCard(need && need.shown && !need.has ? need : null);
+    this.showCard(need && need.shown && !need.has ? need : null, !!this.game.being?.hints?.folded?.());
   }
-  // the card (DOM, browser only): redrawn only when what it says changes
-  showCard(n) {
+  // the card (DOM, browser only): redrawn only when what it says changes. Owner 2026-12-05 ("they should occupy less space on the screen
+  // (especially tablet)"): one slim row: the badge, "Needs Lift", small faces of only the ones of your three that have it, 🔍; after
+  // HINT.fold s in the place it folds to the badge and 🔍
+  showCard(n, folded = false) {
     if (typeof document === 'undefined') return;
     const squad = this.game.being?.squad?.() ?? [];
     const swapTo = n ? this.game.being?.swapTarget?.() ?? null : null;
-    const key = n ? `${n.needs}|${n.who.join()}|${swapTo}|${squad.map(c => c.uid ?? c.species).join()}` : '';
+    const key = n ? `${n.needs}|${n.who.join()}|${swapTo}|${squad.map(c => c.uid ?? c.species).join()}|${folded}` : '';
     if (key === this.cardKey) return;
     this.cardKey = key;
     if (!this.card) { this.card = document.createElement('div'); this.card.id = 'need'; document.body.appendChild(this.card); }
     this.card.classList.toggle('hidden', !n);
+    this.card.classList.toggle('folded', !!n && folded);
     if (!n) { this.card.replaceChildren(); return; }
-    const a = ABILITIES[n.needs], line = n.who.length ? '' : ' none';
-    this.card.innerHTML = `<div class="need-badge">${abilitySvg(n.needs, 56)}</div><div class="need-text">Needs ${a.name}</div><div class="need-who${line}"></div>`;
+    const a = ABILITIES[n.needs];
+    this.card.innerHTML = `<span class="need-badge">${abilitySvg(n.needs, 30)}</span><span class="need-text">Needs ${a.name}</span><span class="need-who"></span>`;
     const who = this.card.querySelector('.need-who');
     squad.forEach((c, i) => {
-      const d = document.createElement('div');
-      d.className = `need-mon${n.who.includes(i) ? ' can' : ''}${i === swapTo ? ' next' : ''}`;
-      d.innerHTML = `<img src="${portrait(c.species, 64, 54, false, c.paint)}" width="48" height="40" alt=""><span>${nameOf(c)}</span>`;
-      if (n.who.includes(i)) d.insertAdjacentHTML('beforeend', `<i>${abilitySvg(n.needs, 18)}</i>`);
+      if (!n.who.includes(i)) return;
+      const d = document.createElement('span');
+      d.className = `need-mon can${i === swapTo ? ' next' : ''}`;
+      d.innerHTML = `<img src="${portrait(c.species, 64, 54, false, c.paint)}" width="30" height="25" alt=""><span>${nameOf(c)}</span>`;
       who.appendChild(d);
     });
     // owner 2026-12-05: "Find one" opens your team with the box filtered by this ability (P on a desktop: the mouse is locked); F still swaps
     const find = document.createElement('button');
-    find.className = 'need-find'; find.dataset.ability = n.needs;
-    find.innerHTML = `🔍 Find one<span class="desktop-only"> · <b>P</b></span>`;
+    find.className = 'need-find'; find.dataset.ability = n.needs; find.title = 'Find one';
+    find.innerHTML = `🔍<span class="desktop-only"> P</span>`;
     find.addEventListener('pointerdown', e => e.stopPropagation()); // a tap here is not a look-drag
     find.addEventListener('click', e => { e.stopPropagation(); this.game.findInBox?.(n.needs); });
     this.card.appendChild(find);
   }
-  info() { const n = this.cur; return { needAt: n?.place.id ?? null, needs: n?.needs ?? null, needHas: !!n?.has, needWho: n?.who ?? [], needShown: !!n?.shown, needTries: n ? this.game.being?.hints?.tries(n.place.id) ?? 0 : 0, needCard: !!this.card && !this.card.classList.contains('hidden') }; }
+  info() { const n = this.cur; return { needAt: n?.place.id ?? null, needs: n?.needs ?? null, needHas: !!n?.has, needWho: n?.who ?? [], needShown: !!n?.shown, needTries: n ? this.game.being?.hints?.tries(n.place.id) ?? 0 : 0, needCard: !!this.card && !this.card.classList.contains('hidden'), needFolded: !!this.card?.classList.contains('folded') }; }
   dispose() { this.card?.remove(); this.card = null; super.dispose(); }
 }
 // Owner 2026-11-14 (a fixed sky ceiling): the cloud layer where wings stop (FLY_CEILING), drawn as flat cotton puffs over all of
@@ -1994,7 +1998,7 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
 
 export class WobbleLive {
   constructor(game, part) {
@@ -2033,18 +2037,20 @@ export class WobbleLive {
   }
   use(p) {
     if (!this.playing()) return false;
+    if (p === this.game.player) this.game.being?.tried?.(); // (owner 2026-12-05: a press at a place counts as a try at it)
     const c = this.chosen(p);
     if (c && c.piece.use(p)) return true;
     return this.pieces.some(x => x !== c?.piece && !(c && !c.anywhere && x.offer && x.offer(p)?.anywhere) && x.near?.(p) && x.use(p)); // (an anywhere action never fires in place of a thing)
   }
   holds(p) { return this.playing() && p === this.game.player && this.pieces.some(x => x.near?.(p) && x.holds?.(p)); }
   release(p) { return this.pieces.some(x => x.release?.(p)); }
-  hit(block) { return this.playing() && this.pieces.some(x => x.hit?.(block)); } // (step D: a tap on a thing you cannot act on says why)
+  hit(block) { if (this.playing()) this.game.being?.tried?.(); return this.playing() && this.pieces.some(x => x.hit?.(block)); } // (step D: a tap on a thing you cannot act on says why)
   pressWhy(p) { return this.playing() && p === this.game.player && this.pieces.some(x => x.pressWhy?.(p)); } // (a press at nothing: the Hurt Giant / the Ink Marsh say why)
   // (step D: a tap on a thing that is no block, or further than a block: a sunflower, a Root Shield stone). Owner 2026-12-05: the same aim
   // rule as a press: the piece whose thing is closest to the tap's ray goes first (its own tap acts, or says why)
   tap(origin, dir) {
     if (!this.playing()) return false;
+    this.game.being?.tried?.();
     const ranked = this.pieces.filter(x => x.tap).map((x, i) => ({ x, i, o: x.tapOffer?.(origin, dir) ?? null }));
     ranked.sort((a, b) => (!a.o - !b.o) || (a.o && b.o ? angleOf(a.o) - angleOf(b.o) : 0) || a.i - b.i);
     return ranked.some(r => r.x.tap(origin, dir));

@@ -21,7 +21,7 @@ import { SkidMarks } from './skidmarks.js'; // Slippy Lake
 import { PATCHES, patchKey, regionState, wizardLine, openPatches } from './wobbleland.js'; // chapter 3 step 5: Wobbleland's patches from data
 
 export const SCRIBBLE = {
-  on: PREVIEW,            // ?preview only
+  on: true,               // owner 2026-12-05: Wobbleland's patches for everyone (the main world's old test patch stays ?preview only, build())
   enter: { throw: 0.45, grow: 0.35, camFrom: 0.3, cam: 1.6, go: 1.95 }, // seconds: the cube's flight, the creature growing, the camera's move
   exit: { wait: 1.3, cam: 1.6, fade: 1.1 },
   stepEase: 14,           // how fast a creature's drawn height follows a step up or down (1 / s)
@@ -307,7 +307,7 @@ export function createScribble(game) {
   function build(world) {
     clear(); clearFar();
     S.world = world;
-    S.phase = 'off'; S.patch = null;
+    S.phase = 'off'; S.patch = null; S.spot = null;
     if (!world) return;
     const p0 = game.player, here = game.started && p0;
     if (world.wobble) { // chapter 3 step 5: Wobbleland: the nearest patch you have not cleared (the others wait, grey on the land)
@@ -318,7 +318,7 @@ export function createScribble(game) {
       S.patchFight = patchFight(S.patch, S.patch.y);
       S.spot = S.patchFight.centre;
     } else {
-      if (world.realm || game.place !== 'main') return;
+      if (!PREVIEW || world.realm || game.place !== 'main') return; // (the old Test A patch near the start: ?preview only, owner 2026-12-05)
       S.spot = world.scribbleSpot ??= (here ? scribbleSpot(world, p0.pos.x, p0.pos.z, p0.yaw) : null) ?? scribbleSpot(world, game.spawnPoint.x, game.spawnPoint.z);
       if (!S.spot) return;
       if (game.started) game.ui?.toast('✏️ Something got scribbled nearby! Look for a grey tangle.');
