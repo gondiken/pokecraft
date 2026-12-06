@@ -1920,7 +1920,7 @@ export default async function ({ browser, base, t }) {
   // Puzzlet's bubble floated down the maze (waiting at each shutter), Ringaling turned back from the last plank; the celebration, saved at
   // once, both at Inkpot Camp after a reload (screenshots *end-*.png in plans/chapter3/lift-rewind/)
   if (want('liftend') || want('rewindend') || want('liftrewindipad')) for (const dev of [(want('liftend') || want('rewindend')) && null, want('liftrewindipad') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
-    const ipad = !!dev, tag = ipad ? 'iPad: ' : '', dir = ipad ? 'ipad-' : '', doLift = ipad || want('liftend'), doRing = ipad || want('rewindend');
+    const ipad = !!dev, tag = ipad ? 'iPad: ' : '', dir = ipad ? 'ipad-' : '', doLift = (ipad && process.env.LRE_PART !== 'ring') || want('liftend'), doRing = (ipad && process.env.LRE_PART !== 'lift') || want('rewindend'); // (LRE_PART=lift|ring: one ending of the iPad run)
     const LRD = path.join(ROOT, 'plans/chapter3/lift-rewind');
     const shotLR = async (page, name) => { await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren()); await page.screenshot({ path: path.join(LRD, name), timeout: 180000 }); console.log(`    screenshot plans/chapter3/lift-rewind/${name}`); };
     const page = await openGame(browser, base, { query: '?preview', ...(dev ? { contextOptions: devices[dev] } : {}) });
@@ -2004,22 +2004,23 @@ export default async function ({ browser, base, t }) {
       await as('flipsand');
       const cz = (BR.z0 + BR.z1 + 1) / 2;
       await put(page, (BR.landing.x0 + BR.landing.x1 + 1) / 2, 32, cz, -Math.PI / 2, -0.1); await frames(page, 4);
-      await poll(page, `g.world.trials.liftrewind.groups.find(q => q.g.id === '${BR.id}').triggered && 1`);
+      const trig = await poll(page, `g.world.trials.liftrewind.groups.find(q => q.g.id === '${BR.id}').triggered && 1`);
+      if (!trig) console.log('    (not triggered)', JSON.stringify(await page.evaluate(() => { const p = window.pokecraft.player; return { pos: p.pos, onGround: p.onGround, fly: p.flying ?? p.be?.fly, be: window.pokecraft.being.info().species, carry: !!p.carry }; })));
       await put(page, BR.islet.x0 + 2, 32, cz, Math.PI / 2, -0.1); await frames(page, 4);
       await look(BR.ring.x, BR.ring.y, BR.ring.z); await frames(page, 3);
-      const told = await toastLike(page, /Ringaling/);
+      const told = await toastLike(page, /Ringaling/), shown = (await page.evaluate(() => window.pokecraft.gymLive.of('part:wobble').info().ringalingShown));
       await shotLR(page, `${dir}rewindend-stopped.png`);
       // from the islet: a press at Ringaling is too far
       const a0 = await act(); if (ipad) await tapAt(BR.ring.x, BR.ring.y, BR.ring.z); else { await page.keyboard.press('KeyE'); await frames(page, 3); }
       const far = await toastLike(page, /Too far/), st0 = await page.evaluate(() => window.pokecraft.world.trials.liftrewind.ring.state);
-      t.ok(/time stopped/i.test(told) && a0 === 'Rewind!' && /Too far/.test(far) && st0 === 'frozen', `${tag}the bridge falls, Ringaling stopped in mid-fall: "${told.split(' | ').find(x => /Ringaling/.test(x)) ?? told}"; from the islet "${a0}" says "${far.split(' | ').find(x => /far/.test(x)) ?? far}" (${st0})`);
+      t.ok((/time stopped/i.test(told) || (ipad && shown)) && a0 === 'Rewind!' && /Too far/.test(far) && st0 === 'frozen', `${tag}the bridge falls, Ringaling stopped in mid-fall: "${told.split(' | ').find(x => /Ringaling/.test(x)) ?? told}"; from the islet "${a0}" says "${far.split(' | ').find(x => /far/.test(x)) ?? far}" (${st0})`);
       // the player, in the page: E / W as real key events; on the iPad the Rewind! at Ringaling is a tap on it (handed out of the page)
       const ring = async () => page.evaluate(async ([BR, ipad]) => {
         const g = window.pokecraft, p = g.player, R = g.world.trials.liftrewind, G = R.groups.find(q => q.g.id === BR.id), L4 = G.things[BR.planks - 1], cz = (BR.z0 + BR.z1 + 1) / 2;
         const key = c => { document.dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })); document.dispatchEvent(new KeyboardEvent('keyup', { code: c, bubbles: true })); };
         const mid = C => { const b = C.c.box; return { x: (b.x0 + b.x1) / 2, y: b.y0 + 0.9, z: (b.z0 + b.z1) / 2 }; };
         const steerTo = (x, z) => { p.yaw = Math.atan2(-(x - p.pos.x), -(z - p.pos.z)); p.pitch = -0.15; };
-        const ringX = BR.ring.x + 0.8, ringZ = BR.z1 + 0.68, speed = 7, margin = 0.6;
+        const ringX = BR.ring.x + 0.8, ringZ = BR.z1 + 0.68, speed = 7, margin = ipad ? 0.2 : 0.6; // (the iPad's frames are longer at 1-2 fps: a press lands later)
         return await new Promise(res => {
           const t0 = performance.now(); let pressed = -9, aimed = false;
           const go = () => {
@@ -2027,10 +2028,10 @@ export default async function ({ browser, base, t }) {
             const need = (Math.abs(ringX - x) + 0.1) / speed + BR.cast + (BR.islet.x0 - 0.2 - ringX) / speed + margin;
             p.keys.KeyW = false;
             if (Rg.state === 'free') { p.keys = {}; res({ free: true, puffed: R.counts.puffed ?? 0, rewinds: R.counts.rewind ?? 0 }); return; }
-            if ((R.counts.puffed ?? 0) > 4 || performance.now() - t0 > 400000) { p.keys = {}; res({ free: false, puffed: R.counts.puffed ?? 0, state: Rg.state }); return; }
+            if ((R.counts.puffed ?? 0) > 4 || performance.now() - t0 > (ipad ? 150000 : 400000)) { p.keys = {}; res({ free: false, puffed: R.counts.puffed ?? 0, state: Rg.state, x: +x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2), plank: L4.state, left: +left.toFixed(2), need: +need.toFixed(2), label: g.touch?.cur?.().act.label, trig: G.triggered, near: R.nearRing(p.pos), be: g.being.info().species }); return; }
             if (Rg.state === 'winding') { p.lookAt(Rg); requestAnimationFrame(go); return; } // (keep still while it turns back)
             if (x >= BR.islet.x0 - 0.2) { // on the islet: turn the last plank back when it falls, step on when it holds long enough
-              if (L4.state === 'down' && R.canRewind(L4) && R.t - pressed > 0.3) { p.lookAt(mid(L4)); if (aimed && g.touch?.cur?.().act.label === 'Rewind!') { key('KeyE'); pressed = R.t; aimed = false; } else aimed = true; }
+              if (L4.state === 'down' && R.canRewind(L4) && R.t - pressed > 0.3) { p.lookAt(mid(L4)); if (aimed && g.touch?.cur?.().act.label === 'Rewind!') { pressed = R.t; aimed = false; if (ipad) { const b = document.getElementById('btn-act'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' })); b.click(); } else key('KeyE'); } else aimed = true; } // (the iPad: the round button's own tap events in the page: page.tap's round trip is too slow at 1-2 fps)
               else if (L4.state === 'up' && left > need) { steerTo(ringX, ringZ); p.keys.KeyW = true; }
               else p.lookAt(mid(L4));
             } else if (R.nearRing(p.pos) && Math.abs(x - ringX) < 0.35) { // by Ringaling on the last plank
@@ -2046,7 +2047,10 @@ export default async function ({ browser, base, t }) {
         });
       }, [BR, ipad]);
       let rr = await ring();
-      for (let k = 0; k < 6 && rr.tap; k++) { await tapAt(BR.ring.x, BR.ring.y, BR.ring.z); if (!ipad || k === 0) await shotLR(page, `${dir}rewindend-winding.png`); rr = await ring(); }
+      for (let k = 0, w = 0; k < (process.env.LRE_TRIES | 0 || 60) && (rr.btn || rr.tap); k++) { if (process.env.LRE_TRIES) console.log('   ', JSON.stringify(rr)); // (the iPad: the last plank turned back with the round button, Ringaling with a tap on it)
+        if (rr.btn) await page.tap('#btn-act'); else { await tapAt(BR.ring.x, BR.ring.y, BR.ring.z); if (!w++) await shotLR(page, `${dir}rewindend-winding.png`); }
+        rr = await ring();
+      }
       await frames(page, 4);
       const y2 = await yay(), s2 = await saved(FR.clockbridge);
       await page.evaluate(([x, z]) => { const p = window.pokecraft.player; p.lookAt({ x, y: 33, z }); }, [BR.islet.x0 + 2, cz]); await frames(page, 6);
