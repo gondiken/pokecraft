@@ -34,6 +34,8 @@ import { caseCells } from './earthworks.js';
 import { TOP } from './zapsprint.js';
 import { placed, shiftOf, moveBy } from './practicebook.js'; // (overnight 2026-12-05: the places are in the Practice Book; each keeps its layout round its own anchor)
 import { aimBall, angleOf } from './aimrule.js'; // owner 2026-12-05: small stones are aimed at with a little slack
+import { WaysHelp } from './wayshelp.js'; // B2 (overnight 2026-12-05/06): step E, the maze's shutters and the bridge's planks on their own clocks
+import { addCampFriend } from './campfriends.js'; // B2: the two endings' friends wait at Inkpot Camp
 
 export const PROP = B.HOUSE_PROP;
 // Lift: aim reach (to start lifting), the stone's radius, its top speed, how far off your look it may get before it drops (radians), the
@@ -43,6 +45,23 @@ export const FLOAT = { reach: 12, r: 0.35, speed: 3.2, lose: 1.1, far: 20, g: 16
 // Rewind: how far back (seconds: one turn of every clockwork hand), how long the replay takes, aim reach, how far a door sees you coming,
 // how far away a thing must be to heal, how far the span sees you
 export const REWIND = { back: 3, replay: 0.35, reach: 18, near: 6, away: 16 };
+
+// B2 (overnight 2026-12-05/06, plans/chapter3-main.md section 6 "Ends with a meaning"): the two deeper places end in a RESCUE.
+//   The Glass Maze: a little Puzzlet floated up the maze in a glass bubble and is stuck under the cap in the gold cup's cell (bubbles
+//     rise). The bubble is a float thing like the stone (the same Lift rule: Lift!, it follows your look, lags, any touch = Bonk! and it
+//     floats back up to where it was stuck; Drop! or looking away = it floats back up too: a bubble never falls). Steer it all the way DOWN
+//     the maze, past both shutters, to the start cup at the bottom (`out`): there it pops and Puzzlet is free. The stone's run up (and the
+//     chest in the case) stays as it was, a small extra.
+//   The Clock Bridge: Ringaling fell off the last plank and time stopped round it: it hangs grey in the air beside the bridge's far end,
+//     its clock stopped. A stopped moment is turned back only from close by (`near`: standing on the last plank, beside it), and it takes
+//     `cast` seconds of a golden swirl while you stay there; the last plank must hold that long (its hand keeps running!). Then Ringaling
+//     flies back up onto the islet: free. From the islet or the landing it is too far ("Too far!").
+// Both go to Inkpot Camp (campfriends.js) and wait there by the Wizard; neither joins your team (the Camp fills up; Rubbit already joins).
+export const BUBBLE = { id: 'puzzlet', r: 0.35, out: 0.45, reach: 16 }; // its id among the stones, radius (= a stone's: the same steering), how close to the start cup's middle it pops
+export const RING = { again: 0.8, near: 1.6, cast: 1.2, r: 0.55, dx: 1.5, dz: 0.9, dy: -1.2 }; // reach (2D, at the bridge's height), how long the turning back takes, its aim ball; where: from the last plank's west edge (x), the bridge's south edge (z), the bridge (y)
+export const LR_FRIENDS = Object.freeze({ glassmaze: 'pw:wobble:puzzlet', clockbridge: 'pw:wobble:ringaling' });
+addCampFriend({ id: 'glassmaze', key: LR_FRIENDS.glassmaze, species: 'puzzlet', name: 'Puzzlet', spot: [10, 4], line: 'I fit right in here! Thank you for bringing me down.', thanks: 'Out of the maze at last! It waits for you at Inkpot Camp.' });
+addCampFriend({ id: 'clockbridge', key: LR_FRIENDS.clockbridge, species: 'ringaling', name: 'Ringaling', spot: [11, -1], line: 'Ring ring! Time is ticking again. Thank you!', thanks: 'Time ticks again! It waits for you at Inkpot Camp.' });
 
 // The places (x, z: as noted; y from the ground there)
 export const PENS = [placed('pen1', [66, 88], { id: 'pen1', x: 66, z: 88 })];   // (overnight 2026-12-05: pen2 went with the old Practice Pages) the pen's middle cell (3 x 3 inside glass 3 high); the bowl 5 east, the case 8 east
@@ -177,6 +196,7 @@ export function liftRewindLand(world, put, heightAt) {
     for (const s of [-1, W]) for (let b = 0; b <= H; b++) for (let dz = -1; dz <= 1; dz++) put(M.x0 + s, g + 1 + b, M.z + dz, B.STONE_BRICKS); // (its posts)
     const cs = glassCase(M.case, g, M.id), start = cellMid(...M.path[0], g), goal = cellMid(...M.path[M.path.length - 1], g);
     L.stones.push({ id: M.id, home: { x: start.x, y: g + 2 + r, z: start.z }, maze: true });
+    L.stones.push({ id: BUBBLE.id, home: { x: goal.x + 0.5, y: goal.y + 1 - BUBBLE.r - 0.03, z: goal.z }, maze: true, bubble: true, out: { x: start.x, y: start.y, z: start.z }, friend: 'glassmaze' }); // B2: Puzzlet's bubble (after the stone: `find(q => q.maze)` is the stone)
     L.bowls.push({ id: M.id, x: goal.x, y: goal.y - 1 + r, z: goal.z, case: cs, goal: true });
     L.maze = { ...M, g, W, H, start, goal, room: { x0: M.x0 - 1, x1: M.case.x + 2, z0: M.z + 2, z1: M.z + 8 } };
     spots.push([M.x0 + W / 2, M.z + 3, 13]);
@@ -227,6 +247,7 @@ export function liftRewindLand(world, put, heightAt) {
     for (let x = R.islet.x0; x <= R.islet.x1; x++) for (let z = R.islet.z0; z <= R.islet.z1; z++) put(x, TOP, z, B.CLOUD);
     put(R.islet.x0 + 2, TOP + 1, (R.islet.z0 + R.islet.z1) >> 1, B.CHEST);
     L.groups.push({ id: R.id, kind: 'bridge', things: planks, g: TOP });
+    L.ring = { x: plankX(R.planks - 1) + RING.dx, y: TOP + RING.dy, z: R.z1 + 1 + RING.dz, friend: 'clockbridge' }; // B2: Ringaling, stopped in the air beside the last plank
     spots.push([(R.landing.x0 + R.islet.x1) / 2, (R.z0 + R.z1 + 1) / 2, 14], [R.landing.x0 + 1.5, (R.z0 + R.stairs.z) / 2, 13]);
     places.push({ id: R.id, needs: 'rewind', box: { x0: R.landing.x0 - 1, x1: R.islet.x1, y0: TOP - 2, y1: TOP + 4, z0: R.islet.z0, z1: R.islet.z1 } });
   }
@@ -259,18 +280,33 @@ export class LiftRewindRun {
     this.groups = (L?.groups ?? []).map(g => ({ g, things: g.things.map(c => this.clocks.find(q => q.c === c)), triggered: false }));
     this.maze = L?.maze ?? null;
     this.held = null;
+    this.help = new WaysHelp(); // B2 (step E): 'glassmaze' = the shutters' clock, 'clockbridge' = the planks' clock (wayshelp.js)
+    this.ring = L?.ring ? { ...L.ring, state: 'frozen', from: 0 } : null; // B2: Ringaling ('frozen' | 'winding' | 'free')
+    this.freed = new Set(); // B2: the rescued friends' ids (the game sets them from the save: setFreed)
     this.reset();
   }
   // everything back as built (a new run on the same world: a reload of the live part, each bot try)
   reset() {
-    for (const S of this.stones) { S.pos = { ...S.s.home }; S.state = 'rest'; S.vy = 0; S.bowl = null; }
+    for (const S of this.stones) { S.pos = { ...S.s.home }; S.state = S.s.bubble && this.freed.has(S.s.friend) ? 'free' : 'rest'; S.vy = 0; S.bowl = null; }
+    if (this.ring) this.ring.state = this.freed.has(this.ring.friend) ? 'free' : 'frozen';
     for (const B0 of this.bowls) { B0.stone = null; if (B0.open) this.shutCase(B0); B0.open = false; for (const [x, y, z] of B0.b.case.front) this.set(x, y, z, B.GLASS); }
     for (const G of this.groups) this.heal(G);
     this.held = null;
   }
   // the maze's own clock: from when its stone was last lifted out of its start cup (so the shutters always meet a stone rushed straight
   // through at the same moment: shut)
-  mazeT() { return this.t - (this.mazeT0 ?? 0); }
+  mazeT() { return this.help.clock('glassmaze', this.t) - (this.mazeC0 ?? 0); } // (B2: through wayshelp: = t - t0 on Normal with no misses)
+  get bridgeT() { return this.help.clock('clockbridge', this.t); } // B2: the Clock Bridge's own clock (its planks' hands; = t on Normal with no misses)
+  tOf(C) { return C.c.group === BRIDGE.id ? this.bridgeT : this.t; } // a clockwork thing's clock
+  // B2: the endings. setFreed: from the save (a load, "Start this world over"); isFreed
+  setFreed(id, on) {
+    if (on) this.freed.add(id); else this.freed.delete(id);
+    for (const S of this.stones) if (S.s.bubble && S.s.friend === id) { if (this.held === S) this.held = null; S.pos = { ...S.s.home }; S.state = on ? 'free' : 'rest'; }
+    if (this.ring?.friend === id) this.ring.state = on ? 'free' : 'frozen';
+  }
+  isFreed(id) { return this.freed.has(id); }
+  nearRing(pos) { const g = this.ring; return !!g && !!pos && Math.hypot(pos.x - g.x, pos.z - g.z) <= RING.near && pos.y > TOP + 0.5 && pos.y < TOP + 3.5; }
+  ringAim(eye, dir, reach) { const g = this.ring; if (!g || g.state !== 'frozen') return null; const h = aimBall(eye, dir, g, RING.r, reach ?? REWIND.reach); return h ? { ...h, target: g } : null; }
   shutters(t = this.mazeT()) { const M = this.maze; return M ? M.shutters.map((_, k) => shutterBox(k, t, M.g, M)) : []; }
   boxesNear(S) { return S.s.maze ? this.shutters() : []; }
   // what the big button would do now. -> { kind: 'lift' | 'drop' | 'rewind', word, target } or null
@@ -278,7 +314,9 @@ export class LiftRewindRun {
   aimedRay(eye, dir, abilities, reach) {
     const can = a => (abilities || []).includes(a);
     if (this.held && can('lift')) return { kind: 'drop', word: 'Drop!', target: this.held };
-    const hit = this.pick(eye, dir, reach, h => (h.kind === 'stone' ? can('lift') && h.target.state === 'rest' : can('rewind') && this.canRewind(h.target)));
+    const pref = h => (h.kind === 'stone' ? can('lift') && h.target.state === 'rest' : can('rewind') && this.canRewind(h.target));
+    const hit = this.pick(eye, dir, reach, pref), ring = can('rewind') ? this.ringAim(eye, dir, reach) : null; // (B2: Ringaling)
+    if (ring && (!hit || !pref(hit) || ring.off === 0 || angleOf(ring) < angleOf(hit))) return { kind: this.nearRing(this.me) ? 'ring' : 'ringfar', word: 'Rewind!', target: ring.target, t: ring.t, off: ring.off };
     if (!hit) return null;
     if (hit.kind === 'stone') return can('lift') && hit.target.state === 'rest' ? { kind: 'lift', word: 'Lift!', target: hit.target, t: hit.t, off: hit.off } : null;
     return can('rewind') && this.canRewind(hit.target) ? { kind: 'rewind', word: 'Rewind!', target: hit.target, t: hit.t, off: 0 } : null;
@@ -288,7 +326,8 @@ export class LiftRewindRun {
   pick(eye, dir, reach, pref = () => false) {
     const hits = [];
     for (const S of this.stones) { // (owner 2026-12-05: a float stone is small: aimed at with the aim rule's slack, aimrule.js)
-      const h = aimBall(eye, dir, S.pos, FLOAT.r + 0.15, reach ?? FLOAT.reach);
+      if (S.state === 'free') continue; // (B2: a popped bubble)
+      const h = aimBall(eye, dir, S.pos, FLOAT.r + 0.15, reach ?? (S.s.bubble ? BUBBLE.reach : FLOAT.reach)); // (B2: the bubble is high up: a longer reach)
       if (h) hits.push({ kind: 'stone', target: S, t: h.t, off: h.off });
     }
     for (const C of this.clocks) {
@@ -300,17 +339,18 @@ export class LiftRewindRun {
     const ok = hits.filter(h => !blocked(this.w, eye, toward(h), h.off ? Math.hypot(h.target.pos.x - eye.x, h.target.pos.y - eye.y, h.target.pos.z - eye.z) : h.t));
     return ok.find(pref) ?? ok[0] ?? null;
   }
-  canRewind(C) { return C.state === 'down' && this.t - C.last < REWIND.back - REWIND.replay; }
+  canRewind(C) { return C.state === 'down' && this.tOf(C) - C.last < REWIND.back - REWIND.replay; }
   // the big button (abilities = the creature you are's). -> true when it did something
   use(p, abilities) { return this.act(this.aimed(p, abilities), p); }
   useRay(eye, dir, abilities, reach, p) { return this.act(this.aimedRay(eye, dir, abilities, reach), p); }
   // a press at a thing by someone who can't: the why line once (wobblelive.js); true when it was one of ours
   why(eye, dir, abilities, reach) {
     const hit = this.pick(eye, dir, reach);
+    if (!(abilities || []).includes('rewind') && this.ringAim(eye, dir, reach) && (!hit || hit.off)) { this.events.push({ kind: 'heavy', what: 'ringaling' }); return true; } // (B2)
     if (!hit) return false;
     const need = hit.kind === 'stone' ? 'lift' : 'rewind';
     if ((abilities || []).includes(need)) return false;
-    this.events.push({ kind: 'heavy', what: hit.kind === 'stone' ? 'float' : 'clock' });
+    this.events.push({ kind: 'heavy', what: hit.kind === 'stone' ? (hit.target.s.bubble ? 'bubble' : 'float') : 'clock' });
     return true;
   }
   act(a, p) {
@@ -320,7 +360,7 @@ export class LiftRewindRun {
       const S = a.target;
       if (this.held) this.drop('drop');
       if (S.bowl) this.leaveBowl(S);
-      if (S.s.maze && S.pos.x === S.s.home.x && S.pos.y === S.s.home.y && S.pos.z === S.s.home.z) this.mazeT0 = this.t; // (the maze's clock starts)
+      if (S.s.maze && S.pos.x === S.s.home.x && S.pos.y === S.s.home.y && S.pos.z === S.s.home.z) { this.mazeT0 = this.t; this.mazeC0 = this.help.clock('glassmaze', this.t); } // (the maze's clock starts)
       const eye = p?.eyePos ?? { x: S.pos.x, z: S.pos.z + 5 }, dx = S.pos.x - eye.x, dz = S.pos.z - eye.z;
       S.state = 'held'; S.vy = 0; S.off = null; S.liftT = this.t; S.axis = Math.abs(dx) >= Math.abs(dz) ? 'x' : 'z'; S.plane = S.pos[S.axis]; S.from = S.pos.y;
       this.held = S;
@@ -330,8 +370,17 @@ export class LiftRewindRun {
     if (a.kind === 'rewind') {
       const C = a.target;
       if (!this.canRewind(C)) return false;
-      C.state = 'replay'; C.end = this.t + REWIND.replay; C.due = C.last + REWIND.back; C.from = this.t;
+      const tc = this.tOf(C);
+      C.state = 'replay'; C.end = tc + REWIND.replay; C.due = C.last + REWIND.back; C.from = tc;
       this.events.push({ kind: 'rewind', id: C.c.id, what: C.c.kind });
+      return true;
+    }
+    if (a.kind === 'ringfar') { this.events.push({ kind: 'ringfar' }); return true; } // (B2: "Too far!")
+    if (a.kind === 'ring') { // (B2: the stopped moment starts turning back)
+      const g = this.ring;
+      if (g.state !== 'frozen') return false;
+      g.state = 'winding'; g.from = this.t;
+      this.events.push({ kind: 'winding', id: g.friend, x: g.x, y: g.y, z: g.z });
       return true;
     }
     return false;
@@ -341,13 +390,15 @@ export class LiftRewindRun {
     if (!S) return;
     this.held = null; S.state = 'fall'; S.vy = 0;
     this.events.push({ kind: 'drop', id: S.s.id, why });
+    if (S.s.bubble) this.home(S, this.events, 'home'); // (B2: a bubble never falls: it floats back up to where it was stuck)
   }
   home(S, ev, why) {
     if (this.held === S) this.held = null;
     if (S.bowl) this.leaveBowl(S);
     const from = { ...S.pos };
     S.pos = { ...S.s.home }; S.state = 'rest'; S.vy = 0;
-    ev.push({ kind: why, id: S.s.id, x: from.x, y: from.y, z: from.z });
+    if (why === 'bonk' && S.s.maze) this.help.miss('glassmaze'); // (B2, step E: a bonk in the maze = a miss)
+    ev.push({ kind: why, id: S.s.id, x: from.x, y: from.y, z: from.z, bubble: !!S.s.bubble });
   }
   leaveBowl(S) { const B0 = S.bowl; S.bowl = null; if (!B0) return; B0.stone = null; B0.open = false; this.shutCase(B0); this.events.push({ kind: 'empty', id: B0.b.id }); }
   shutCase(B0) { for (const [x, y, z] of B0.b.case.front) this.set(x, y, z, B.GLASS); }
@@ -358,17 +409,19 @@ export class LiftRewindRun {
       S.pos.x = b.x; S.pos.z = b.z; S.pos.y = b.y; // (it rolls into the bowl's middle)
       S.bowl = B0; B0.stone = S; B0.open = true;
       for (const [x, y, z] of b.case.front) this.set(x, y, z, B.AIR);
+      if (b.goal) this.help.won('glassmaze'); // (B2, step E)
       ev.push({ kind: 'bowl', id: b.id, goal: !!b.goal, x: b.x, y: b.y, z: b.z });
       return;
     }
   }
   heal(G) {
-    G.triggered = false;
+    G.triggered = false; G.won = false;
     for (const C of G.things) { C.state = 'armed'; C.due = null; C.last = null; C.end = null; this.cells(C, true); }
   }
   cells(C, up) { for (const [x, y, z] of C.c.cells) this.set(x, y, z, up ? C.c.upId : C.c.downId); }
   step(p, dt) {
     const ev = this.events; this.events = [];
+    this.me = p.pos; // (B2: where you are, for Ringaling's reach)
     const n = Math.max(1, Math.ceil(dt / FLOAT.step - 1e-9)), h = dt / n;
     for (let i = 0; i < n; i++) { this.t += h; this.stepStones(p, h, ev); }
     this.stepClocks(p, ev);
@@ -386,7 +439,7 @@ export class LiftRewindRun {
       const dx = S.pos.x - eye.x, dy = S.pos.y - eye.y, dz = S.pos.z - eye.z, d = Math.hypot(dx, dy, dz) || 1;
       const ang = Math.acos(Math.max(-1, Math.min(1, (dx * f.x + dy * f.y + dz * f.z) / d)));
       let tx, ty, tz;
-      if (this.t - S.liftT < FLOAT.upT) { tx = S.pos.x; tz = S.pos.z; ty = S.from + FLOAT.up; } // (it floats up first)
+      if (this.t - S.liftT < FLOAT.upT) { tx = S.pos.x; tz = S.pos.z; ty = S.from + (S.s.bubble ? -FLOAT.up : FLOAT.up); } // (it floats up first; B2: a bubble stuck under the cap comes down off it)
       else {
         const fa = f[S.axis], s = Math.abs(fa) < 1e-6 ? -1 : (S.plane - eye[S.axis]) / fa;
         if (s < 0.5 || s > FLOAT.far) { this.drop('far'); return this.stepStones(p, h, ev); }
@@ -405,10 +458,15 @@ export class LiftRewindRun {
         const nx = S.pos.x + vx * k, ny = S.pos.y + vy * k, nz = S.pos.z + vz * k;
         if (ballHits(this.w, nx, ny, nz, r, this.boxesNear(S))) { this.home(S, ev, 'bonk'); return; }
         S.pos.x = nx; S.pos.y = ny; S.pos.z = nz;
+        if (S.s.bubble && Math.hypot(nx - S.s.out.x, ny - S.s.out.y, nz - S.s.out.z) < BUBBLE.out) { // (B2: down at the start cup: it pops, Puzzlet is free)
+          this.held = null; S.state = 'free'; this.freed.add(S.s.friend); this.help.won('glassmaze');
+          ev.push({ kind: 'freed', id: S.s.friend, x: nx, y: ny, z: nz });
+          return;
+        }
       }
     }
     for (const S of this.stones) {
-      if (S.state === 'held') continue;
+      if (S.state === 'held' || S.state === 'free') continue; // (B2: a freed bubble is gone for good)
       if (S.state === 'rest') {
         if (S.bowl || (S.pos.x === S.s.home.x && S.pos.y === S.s.home.y && S.pos.z === S.s.home.z)) continue;
         if (Math.hypot(pos.x - S.pos.x, pos.z - S.pos.z) > FLOAT.home) { this.home(S, ev, 'home'); continue; } // (the world heals)
@@ -430,9 +488,9 @@ export class LiftRewindRun {
   }
   // the clockwork things: what sets them off, when they happen, the replays, healing
   stepClocks(p, ev) {
-    const pos = p.pos, t = this.t, back = REWIND.back;
+    const pos = p.pos, back = REWIND.back;
     for (const G of this.groups) {
-      const g = G.g;
+      const g = G.g, t = g.kind === 'bridge' ? this.bridgeT : this.t; // (B2: the bridge's planks on their own clock)
       // what sets a group off (it is already too late when you get there)
       if (!G.triggered) {
         let go = false;
@@ -468,17 +526,29 @@ export class LiftRewindRun {
           const b = g.kind === 'span' ? SPAN.back : BRIDGE.back;
           pos.x = b[0]; pos.y = TOP + 1; pos.z = b[1]; p.vel?.set?.(0, 0, 0); if (p.yaw != null) p.yaw = b[2];
           this.heal(G); ev.push({ kind: 'puffed', id: g.id, x: b[0], y: TOP + 1, z: b[1] });
+          if (g.kind === 'bridge') this.help.miss('clockbridge'); // (B2, step E: a fall = a miss)
           continue;
         }
         const mid = g.kind === 'span' ? { x: (SPAN.plat.x0 + SPAN.plat.x1 + 1) / 2, z: (SPAN.plat.z0 + SPAN.plat.z1 + 1) / 2 } : { x: (BRIDGE.landing.x0 + BRIDGE.landing.x1 + 1) / 2, z: (BRIDGE.z0 + BRIDGE.z1 + 1) / 2 };
         const isle = g.kind === 'span' ? SPAN.islet : BRIDGE.islet, onIsle = pos.x >= isle.x0 && pos.x < isle.x1 + 1 && pos.z >= isle.z0 && pos.z < isle.z1 + 1 && pos.y > TOP - 1;
+        if (g.kind === 'bridge' && G.triggered && onIsle && !G.won) { G.won = true; this.help.won('clockbridge'); } // (B2, step E: across)
+        if (g.kind === 'bridge' && G.triggered && onIsle && this.ring?.state === 'frozen') { // (B2: waiting on the islet for Ringaling: a last plank gone too late comes back and falls again, so a slow player is never stuck)
+          const L4 = G.things[G.things.length - 1];
+          if (L4.state === 'down' && t - L4.last >= back) { L4.state = 'up'; L4.due = t + RING.again; this.cells(L4, true); ev.push({ kind: 'back', id: L4.c.id }); }
+        }
         if (G.triggered && !over && !onIsle && (Math.hypot(pos.x - mid.x, pos.z - mid.z) > (g.kind === 'span' ? 8 : 6) || pos.y < TOP - 1)) this.heal(G);
       }
+    }
+    // B2: Ringaling's stopped moment turning back: stay by it (on the last plank) for RING.cast; a fall or stepping away stops it
+    const Rg = this.ring;
+    if (Rg?.state === 'winding') {
+      if (!this.nearRing(pos)) { Rg.state = 'frozen'; ev.push({ kind: 'ringlost' }); }
+      else if (this.t - Rg.from >= RING.cast) { Rg.state = 'free'; this.freed.add(Rg.friend); this.help.won('clockbridge'); ev.push({ kind: 'freed', id: Rg.friend, x: Rg.x, y: Rg.y, z: Rg.z }); }
     }
   }
   // a clockwork thing's hand: how far round (0..1; 1 = the top: it happens) and how it looks ('still' | 'run' | 'ghost' | 'late')
   dial(C) {
-    const t = this.t, back = REWIND.back;
+    const t = this.tOf(C), back = REWIND.back;
     if (C.state === 'armed') return { u: 0, look: 'still' };
     if (C.state === 'up') return { u: Math.max(0, 1 - (C.due - t) / back), look: 'run' };
     if (C.state === 'replay') return { u: Math.max(0, 1 - (C.due - t) / back), look: 'replay', k: Math.min(1, (t - C.from) / REWIND.replay) };
@@ -490,6 +560,7 @@ export class LiftRewindRun {
       stones: Object.fromEntries(this.stones.map(S => [S.s.id, { state: S.state, x: +S.pos.x.toFixed(2), y: +S.pos.y.toFixed(2), z: +S.pos.z.toFixed(2), bowl: !!S.bowl }])),
       held: this.held?.s.id ?? null, bowls: Object.fromEntries(this.bowls.map(B0 => [B0.b.id, B0.open])),
       clocks: Object.fromEntries(this.clocks.map(C => [C.c.id, C.state])), groups: Object.fromEntries(this.groups.map(G => [G.g.id, G.triggered])),
+      ring: this.ring?.state ?? null, freed: [...this.freed], help: this.help.info(), // (B2)
     };
   }
 }

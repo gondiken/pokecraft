@@ -19,11 +19,10 @@ import { DIG_PATCH } from './earthworks.js';
 import { windAt, RAPID, WIND, WIND_LOOK } from './fireice.js';
 import { bouldersAt, smudgeAt } from './slipthrough.js';
 import { ZAP, SLAM, TOP as SKY_TOP } from './zapsprint.js'; // step D (night 2026-11-29/30): Zap and Sprint
-import { HEAL, SUN, wellFor, BUD, budBall } from './growheal.js'; // (B4: Budling's ending)
-import { rescueHere } from './campfriendslive.js'; // (B4) // step D (night 2026-11-29/30): Heal (Grow was taken out, owner 2026-12-05)
+import { HEAL, SUN, wellFor, BUD, budBall } from './growheal.js'; // step D (night 2026-11-29/30): Heal (Grow was taken out, owner 2026-12-05) (B4: Budling's ending)
 import { B } from './blocks.js';
 import { ECHO, HUSH, WALK, TOP, WALK_KEY, ECHO_KEY } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense (B3: and their endings)
-import { FLOAT, REWIND, shutterBox } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
+import { FLOAT, REWIND, shutterBox, RING, BUBBLE, LR_FRIENDS } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind (B2: + their endings)
 import { CHARM, KINDS, LAMB_KEY } from './charm.js'; // step D (night 2026-11-29/30): Charm (B3: and the Goat Lane's lamb)
 import { BURROW, faceOf, FAMILY_KEY as MOLES_KEY } from './burrowrun.js'; // owner 2026-12-05: the Burrow Run (Dig) (B1: its mole family)
 import { GIANT, SORES, soreAt, healSpot, THAW, STOPS, FAMILY_KEY, inFortAt } from './hurtgiant.js'; // owner 2026-12-05: Heal's two places: the Hurt Giant (and its ending, overnight 2026-12-05)
@@ -1528,6 +1527,25 @@ class LiftRewind extends Piece {
     // owner 2026-12-05: a resting stone a lifter could lift glows softly (a pulsing lilac halo round it): it reads as "the thing"
     this.glows = new THREE.InstancedMesh(new THREE.SphereGeometry(0.62, 12, 8), new THREE.MeshBasicMaterial({ color: 0xd8a0ff, transparent: true, opacity: 0.22, depthWrite: false }), Math.max(1, R.stones.length)); this.glows.count = 0; this.glowing = 0;
     this.group.add(this.stones, this.bands, this.halo, this.string, this.dot, this.bowls, this.shutters, this.dials, this.rims, this.hands, this.fallers, this.swirl, this.glows);
+    // B2: the endings. Puzzlet in its glass bubble (a soap-film sphere, the little creature inside), Ringaling stopped in the air (grey, a
+    // stopped grey dial over it, frozen motion lines); both models are their real ones (buildModel), greyed while stuck
+    this.bubbleS = R.stones.find(S => S.s.bubble) ?? null; this.endT = {}; this.said = new Set();
+    if (this.bubbleS) {
+      this.bubble = new THREE.Mesh(new THREE.SphereGeometry(BUBBLE.r + 0.04, 18, 12), new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.32, depthWrite: false }));
+      this.bubbleRim = new THREE.Mesh(new THREE.TorusGeometry(BUBBLE.r + 0.03, 0.025, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }));
+      this.puzzlet = fitModel(buildModel('puzzlet'), BUBBLE.r * 1.35);
+      this.group.add(this.bubble, this.bubbleRim, this.puzzlet);
+    }
+    if (R.ring) {
+      this.ringaling = fitModel(buildModel('ringaling'), 1.0);
+      this.ringDial = new THREE.Group();
+      const face = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 18), new THREE.MeshLambertMaterial({ color: 0xb8b4b0 })); face.rotation.x = Math.PI / 2;
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.03), new THREE.MeshBasicMaterial({ color: 0x302820 })); hand.position.set(0, 0.1, 0.04);
+      this.ringHand = new THREE.Group(); this.ringHand.add(hand); this.ringHand.position.z = 0.03;
+      this.ringDial.add(face, this.ringHand);
+      this.ringLines = new THREE.InstancedMesh(new THREE.BoxGeometry(0.04, 0.5, 0.04), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }), 5);
+      this.group.add(this.ringaling, this.ringDial, this.ringLines);
+    }
     this.group.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
     for (const m of [this.stones, this.dials]) for (let i = 0; i < m.count; i++) m.setColorAt(i, LR_LILAC);
     // each dial's frame: its middle, its face (normal), "up" on its face, and "right"
@@ -1556,6 +1574,8 @@ class LiftRewind extends Piece {
     this.clock += dt;
     const R = this.run, d = this.d, me = this.game.player?.pos, far = (x, z) => !me || Math.hypot(me.x - x, me.z - z) > FAR;
     for (const e of R.log.splice(0)) this.event(e);
+    for (const [id, key] of Object.entries(LR_FRIENDS)) { const v = (this.game.beaten || []).includes(key); if (v !== R.isFreed(id) && this.endT[id] == null) R.setFreed(id, v); } // (B2: the saved key is the truth: a load, "Start this world over")
+    this.drawEndings(far, me);
     const set = (mesh, i) => { d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); };
     const reset = () => { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); };
     // stones
@@ -1566,7 +1586,7 @@ class LiftRewind extends Piece {
       if (show && lifter && S.state === 'rest' && me && Math.hypot(me.x - S.pos.x, me.z - S.pos.z) < FLOAT.reach + 4) { // (the soft glow)
         reset(); d.position.set(S.pos.x, S.pos.y, S.pos.z); d.scale.setScalar(0.9 + 0.25 * pulse); set(this.glows, gi++);
       }
-      if (!show) { this.stones.setMatrixAt(i, ZERO); this.bands.setMatrixAt(i, ZERO); return; }
+      if (!show || S.s.bubble) { this.stones.setMatrixAt(i, ZERO); this.bands.setMatrixAt(i, ZERO); return; } // (B2: the bubble is drawn by drawEndings)
       any = true;
       const bob = held ? Math.sin(this.clock * 6) * 0.03 : 0;
       reset(); d.position.set(S.pos.x, S.pos.y + bob, S.pos.z); d.rotation.set(0, this.clock * (held ? 2 : 0.3), 0); set(this.stones, i);
@@ -1643,11 +1663,90 @@ class LiftRewind extends Piece {
     else if (e.kind === 'back') snd('ticktock');
     else if (e.kind === 'late') snd('miss');
     else if (e.kind === 'puffed') { snd('puff'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0xffd84a }); }
+    else if (e.kind === 'heavy' && e.what === 'bubble') whyOnce(this.game, 'lrbubble', 'Puzzlet is stuck in a bubble! Only a creature that can Lift could float it down.');
+    else if (e.kind === 'heavy' && e.what === 'ringaling') whyOnce(this.game, 'lrringaling', 'Ringaling is stuck in a stopped moment. Only a Time creature can turn it back.');
     else if (e.kind === 'heavy') whyOnce(this.game, e.what);
+    // B2: the endings
+    else if (e.kind === 'freed') { this.endT[e.id] = this.clock; snd(e.id === 'glassmaze' ? 'flowerpop' : 'swirlwarp'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: e.id === 'glassmaze' ? 0xdff4ff : 0xffd84a }, 1); rescueHere(this.game, e.id); }
+    else if (e.kind === 'winding') { snd('ticktock'); this.say('lrwinding', 'Stay by Ringaling while time turns back!'); }
+    else if (e.kind === 'ringlost') { snd('miss'); this.say('lrringlost', 'Time stopped again! Stay by Ringaling until it is free.'); }
+    else if (e.kind === 'ringfar') this.say('lrringfar', 'Too far! Turn Ringaling back from the last plank.', 2.5);
   }
-  info() { return this.run ? { liftrewind: this.run.info(), stoneGlow: this.glowing ?? 0, fallersDrawn: this.fallers?.count ?? 0, swirls: this.swirl?.count ?? 0, string: !!this.string?.visible } : {}; }
+  say(id, text, gap) { // (a line once a visit; `gap`: again after that many seconds)
+    const t = this.saidT ??= {};
+    if (gap ? this.clock - (t[id] ?? -99) < gap : this.said.has(id)) return;
+    this.said.add(id); t[id] = this.clock; this.game.ui?.toast?.(text);
+  }
+  // B2: Puzzlet in its bubble (and its hop out), Ringaling stopped in the air (and its flight up onto the islet)
+  drawEndings(far, me) {
+    const R = this.run, T = this.clock;
+    if (this.bubbleS) {
+      const S = this.bubbleS, freedT = this.endT.glassmaze, out = S.s.out, M = R.maze;
+      const inBubble = S.state !== 'free', hop = freedT != null ? T - freedT : null, show = !far(S.pos.x, S.pos.z);
+      this.bubble.visible = this.bubbleRim.visible = inBubble && show;
+      if (this.bubble.visible) {
+        const w = 1 + Math.sin(T * 4) * 0.04;
+        this.bubble.position.set(S.pos.x, S.pos.y, S.pos.z); this.bubble.scale.set(w, 2 - w, w);
+        this.bubbleRim.position.copy(this.bubble.position); this.bubbleRim.rotation.set(Math.PI / 2 + Math.sin(T) * 0.3, 0, T * 0.5);
+      }
+      // Puzzlet: in its bubble (grey, still), then hopping out of the start cup toward you and off to the Camp (2.6 s)
+      const hopping = hop != null && hop < 2.6;
+      this.puzzlet.visible = show && (inBubble || hopping);
+      if (inBubble && show) { this.puzzlet.position.set(S.pos.x, S.pos.y - BUBBLE.r * 0.55, S.pos.z); this.puzzlet.rotation.y = Math.sin(T * 1.3) * 0.5; greyFull(this.puzzlet, S.state === 'held' ? 0.5 : 0.8); animateModel(this.puzzlet.children[0], T * 0.3, false); }
+      else if (hopping && show) {
+        const k = Math.min(1, hop / 1.2), to = { x: out.x, z: (M?.room?.z0 ?? out.z + 2) + 1 };
+        this.puzzlet.position.set(out.x + (to.x - out.x) * k, out.y - 0.3 + Math.sin(k * Math.PI) * 1.6 + (M ? (M.g + 1 - out.y + 0.3) * k : 0), out.z + (to.z - out.z) * k);
+        this.puzzlet.rotation.y = 0; this.puzzlet.scale.setScalar(this.puzzlet.userData.fit * (1 + 1.3 * k) * (hop > 2.2 ? Math.max(0.05, (2.6 - hop) / 0.4) : 1));
+        greyFull(this.puzzlet, 0); animateModel(this.puzzlet.children[0], T, true);
+      }
+      if (hop != null && hop >= 2.6 && !this.endT.glassmazePuff) { this.endT.glassmazePuff = true; this.s.puff({ x: this.puzzlet.position.x, y: this.puzzlet.position.y + 0.4, z: this.puzzlet.position.z, colour: 0xb08aff }); }
+      if (inBubble && me && !far(S.pos.x, S.pos.z) && Math.hypot(me.x - S.pos.x, me.z - S.pos.z) < 14) this.say('lrpuzzlet', 'A little Puzzlet is stuck in a bubble at the top! Float it down to the bottom cup.');
+    }
+    if (this.ringaling) {
+      const g = R.ring, freedT = this.endT.clockbridge, k = freedT != null ? T - freedT : null, show = !far(g.x, g.z);
+      const flying = k != null && k < 3.2, stuck = g.state !== 'free';
+      this.ringaling.visible = show && (stuck || flying);
+      this.ringDial.visible = this.ringLines.visible = show && stuck;
+      if (stuck && show) {
+        const wind = g.state === 'winding' ? Math.min(1, (R.t - g.from) / RING.cast) : 0;
+        this.ringaling.position.set(g.x, g.y - 0.5 + wind * 0.4, g.z); this.ringaling.rotation.set(0.5 * (1 - wind), Math.PI, 0.35 * (1 - wind)); // (tipped over in mid-fall)
+        greyFull(this.ringaling, 0.85 * (1 - wind)); if (wind) animateModel(this.ringaling.children[0], T, true);
+        this.ringDial.position.set(g.x, g.y + 0.9, g.z + 0.02); this.ringDial.rotation.y = Math.PI;
+        this.ringHand.rotation.z = wind ? -T * 14 : -1.1; // (stopped; spinning back while it winds)
+        this.ringDial.children[0].material.color.setHex(wind ? 0xffd84a : 0xb8b4b0);
+        const d = this.d;
+        for (let i = 0; i < 5; i++) { d.position.set(g.x - 0.5 + i * 0.25, g.y + 0.6 + (i % 2) * 0.2, g.z - 0.3); d.rotation.set(0, 0, 0); d.scale.set(1, 1 - wind, 1); d.updateMatrix(); this.ringLines.setMatrixAt(i, d.matrix); } // (frozen motion lines over it: it was falling)
+        this.ringLines.instanceMatrix.needsUpdate = true;
+      } else if (flying && show) { // (up onto the islet, ringing, then off to the Camp)
+        const isle = R.groups.find(G => G.g.kind === 'bridge')?.g, u = Math.min(1, k / 1.1), tx = g.x + 3.2, ty = g.y + 2.2;
+        this.ringaling.position.set(g.x + (tx - g.x) * u, g.y + (ty - g.y) * u + Math.sin(u * Math.PI) * 1.5 + (k > 1.1 ? Math.abs(Math.sin(k * 14)) * 0.08 : 0), g.z - 1.2 * u);
+        this.ringaling.rotation.set(0, Math.PI + (k > 1.1 ? Math.sin(k * 30) * 0.15 : 0), 0); // (it rings!)
+        this.ringaling.scale.setScalar(this.ringaling.userData.fit * (k > 2.8 ? Math.max(0.05, (3.2 - k) / 0.4) : 1));
+        greyFull(this.ringaling, 0); animateModel(this.ringaling.children[0], T, true); void isle;
+      }
+      if (k != null && k >= 3.2 && !this.endT.clockbridgePuff) { this.endT.clockbridgePuff = true; this.s.puff({ x: this.ringaling.position.x, y: this.ringaling.position.y + 0.4, z: this.ringaling.position.z, colour: 0xffd84a }); }
+      if (stuck && me && R.groups.find(G => G.g.kind === 'bridge')?.triggered) this.say('lrringaling', 'Ringaling fell and time stopped! Turn it back from the last plank.');
+    }
+  }
+  info() { return this.run ? { liftrewind: this.run.info(), stoneGlow: this.glowing ?? 0, fallersDrawn: this.fallers?.count ?? 0, swirls: this.swirl?.count ?? 0, string: !!this.string?.visible, puzzletShown: !!this.puzzlet?.visible, bubbleShown: !!this.bubble?.visible, ringalingShown: !!this.ringaling?.visible, ringaling: this.run.ring?.state ?? null } : {}; }
 }
 const TOP_DIAL = () => TOP + 1.25; // (the planks' dials stand just over the bridge, on its north edge)
+// B2: a creature's real model inside a group scaled to `size` (its biggest side; `userData.fit` = the scale), feet at y 0
+function fitModel(m, size) {
+  const box = new THREE.Box3().setFromObject(m), v = box.getSize(new THREE.Vector3()), k = size / Math.max(0.01, v.x, v.y, v.z), g = new THREE.Group();
+  m.position.y -= box.min.y; g.add(m); g.scale.setScalar(k); g.userData.fit = k; return g;
+}
+// B2: a stuck creature's colours pulled toward grey (k 1 = grey; as MarshLook.palGrey / scribble.js greyOut)
+function greyFull(g, k) {
+  g.traverse(o => {
+    if (!o.isMesh) return;
+    for (const mat of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!mat?.color) continue;
+      const c = mat.userData.lrOrig ??= mat.color.clone(), l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+      mat.color.setRGB(c.r + (l * 0.8 - c.r) * k, c.g + (l * 0.8 - c.g) * k, c.b + (l * 0.82 - c.b) * k);
+    }
+  });
+}
 
 // Step D, night 2026-11-29/30, the last ability (charm.js): Charm. The rules are wayland.js Trials' CharmRun; this draws the grumpy ones (a
 // mole, a hedgehog, goats: merged vertex-coloured bodies and heads, one instanced mesh per kind and part), their eyes (shut slits while they
