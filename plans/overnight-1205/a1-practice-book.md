@@ -184,7 +184,23 @@ entrance, the lab kids get out of the book through a gate).
 
 ## Perf (`node tests/perf.mjs 1 --realm=wobble`, software WebGL)
 
-PERF
+One run each on this machine (4 cores shared by 4 agents at night, software WebGL: the numbers wobble by 10-20 % between runs;
+the main world, which nothing here touched, went 21.4 -> 18.5 fps on desktop between the two runs). `fpsPractice` (new in
+perf.mjs) stands at the practice places: before = the old Practice Pages' middle, after = the Practice Book's entrance.
+
+| | desktop before | desktop after | iPad before | iPad after |
+| --- | --- | --- | --- | --- |
+| Wobbleland fps (the Camp) | 14.2 | 11.1 | 6.8 | 6.1 |
+| fps at the practice places | 9.8 | 13.1 | 5.6 | 6.0 |
+| enter (ms) | 908 | 1100 | 1092 | 1102 |
+| chunks | 418 | 418 | 418 | 418 |
+| vertices | 831 776 | 819 552 | 831 836 | 819 612 |
+| draw calls N / E / S / W at the Camp | 404 / 271 / 94 / 163 | 292 / 284 / 144 / 296 | 381 / 259 / 94 / 159 | 269 / 273 / 142 / 307 |
+
+Fewer vertices (the dropped extra natural spots), the practice places themselves faster (packed in one place, not spread over
+the page's middle). At the Camp the south / west views now see the book's 34 places and signs (more draw calls there, fewer
+north). The Camp's fps drop is within this machine's noise but may be partly real: the book is in view from the Camp. Worth a
+real-iPad look.
 
 ## Tests
 
