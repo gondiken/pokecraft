@@ -1507,7 +1507,7 @@ export async function runLift({ fps = [60, 20], tries = 4 } = {}) {
     }
     // saved over a reload: a run told it was freed (from the save) has no bubble to lift, and keeps it so after a reset
     const tr = new E.W.Trials(E.w), Rr = tr.liftrewind;
-    Rr.setFreed('glassmaze', true); Rr.reset();
+    Rr.setFreed('glassmaze', true); Rr.reset(); for (let k = 0; k < 120; k++) Rr.step(E.player, 1 / 60); // (B2: and it stays gone while the run steps)
     const S2 = Rr.stones.find(q => q.s.bubble), eye = { x: S2.s.home.x, y: S2.s.home.y - 2, z: S2.s.home.z + 4 }, d = { x: 0, y: 2, z: -4 }, Ld = Math.hypot(2, 4); d.y /= Ld; d.z /= Ld;
     const ok = S2.state === 'free' && Rr.aimedRay(eye, d, ['lift'])?.kind !== 'lift';
     out['bubble.reload'] = ok; if (!ok) problems.push('Puzzlet: a freed bubble (from the save) can still be lifted');

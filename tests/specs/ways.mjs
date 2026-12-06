@@ -130,7 +130,9 @@
 //           blows the fire out), the model player's Burn! through each gap frees it (saved at once), it rides Mossback's shell, the ferry
 //           to the Marsh Landing, a reload (still well), the landing's glow home (mossback-*.png in plans/chapter3/heal/)
 //   giantendipad: the same on an emulated iPad with taps (why, Swap, the round button through the gaps; mossback-ipad.png)
-//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|heal|healipad|burrow|burrowipad|giant|marsh|healipad2|giantend|giantendipad|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
+//   liftend / rewindend / liftrewindipad: B2 the Glass Maze's and the Clock Bridge's endings: Puzzlet's bubble floated down the maze, Ringaling turned
+//           back from the last plank (real keys / taps), the celebration, saved at once, both at Inkpot Camp after a reload (*end-*.png in plans/chapter3/lift-rewind/)
+//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|heal|healipad|burrow|burrowipad|giant|marsh|healipad2|giantend|giantendipad|sneak|sense|sneakipad|lift|rewind|liftipad|liftend|rewindend|liftrewindipad|charm|charmipad|pose|fight|ipad|closed
 import path from 'node:path';
 import { devices } from 'playwright';
 import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
@@ -1911,6 +1913,161 @@ export default async function ({ browser, base, t }) {
       t.ok(fall === 'puffed' && crossed.across, `the Clock Bridge: walking straight on, the planks fall under Flipsand: puffed back to the top step (${fall}); turning each plank back as it falls (E), waiting on a plank until the next is back and its hand far from the top: across (${JSON.stringify(crossed)})`);
     }
     t.ok(!page.errors.length, `${tag}lift / rewind: no page errors (${page.errors.join('; ')})`);
+    await page.context().close();
+  }
+
+  // B2 (overnight 2026-12-05/06): the Glass Maze's and the Clock Bridge's endings with real keys / taps through the game's own loop:
+  // Puzzlet's bubble floated down the maze (waiting at each shutter), Ringaling turned back from the last plank; the celebration, saved at
+  // once, both at Inkpot Camp after a reload (screenshots *end-*.png in plans/chapter3/lift-rewind/)
+  if (want('liftend') || want('rewindend') || want('liftrewindipad')) for (const dev of [(want('liftend') || want('rewindend')) && null, want('liftrewindipad') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
+    const ipad = !!dev, tag = ipad ? 'iPad: ' : '', dir = ipad ? 'ipad-' : '', doLift = ipad || want('liftend'), doRing = ipad || want('rewindend');
+    const LRD = path.join(ROOT, 'plans/chapter3/lift-rewind');
+    const shotLR = async (page, name) => { await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren()); await page.screenshot({ path: path.join(LRD, name), timeout: 180000 }); console.log(`    screenshot plans/chapter3/lift-rewind/${name}`); };
+    const page = await openGame(browser, base, { query: '?preview', ...(dev ? { contextOptions: devices[dev] } : {}) });
+    await newGame(page, 0);
+    await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = [S.makeCreature('scalewing', 30), S.makeCreature('thinkit', 30), S.makeCreature('flipsand', 30)]; });
+    await intoWobble(page, { creature: true });
+    const act = () => page.evaluate(() => window.pokecraft.touch?.cur?.().act.label ?? '');
+    const look = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.player.lookAt({ x, y, z }), [x, y, z]);
+    const as = async sp => { for (let k = 0; k < 3 && (await be(page)).species !== sp; k++) await page.keyboard.press(['Digit1', 'Digit2', 'Digit3'][['scalewing', 'thinkit', 'flipsand'].indexOf(sp)]).then(() => frames(page, 3)); };
+    const tapAt = async (x, y, z) => { const at = await page.evaluate(([x, y, z]) => { const g = window.pokecraft, c = g.camera; c.updateMatrixWorld(); const v = c.position.clone().set(x, y, z).project(c); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, [x, y, z]); await page.touchscreen.tap(at[0], at[1]); await frames(page, 3); return at; };
+    const yay = () => page.evaluate(() => document.getElementById('celebrate')?.textContent ?? '');
+    const saved = key => page.evaluate(k => ({ key: window.pokecraft.beaten.includes(k), saved: (localStorage.getItem('pokecraft-save-v2') || '').includes(k) }), key);
+    const FR = await page.evaluate(async () => (await import('/src/liftrewind.js')).LR_FRIENDS);
+    if (doLift) {
+      // Puzzlet's bubble: as Thinkit at the maze's foot, look up at it: Lift!; steered down cell by cell, waiting at each shutter until it
+      // will stay open, to the start cup: it pops, Puzzlet is free (celebrate), saved at once
+      const B0 = await page.evaluate(async () => { const g = window.pokecraft, L = g.world.liftrewind, M = L.maze, LR = await import('/src/liftrewind.js'), S = L.stones.find(q => q.bubble), cells = [...M.path].reverse();
+        const pair = (a, b, sh) => (a[0] === sh.a[0] && a[1] === sh.a[1] && b[0] === sh.b[0] && b[1] === sh.b[1]) || (a[0] === sh.b[0] && a[1] === sh.b[1] && b[0] === sh.a[0] && b[1] === sh.a[1]);
+        return { home: S.home, out: S.out, g: M.g, z: M.z, pts: [[S.home.x, S.home.y, S.home.z], ...cells.map(([i, j]) => { const c = LR.cellMid(i, j, M.g); return [c.x, c.y, c.z]; }), [S.out.x, S.out.y, S.out.z]],
+          waits: M.shutters.map((sh, k) => ({ k, at: 1 + cells.findIndex((c, n) => n > 0 && pair(cells[n - 1], c, sh)) })) }; });
+      await as('thinkit');
+      await put(page, B0.home.x - 1.5, B0.g + 1, B0.z + 7.5, 0, 0.3); await frames(page, 4);
+      await look(B0.home.x, B0.home.y, B0.home.z); await frames(page, 3);
+      const told = await toastLike(page, /Puzzlet/), a0 = await act();
+      await shotLR(page, `${dir}liftend-bubble.png`);
+      if (ipad) await tapAt(B0.home.x, B0.home.y, B0.home.z); else { await page.keyboard.press('KeyE'); await frames(page, 3); }
+      await frames(page, 10);
+      const held = await page.evaluate(() => window.pokecraft.world.trials.liftrewind.held?.s.id ?? null);
+      t.ok(a0 === 'Lift!' && held === 'puzzlet' && /stuck in a bubble/i.test(told), `${tag}Puzzlet's bubble at the maze's top: "${told.split(' | ').find(x => /Puzzlet/.test(x)) ?? told}"; the button says "${a0}"; ${ipad ? 'a tap on it' : 'E'} lifts it (${held})`);
+      // the steering (as a mouse / a finger turning the view would), in the page: a dropped / bonked bubble is lifted again with E
+      const r = await page.evaluate(async ([pts, waits]) => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.liftrewind, LRm = await import('/src/liftrewind.js'), key = c => { document.dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })); document.dispatchEvent(new KeyboardEvent('keyup', { code: c, bubbles: true })); };
+        return await new Promise(res => {
+          let i = 0, went = -1, pic = false; const t0 = performance.now();
+          const go = () => {
+            const H = R.stones.find(q => q.s.bubble), S = R.held;
+            if (R.isFreed('glassmaze')) { res({ freed: true, bonks: R.counts.bonk ?? 0, lifts: R.counts.lift ?? 0 }); return; }
+            if (performance.now() - t0 > 500000) { res({ timeout: true, i }); return; }
+            if (!S) { if (H.state === 'rest') { p.lookAt(H.pos); if (g.touch?.cur?.().act.label === 'Lift!') { key('KeyE'); i = 0; went = -1; } } requestAnimationFrame(go); return; }
+            const at = q => Math.hypot(S.pos.x - q[0], S.pos.y - q[1], S.pos.z - q[2]);
+            while (i < pts.length - 1 && at(pts[i]) < 0.08) i++;
+            let k = i; const w = waits.find(q => q.at === i);
+            if (w && went !== i) { let ok = true; for (let s = 0.1; s <= 0.85; s += 0.05) if (LRm.shutterOpen(w.k, R.mazeT() + s) < 1) ok = false; if (ok) went = i; else k = Math.max(0, i - 1); }
+            const o = S.off ?? { x: 0, y: 0, z: 0 }; p.lookAt({ x: pts[k][0] - o.x, y: pts[k][1] - o.y, z: pts[k][2] - o.z });
+            if (!pic && i >= 4) { pic = true; res({ pause: true, i }); return; }
+            requestAnimationFrame(go);
+          };
+          go();
+        });
+      }, [B0.pts, B0.waits]);
+      if (r.pause && !ipad) await shotLR(page, 'liftend-steer.png');
+      const r2 = r.pause ? await page.evaluate(async ([pts, waits]) => { // (on from where it is)
+        const g = window.pokecraft, p = g.player, R = g.world.trials.liftrewind, LRm = await import('/src/liftrewind.js'), key = c => { document.dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })); document.dispatchEvent(new KeyboardEvent('keyup', { code: c, bubbles: true })); };
+        return await new Promise(res => {
+          let i = 0, went = -1; const t0 = performance.now();
+          if (R.held) { let best = 1e9; pts.forEach((q, k) => { const d = Math.hypot(R.held.pos.x - q[0], R.held.pos.y - q[1], R.held.pos.z - q[2]); if (d < best) { best = d; i = k; } }); }
+          const go = () => {
+            const H = R.stones.find(q => q.s.bubble), S = R.held;
+            if (R.isFreed('glassmaze')) { res({ freed: true, bonks: R.counts.bonk ?? 0, lifts: R.counts.lift ?? 0 }); return; }
+            if (performance.now() - t0 > 500000) { res({ timeout: true, i }); return; }
+            if (!S) { if (H.state === 'rest') { p.lookAt(H.pos); if (g.touch?.cur?.().act.label === 'Lift!') { key('KeyE'); i = 0; went = -1; } } requestAnimationFrame(go); return; }
+            const at = q => Math.hypot(S.pos.x - q[0], S.pos.y - q[1], S.pos.z - q[2]);
+            while (i < pts.length - 1 && at(pts[i]) < 0.08) i++;
+            let k = i; const w = waits.find(q => q.at === i);
+            if (w && went !== i) { let ok = true; for (let s = 0.1; s <= 0.85; s += 0.05) if (LRm.shutterOpen(w.k, R.mazeT() + s) < 1) ok = false; if (ok) went = i; else k = Math.max(0, i - 1); }
+            const o = S.off ?? { x: 0, y: 0, z: 0 }; p.lookAt({ x: pts[k][0] - o.x, y: pts[k][1] - o.y, z: pts[k][2] - o.z });
+            requestAnimationFrame(go);
+          };
+          go();
+        });
+      }, [B0.pts, B0.waits]) : r;
+      await frames(page, 4);
+      const y1 = await yay(), s1 = await saved(FR.glassmaze);
+      await frames(page, 6); await shotLR(page, `${dir}liftend-free.png`);
+      t.ok(r2.freed && /Puzzlet is free/.test(y1) && s1.key && s1.saved, `${tag}steered down the maze, waiting at each shutter: at the start cup the bubble pops, "${y1}" (${JSON.stringify(r2)}), saved at once (${JSON.stringify(s1)})`);
+    }
+    if (doRing) {
+      // Ringaling: as Flipsand up onto the bridge's landing (the planks start falling: Ringaling stopped in mid-fall), then on its islet
+      // (crossing is the 'rewind' part's); from there turn the last plank back, step onto it by Ringaling, Rewind! it and keep still
+      const BR = await page.evaluate(async () => { const M = await import('/src/liftrewind.js'), L = window.pokecraft.world.liftrewind; return { ...M.BRIDGE, ring: L.ring, cast: M.RING.cast }; });
+      await as('flipsand');
+      const cz = (BR.z0 + BR.z1 + 1) / 2;
+      await put(page, (BR.landing.x0 + BR.landing.x1 + 1) / 2, 32, cz, -Math.PI / 2, -0.1); await frames(page, 4);
+      await poll(page, `g.world.trials.liftrewind.groups.find(q => q.g.id === '${BR.id}').triggered && 1`);
+      await put(page, BR.islet.x0 + 2, 32, cz, Math.PI / 2, -0.1); await frames(page, 4);
+      await look(BR.ring.x, BR.ring.y, BR.ring.z); await frames(page, 3);
+      const told = await toastLike(page, /Ringaling/);
+      await shotLR(page, `${dir}rewindend-stopped.png`);
+      // from the islet: a press at Ringaling is too far
+      const a0 = await act(); if (ipad) await tapAt(BR.ring.x, BR.ring.y, BR.ring.z); else { await page.keyboard.press('KeyE'); await frames(page, 3); }
+      const far = await toastLike(page, /Too far/), st0 = await page.evaluate(() => window.pokecraft.world.trials.liftrewind.ring.state);
+      t.ok(/time stopped/i.test(told) && a0 === 'Rewind!' && /Too far/.test(far) && st0 === 'frozen', `${tag}the bridge falls, Ringaling stopped in mid-fall: "${told.split(' | ').find(x => /Ringaling/.test(x)) ?? told}"; from the islet "${a0}" says "${far.split(' | ').find(x => /far/.test(x)) ?? far}" (${st0})`);
+      // the player, in the page: E / W as real key events; on the iPad the Rewind! at Ringaling is a tap on it (handed out of the page)
+      const ring = async () => page.evaluate(async ([BR, ipad]) => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.liftrewind, G = R.groups.find(q => q.g.id === BR.id), L4 = G.things[BR.planks - 1], cz = (BR.z0 + BR.z1 + 1) / 2;
+        const key = c => { document.dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })); document.dispatchEvent(new KeyboardEvent('keyup', { code: c, bubbles: true })); };
+        const mid = C => { const b = C.c.box; return { x: (b.x0 + b.x1) / 2, y: b.y0 + 0.9, z: (b.z0 + b.z1) / 2 }; };
+        const steerTo = (x, z) => { p.yaw = Math.atan2(-(x - p.pos.x), -(z - p.pos.z)); p.pitch = -0.15; };
+        const ringX = BR.ring.x + 0.8, ringZ = BR.z1 + 0.68, speed = 7, margin = 0.6;
+        return await new Promise(res => {
+          const t0 = performance.now(); let pressed = -9, aimed = false;
+          const go = () => {
+            const Rg = R.ring, x = p.pos.x, RT = R.bridgeT, RR = R.help.rate(BR.id), left = L4.state === 'up' ? (L4.due - RT) / RR : -1;
+            const need = (Math.abs(ringX - x) + 0.1) / speed + BR.cast + (BR.islet.x0 - 0.2 - ringX) / speed + margin;
+            p.keys.KeyW = false;
+            if (Rg.state === 'free') { p.keys = {}; res({ free: true, puffed: R.counts.puffed ?? 0, rewinds: R.counts.rewind ?? 0 }); return; }
+            if ((R.counts.puffed ?? 0) > 4 || performance.now() - t0 > 400000) { p.keys = {}; res({ free: false, puffed: R.counts.puffed ?? 0, state: Rg.state }); return; }
+            if (Rg.state === 'winding') { p.lookAt(Rg); requestAnimationFrame(go); return; } // (keep still while it turns back)
+            if (x >= BR.islet.x0 - 0.2) { // on the islet: turn the last plank back when it falls, step on when it holds long enough
+              if (L4.state === 'down' && R.canRewind(L4) && R.t - pressed > 0.3) { p.lookAt(mid(L4)); if (aimed && g.touch?.cur?.().act.label === 'Rewind!') { key('KeyE'); pressed = R.t; aimed = false; } else aimed = true; }
+              else if (L4.state === 'up' && left > need) { steerTo(ringX, ringZ); p.keys.KeyW = true; }
+              else p.lookAt(mid(L4));
+            } else if (R.nearRing(p.pos) && Math.abs(x - ringX) < 0.35) { // by Ringaling on the last plank
+              p.lookAt(Rg);
+              const back = (BR.islet.x0 - 0.2 - x) / speed;
+              if (left > BR.cast + back + margin && g.touch?.cur?.().act.label === 'Rewind!') { if (ipad) { res({ tap: true }); return; } key('KeyE'); }
+              else if (left <= back + 0.4) { steerTo(BR.islet.x0 + 1.5, cz); p.keys.KeyW = true; } // (it will not hold: back to the islet)
+            } else if (L4.state === 'up' && left > need) { steerTo(ringX, ringZ); p.keys.KeyW = true; }
+            else { steerTo(BR.islet.x0 + 1.5, cz); p.keys.KeyW = true; }
+            requestAnimationFrame(go);
+          };
+          go();
+        });
+      }, [BR, ipad]);
+      let rr = await ring();
+      for (let k = 0; k < 6 && rr.tap; k++) { await tapAt(BR.ring.x, BR.ring.y, BR.ring.z); if (!ipad || k === 0) await shotLR(page, `${dir}rewindend-winding.png`); rr = await ring(); }
+      await frames(page, 4);
+      const y2 = await yay(), s2 = await saved(FR.clockbridge);
+      await page.evaluate(([x, z]) => { const p = window.pokecraft.player; p.lookAt({ x, y: 33, z }); }, [BR.islet.x0 + 2, cz]); await frames(page, 6);
+      await shotLR(page, `${dir}rewindend-free.png`);
+      t.ok(rr.free && /Ringaling is free/.test(y2) && s2.key && s2.saved, `${tag}the last plank turned back, on it by Ringaling, ${ipad ? 'a tap on it' : 'E'} and keeping still: time turns back, "${y2}" (${JSON.stringify(rr)}), saved at once (${JSON.stringify(s2)})`);
+    }
+    // a reload: both wait at Inkpot Camp; the bubble and Ringaling are gone from their places
+    await page.evaluate(() => window.pokecraft.save?.(true));
+    await page.reload();
+    await page.waitForFunction(() => window.pokecraft?.world, null, { timeout: 120000 });
+    await page.evaluate(() => [...document.querySelectorAll('#title-buttons button')].find(b => /Continue/.test(b.textContent))?.click());
+    await waitFor(page, () => window.pokecraft.place === 'wobble' && !window.pokecraft.realms.busy && window.pokecraft.world.trials?.liftrewind, null, 120000);
+    const want2 = [doLift && 'glassmaze', doRing && 'clockbridge'].filter(Boolean);
+    const C0 = await page.evaluate(async () => { const W = await import('/src/wobbleland.js'); return W.CAMP; });
+    await put(page, C0.x + 10.5, 11, C0.z + 6.5, 0, -0.1); await frames(page, 6);
+    const home = await waitFor(page, ids => ids.every(id => (window.pokecraft.gymLive.of('part:wobble').info().campFriends || []).includes(id)), want2, 60000).then(() => true, () => false);
+    const after = await page.evaluate(() => { const R = window.pokecraft.world.trials.liftrewind, i = window.pokecraft.gymLive.of('part:wobble').info(); return { friends: i.campFriends, bubble: R.stones.find(q => q.s.bubble).state, ring: R.ring.state, freed: R.info().freed }; });
+    await page.evaluate(([x, z]) => window.pokecraft.player.lookAt({ x, y: 11.5, z }), [C0.x + 10.5, C0.z + 1.5]); await frames(page, 6);
+    await shotLR(page, `${dir}liftrewind-end-camp.png`);
+    t.ok(home && (!doLift || after.bubble === 'free') && (!doRing || after.ring === 'free'), `${tag}after a reload: ${want2.join(' and ')} wait at Inkpot Camp (${JSON.stringify(after)})`);
+    t.ok(!page.errors.length, `${tag}lift / rewind endings: no page errors (${page.errors.join('; ')})`);
     await page.context().close();
   }
 

@@ -466,7 +466,7 @@ export class LiftRewindRun {
       }
     }
     for (const S of this.stones) {
-      if (S.state === 'held') continue;
+      if (S.state === 'held' || S.state === 'free') continue; // (B2: a freed bubble is gone for good)
       if (S.state === 'rest') {
         if (S.bowl || (S.pos.x === S.s.home.x && S.pos.y === S.s.home.y && S.pos.z === S.s.home.z)) continue;
         if (Math.hypot(pos.x - S.pos.x, pos.z - S.pos.z) > FLOAT.home) { this.home(S, ev, 'home'); continue; } // (the world heals)
