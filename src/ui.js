@@ -391,7 +391,7 @@ export class UI {
       if (g.party.length > 1) btns.push(el('button', { onclick: () => { g.box.push(...g.party.splice(i, 1)); this.refreshPanel(); } }, 'To box'));
     } else {
       // i is the real index in game.box (the box view may be sorted or filtered).
-      if (g.party.length < teamMax(g)) btns.push(el('button', { onclick: () => { g.party.push(...g.box.splice(i, 1)); this.refreshPanel(); } }, 'To team'));
+      if (g.party.length < teamMax(g)) btns.push(el('button', { onclick: () => { const [m] = g.box.splice(i, 1); delete m.waiting; g.party.push(m); this.refreshPanel(); } }, 'To team'));
       btns.push(sp.designed ? el('button', { class: 'letgo dim', title: 'Your guardian is one of a kind' }, 'Stays with you') // a designed guardian never goes (the Wizard's Tower)
         : el('button', { class: 'letgo', onclick: () => this.askLetGo(c) }, 'Let go'));
     }
@@ -405,6 +405,7 @@ export class UI {
           el('div', {}, typeLink(sp.type, t => this.openBook({ type: t })), ` Lv${c.level}`),
           (c.traits || []).length > 0 && el('div', { class: 'traits' }, ...c.traits.filter(id => TRAITS[id]).map(id =>
             el('span', { class: 'trait', 'data-trait': id }, TRAITS[id].text))))),
+      !inParty && c.waiting && el('div', { class: 'waiting' }, '🏠 Back in your team when you leave'), // owner 2026-12-06 (teamsize.js)
       creatureChips(sp, c, { onPick: id => this.filterBox({ ability: id }, true) }), // chapter 3 step B: what it can do, the card's full width; owner 2026-12-05: a tap on a badge filters the box by it
       el('div', {}, `HP ${c.hp}/${st.maxHp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd}`),
       el('div', { class: 'hpbar' }, el('div', { style: `width:${frac * 100}%;background:${hpColor(frac)}` })),

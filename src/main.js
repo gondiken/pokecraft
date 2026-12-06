@@ -332,7 +332,7 @@ function showStarters() {
 }
 
 function startNew(starterId) {
-  game.party = [makeCreature(starterId, 6)]; game.awayTeam = null;
+  game.party = [makeCreature(starterId, 6)]; game.awayTeam = null; game.teamSplit = false;
   game.box = [];
   game.book.reset(); game.book.syncTeam();
   game.swaps?.load(null); // wave 17
@@ -364,7 +364,7 @@ function startNew(starterId) {
 }
 
 function continueGame(saved) {
-  game.party = saved.party || []; game.awayTeam = null; // (teamsize.js splits it again inside Wobbleland)
+  game.party = saved.party || []; game.awayTeam = null; game.teamSplit = false; // (teamsize.js splits it again inside Wobbleland)
   game.box = saved.box || [];
   const drawn = fixTraits(game.party, 'party') + fixTraits(game.box, 'box'); // T26: old saves get a uid + traits
   fixPaint(game.party, SPECIES); fixPaint(game.box, SPECIES); // junk paint -> the design's colours; paint on any other creature is dropped
@@ -1339,7 +1339,7 @@ function frame(now) {
     game.creatures.update(dt, new THREE.Vector3(MID_X, 0, MID_Z), game.spawnPoint, false, false);
   } else {
     const team = syncTeam(game); // owner 2026-12-05: a world that takes fewer creatures along (Wobbleland: three)
-    if (team) { game.ui.renderHud(); if (team === 'split' && !game.toldOnce?.has('team3')) { game.toldOnce?.add('team3'); game.ui.toast(`🐾 Three come along here: ${game.party.map(c => nameOf(c)).join(', ')}.`); } }
+    if (team) { game.ui.renderHud(); if (team === 'split') game.ui.toast(`🐾 Three come along here: ${game.party.map(c => nameOf(c)).join(', ')}. The others wait in your box.`); else if (team === 'joined') game.ui.toast('🐾 Your whole team is back!'); } // (owner 2026-12-06: they wait in the box, teamsize.js)
     p.joy = game.touch.joy;
     const before = p.pos.clone(); // T30
     if (playing() && !game.scribble.holdsPlayer()) p.update(dt); // chapter 3: behind your creature in a scribble fight you stand still

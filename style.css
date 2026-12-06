@@ -209,6 +209,7 @@ body.touch #ask button { min-height: 64px; font-size: 24px; }
 .mon .top { display: flex; justify-content: space-between; align-items: center; }
 .mon .nm { font-family: 'Press Start 2P', monospace; font-size: 11px; }
 .mon .traits { margin-top: 3px; }
+.mon .waiting { margin: 3px 0; font-size: 11px; color: #2f6b3a; font-weight: bold; }
 .mon .trait { display: inline-block; font-size: 8px; font-family: 'Press Start 2P', monospace; padding: 3px 6px; border-radius: 8px; background: #ffd27a; color: #3a2a00; border: 2px solid #1b1d26; }
 body.touch .mon .trait { font-size: 9px; }
 .mon .moves { display: flex; flex-wrap: wrap; gap: 4px; }
