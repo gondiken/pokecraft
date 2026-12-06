@@ -40,7 +40,14 @@ Bumpy Hills is on Wobbleland's new land, south-east of Glowcap Caves (x 224..351
       |          +=========|  |=======================+  z232   [] = the stone    |
       |          |  (22)  CROSSING x290-291    (23)   |                           |
       |          +====== VALLEY A (pit to y 11) ======+  z262                     |
-      |                                  |:| LANDSLIDE tunnel x300 (pockets o)    |
+      |                                  |:| `node tests/hillscheck.mjs`: **ok**. It walks the standing cells (one block up, any drop) as built and again after each step:
+- as built, only the outside can be reached (8,918 cells);
+- after Dig, valley A too (10,829);
+- after Push, valley B (12,810);
+- after Climb, the plateau (22,221);
+- after Zap, the summit (22,830).
+
+Above y 21 the only grippable faces are the Stone Fall's seven columns. Both tops sit over the cloud ceiling, and the massif keeps away from the page's edges.SLIDE tunnel x300 (pockets o)    |
  z279 +----------------------------------|:|---------------------------------------+
       |                         (21)      mouth  (start 300.5, 282.5)            |
  z303 +------------------------------ blank page ----------------------------------+
@@ -67,7 +74,38 @@ Bumpy Hills is on Wobbleland's new land, south-east of Glowcap Caves (x 224..351
 
 ## Bot tables (tests/hillsbots.mjs, the real Player and HillsRun in Node; wins at 60 fps · 20 fps)
 
-BOT_TABLES
+Each cell = wins at 60 fps · 20 fps. "kid" reacts only to what is shown, 0.35 s late. "Easy + most help" = Easy with the most kind help from the first try (`HILLS_KIND=max`). Naive rows never win on any level; skilled and kid always do. Run: `node tests/hillsbots.mjs` (`PC_DIFFICULTY=easy|hard`, `HILLS_KIND=max`).
+
+| step · bot | Normal | Easy | Hard | Easy + most help | median s (Normal, 60) |
+| --- | --- | --- | --- | --- | --- |
+| dig · skilled | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 21.55 |
+| dig · skilledRock | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 21.55 |
+| dig · kid | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 8/8 · 8/8 | 22.58 |
+| dig · mash | 0/8 · 0/8 | 0/8 · 0/8 | 0/8 · 0/8 | 0/8 · 0/8 | - |
+| dig · afterSlide | 0/8 · 0/8 | 0/8 · 0/8 | 0/8 · 0/8 | 0/8 · 0/8 | - |
+| dig · nonDigger | 0/8 · 0/8 | 0/8 · 0/8 | 0/8 · 0/8 | 0/8 · 0/8 | - |
+| dig · climber | 0/8 · 0/8 | 0/8 · 0/8 | 0/8 · 0/8 | 0/8 · 0/8 | - |
+| push · skilled | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 13.37 |
+| push · skilledMetal | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 13.37 |
+| push · kid | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 13.97 |
+| push · holdW | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | - |
+| push · nonPusher | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | - |
+| push · zapper | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | - |
+| climb · skilled | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 7.77 |
+| climb · kid | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 7.77 |
+| climb · straightUp | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | - |
+| climb · flier | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | - |
+| climb · walker | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | - |
+| climb · pusher | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | - |
+| zap · skilled | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 4.55 |
+| zap · skilledMetal | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 4.55 |
+| zap · kid | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 12/12 · 12/12 | 4.43 |
+| zap · standStill | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | - |
+| zap · standAtEnd | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | - |
+| zap · nonZapper | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | - |
+| zap · flier | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | 0/12 · 0/12 | - |
+
+The skilled rows win with every team that has the ability (e.g. `skilledRock` digs as a Rock creature). Without it, a creature never wins (`nonDigger`, `climber`, `nonPusher`, `zapper`, `pusher`, `nonZapper`). Fliers fail both the Stone Fall and the Swinging Fan.
 
 ## The land (tests/hillscheck.mjs)
 
@@ -75,15 +113,60 @@ LAND
 
 ## Perf (`node tests/perf.mjs 1 --realm=wobble`)
 
-PERF
+| | before | after |
+| --- | --- | --- |
+| desktop: Wobbleland vertices | 831,776 | 911,376 |
+| desktop: GPU memory | 30 MB | 33 MB |
+| desktop: enter | 908 ms | 970 ms |
+| desktop: fps (software GL) | 14.26 | 13.72 |
+| iPad: vertices | 831,836 | 911,436 |
+| iPad: GPU memory | 30 MB | 33 MB |
+| iPad: enter | 1,092 ms | 1,245 ms |
+| iPad: fps (software GL) | 6.76 | 7.02 |
+| draw calls N / E / S / W (desktop) | 404 / 271 / 94 / 163 | 410 / 285 / 100 / 169 |
+
+The new hills probes (draw calls, desktop · iPad):
+- `hillsAir` 191 · 180
+- `hillsSlide` 249 · 239
+- `hillsCross` 206 · 194
+- `hillsFan` 161 · 155
+- `hillsTop` 137 · 131
+
+The main world is unchanged. One run each, so the fps numbers are noise.
 
 ## Tests
 
-TESTS
+- `node run.mjs hills` (`HILLS_ONLY=node|look|real|ipad`): **all pass**. `real` takes about 4 min; `node,look,ipad` together about 1 min.
+  - **node:** the bots and the land check.
+  - **look:** screenshots; route labels along the journey ("⛏️ The Landslide · ⛏️ Dig through · 🪨 The Boulder Crossing · 🪨 Push it through · 🧗 The Stone Fall · ⬇️ Down").
+  - **real:** real keys through the game's own loop.
+    - At the Landslide as a non-digger: the why line, then the card after tries, then F swaps to the digger.
+    - Naive runs fail: mashing E (12 game-s), holding W (10 s), climbing straight up (8 s).
+    - Skilled runs of Dig, Push, Climb and Zap each save their key at once.
+    - Reload: the steps stay done.
+    - A fight at patch 22.
+    - The knot 27: four foes including the Grumble. The hills colour in, the rainbow shows, and both survive a reload.
+  - **ipad:** the Place slot swaps, and the action button digs.
+- `node tests/hillsbots.mjs` on Normal, Easy, Hard and Easy + most help: all rows ok (table above).
+- `node tests/hillscheck.mjs`: ok.
+- `node tests/wobblecheck.mjs`: ok except "the first page changed", which fails on the base too (see Left / known).
+- Patch bots (browser): see Left / known.
 
 ## Screenshots (`plans/chapter3/bumpy-hills/`)
 
-SHOTS
+- `hills-air.png`: the massif from the air.
+- `hills-slide.png`: the Landslide.
+- `hills-need-dig.png`: the "Needs Dig" card.
+- `hills-valley-a.png`: the first valley.
+- `hills-cross.png`: the Boulder Crossing.
+- `hills-climb.png`: the Stone Fall.
+- `hills-plateau.png`: the plateau.
+- `hills-fan.png`: the coil and fan.
+- `hills-fan-ride.png`: riding the wind.
+- `hills-fight.png`: a hills fight.
+- `hills-knot.png`: the knot's Grumble.
+- `hills-bright.png`: coloured in with the rainbow.
+- `hills-ipad.png`: the iPad view.
 
 ## Questions for the owner
 
@@ -95,7 +178,17 @@ SHOTS
 ## Left / known
 
 - The high-ground fight twist (above).
-- In-browser patch bots for 21-27: `WOBBLE_PATCHES=21,22,23,24,25,26,27 node tests/wobblebots.mjs` works without changes (hills patches go through `runPatches`). PATCHBOTS
+- In-browser patch bots for 21-27: `WOBBLE_PATCHES=21,22,23,24,25,26,27 node tests/wobblebots.mjs` works without changes (hills patches go through `runPatches`). Result with `WOBBLE_GAMES=1 WOBBLE_NAIVE=6`: every patch is **ok**.
+
+| patch | mashing | skilled | person | person's times |
+| --- | --- | --- | --- | --- |
+| 21 | 2/24 | 2/2 | 2/2 | 44, 54 s |
+| 22 | 0/24 | 2/2 | 2/2 | 58, 96 s |
+| 23 | 0/24 | 2/2 | 2/2 | 55, 60 s |
+| 24 | 0/24 | 2/2 | 2/2 | 49, 85 s |
+| 25 | 0/24 | 2/2 | 2/2 | 56, 102 s |
+| 26 | 0/24 | 2/2 | 1/2 | 98 s |
+| 27 (knot) | 0/24 | 2/2 | 2/2 | 92, 133 s |
 - `tests/wobblecheck.mjs` "the first page changed (hash 2321076220)" also fails **without** my changes. The first 224 x 224 page is block for block the same as `claude/upbeat-cerf-dn3fnf` (I compared every cell). The pinned hash is stale from an earlier change, not from this one.
 - My worktree was branched from an old base (1c72ec9). I reset it to `claude/upbeat-cerf-dn3fnf` (28cca24) first. Other overnight worktrees may have the same old base.
 
