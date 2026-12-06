@@ -150,6 +150,8 @@ class PaintPots extends Piece {
   }
   update(dt, p) {
     this.t += dt;
+    const keys = new Set(this.game.beaten || []), sig = this.game.world?.wobble ? TRAIL_POTS.map(q => (q.when(keys) ? 1 : 0)).join('') : '';
+    if (sig !== this.trailSig) { const fresh = this.trailSig != null; this.trailSig = sig; this.keysChanged(fresh); } // (trail pots come with adventure keys, not only patches)
     this.hop = p && this.s.playing() ? hopOf(this.pots, p.pos, p.yaw) : { here: null, to: null };
     const to = this.hop.to;
     this.beam.visible = !!to;
@@ -2644,7 +2646,7 @@ export class WobbleLive {
   // the guide arrow: a piece that knows where you should go right now (owner 2026-12-05: Mossback's glowing thorn) beats the land's own
   aim(p) { for (const x of this.pieces) { const a = x.aim?.(p); if (a) return a; } return null; }
   offers(p) { return this.pieces.map(x => { const o = x.offer ? x.offer(p) : (w => (w ? { word: w, t: 0, off: 0 } : null))(x.near?.(p)); return o && { ...o, piece: x }; }); }
-  chosen(p) { return pickOffer(this.offers(p)); }
+  chosen(p) { const pot = this.pots.near(p); if (pot) return { word: pot, t: 0, off: 0, piece: this.pots }; return pickOffer(this.offers(p)); } // (owner 2026-12-06: standing in a paint pot = a hop, even by the marsh's ice)
   near(p) {
     if (!this.playing() || p !== this.game.player) return null;
     return this.chosen(p)?.word ?? null;
