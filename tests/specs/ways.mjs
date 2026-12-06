@@ -625,9 +625,9 @@ export default async function ({ browser, base, t }) {
       await put(page, G.x0 + 8.5, G.g + 1, G.z0 + 4.5, Math.PI / 2, -0.2); await frames(page, 3); // (east of ball 1, facing west)
       await shot(page, 'ways-garden.png');
       await page.keyboard.down('w');
-      await poll(page, "g.gymLive.of('part:wobble').info().earth.balls[0] !== '97,11,44'");
+      await poll(page, `g.gymLive.of('part:wobble').info().earth.balls[0] !== '${97 + GDD[0]},11,${44 + GDD[1]}'`);
       await page.keyboard.up('w');
-      const rolled = await poll(page, "(() => { const e = g.gymLive.of('part:wobble').info().earth; return e.balls[0] === '91,11,44' && e; })()");
+      const rolled = await poll(page, `(() => { const e = g.gymLive.of('part:wobble').info().earth; return e.balls[0] === '${91 + GDD[0]},11,${44 + GDD[1]}' && e; })()`);
       await shot(page, 'ways-garden-rolled.png');
       t.ok(rolled, `the Ball Garden: walking into a stone ball as Woolumph, it rolls on until it bumps the low wall (${rolled?.balls?.[0]})`);
       // the rest of the solution: the pushes are walked by the page like a bot (tests/waysbots.mjs proves them with the real Player); the case opens
