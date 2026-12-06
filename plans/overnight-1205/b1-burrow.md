@@ -67,15 +67,17 @@ The fork window (`BURROW_WAITS`: waiting that long at every fork, 60 fps): Hard 
   place gone, the celebration; they go; the way open (33/33), no worms / scribbles, back door open; back out with W standing 10 s half way:
   nothing falls in; a reload: still open, Scalewing (no Dig) walks through the hill and out of the back door; the family at Inkpot Camp.
 - **`burrowendipad`** (emulated iPad): the way dug up to the last fork as if just now, then the last stretch with taps on the round button and
-  the joystick, into the den: freed. RESULT_IPAD
+  the joystick, into the den: freed. **4/4 pass** (85 s; 7/7 taps). The test counts the way behind you as just dug before each tap (the software
+  renderer runs at 1-2 fps and the test's own steps between taps would let the earth fall in; the first try without that was caught).
 - **`burrow`**: its skilled run now frees the moles; the part takes that back (as "Start this world over") before its old checks, and its
-  falling-earth picture uses the place's clock (`R.ct`). RESULT_BURROW
-- **`burrowipad`**: RESULT_BURROWIPAD
+  falling-earth picture uses the place's clock (`R.ct`). **9/9 pass** (79 s).
+- **`burrowipad`**: **4/4 pass** (58 s).
 - `node tests/wobblecheck.mjs`: passes (no block changed); `node tests/campfriends.mjs`: passes.
 
 Screenshots (`plans/chapter3/burrow/`): `burrowend-trapped.png` (the grey family through the skylight), `burrowend-free.png` (freed: the
 celebration), `burrowend-tunnel.png` (standing in the open tunnel), `burrowend-camp.png` (the mother Magmole at Inkpot Camp),
-`burrowend-ipad.png`, `burrowend-ipad-free.png`.
+`burrowend-ipad.png` (the worm at the last stretch), `burrowend-ipad-free.png`. (The committed `burrowend-trapped.png` still has the
+first run's toasts over it; the spec now clears them before that picture.)
 
 ## Questions for the owner
 
