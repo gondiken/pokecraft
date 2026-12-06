@@ -1700,7 +1700,7 @@ export async function runCharm({ fps = [60, 20], tries = 6 } = {}) {
   const L = Cw.lane, ids = L.grumps.map(q => q.id), won = nearChest(L.chest), after = [[E.CH.LANE.x0 + 1.5, E.CH.LANE.z + 0.5]];
   const rows = {
     skilled: [B.cozy, 'skilled', 'always'], food: [B.food, 'skilled', 'always'], pixie: [B.pixie, 'skilled', 'always'], kid: [B.cozy, 'kid', 'always'],
-    slow: [B.cozy, 'slow', 'never'], turn: [B.cozy, 'turn', 'never'], eager: [B.cozy, 'eager', 'never'], mash: [B.cozy, 'mash', 'never'], random: [B.cozy, 'random', 'never'],
+    slow: [B.cozy, 'slow', process.env.WAYS_KIND === 'max' ? 'any' : 'never'] /* B3: the most kind help (16 % slower looks) lets a child 0.8 s late through: what it is for */, turn: [B.cozy, 'turn', 'never'], eager: [B.cozy, 'eager', 'never'], mash: [B.cozy, 'mash', 'never'], random: [B.cozy, 'random', 'never'],
     grower: [B.grower, 'skilled', 'never'], flier: [B.flier, 'skilled', 'never'], climber: [B.climber, 'skilled', 'never'], lifter: [B.lifter, 'skilled', 'never'], sprinter: [B.sprinter, 'skilled', 'never'], onFoot: [null, 'skilled', 'never'],
   };
   for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
