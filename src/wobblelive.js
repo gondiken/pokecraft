@@ -28,6 +28,7 @@ import { BURROW, faceOf } from './burrowrun.js'; // owner 2026-12-05: the Burrow
 import { GIANT, SORES, soreAt, healSpot } from './hurtgiant.js'; // owner 2026-12-05: Heal's two places: the Hurt Giant
 import { INK, geyserAt, inMarsh } from './inkmarsh.js'; // and the Ink Marsh
 import { teamMax } from './teamsize.js'; // (Rubbit joins your team, or your box: three in Wobbleland)
+import { HILLS_PIECES } from './hillslive.js'; // (A2 overnight 2026-12-05: Bumpy Hills' journey, before Earthworks: its packed earth is about its way)
 import { ABILITIES, senseLookOf, SENSE_LOOKS } from './abilities.js'; // (owner 2026-12-05: Sense's look by type)
 import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big button's one aim rule
 import { abilitySvg } from './abilityicons.js';
@@ -2080,7 +2081,7 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
 
 export class WobbleLive {
   constructor(game, part) {

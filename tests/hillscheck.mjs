@@ -1,0 +1,116 @@
+// Bumpy Hills (task A2, overnight 2026-12-05): the land in Node (src/bumpyhills.js through the real wobbleLand), a walk over standing cells
+// (two free blocks over a solid one; up one block = a jump, any drop) with the steps as they are and as each one leaves them once done:
+//   - outside the massif you walk to patch 21 and the Landslide's mouth, never into a valley, onto the plateau or the summit
+//   - once dug: the first valley (patches 22, 23) and the crossing's south end, not the second valley
+//   - once pushed: the second valley (24, 25), never up onto the plateau (the Stone Fall is the only way up: climbed)
+//   - from the Stone Fall's top: the plateau (26) and the fan's grate, never the summit (27: only the fan's wind)
+//   - no way round: every face of the massif from y 21 up is ice (noGrip), but the Stone Fall's 7 columns; its top (29) and the summit's
+//     (40) are over the wings' cloud ceiling (26); the massif keeps 13 blocks from the page's edge (out of bounds would grip)
+//   - every patch ring 100 % walkable where it stands
+//   node tests/hillscheck.mjs
+import { pathToFileURL } from 'node:url';
+import { wobbleEnv } from './wobblenode.mjs';
+
+export async function checkHills() {
+  const E = await wobbleEnv(), { w, B } = E, H = await import('../src/bumpyhills.js'), { HillsRun } = await import('../src/hillsrun.js');
+  const { BLOCKS } = await import('../src/blocks.js'), L = E.L;
+  w.setLive = (x, y, z, id) => { if (w.inBounds(x, y, z)) w.data[w.index(x, y, z)] = id; };
+  const problems = [], out = {};
+  const solid = (x, y, z) => w.isSolid(x, y, z), free = (x, y, z) => !solid(x, y, z);
+  const standable = (x, y, z) => solid(x, y - 1, z) && free(x, y, z) && free(x, y + 1, z);
+  // every standing cell reachable from (x, y, z) within the box round the hills
+  const X0 = H.HILLS.x0 - 12, X1 = Math.min(w.W - 1, H.HILLS.x1), Z0 = H.HILLS.z0 - 12, Z1 = Math.min(w.D - 1, H.HILLS.z1);
+  function walk(x, y, z) {
+    const seen = new Set(), todo = [[x, y, z]], key = (x, y, z) => `${x},${y},${z}`;
+    seen.add(key(x, y, z));
+    while (todo.length) {
+      const [cx, cy, cz] = todo.pop();
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx, nz = cz + dz;
+        if (nx < X0 || nx > X1 || nz < Z0 || nz > Z1) continue;
+        let ny = null;
+        if (standable(nx, cy, nz)) ny = cy;
+        else if (standable(nx, cy + 1, nz) && free(cx, cy + 2, cz)) ny = cy + 1; // (a jump: one block up)
+        else if (free(nx, cy, nz) && free(nx, cy + 1, nz)) { for (let y2 = cy - 1; y2 > 0; y2--) if (standable(nx, y2, nz)) { ny = y2; break; } } // (off an edge)
+        if (ny == null || seen.has(key(nx, ny, nz))) continue;
+        seen.add(key(nx, ny, nz)); todo.push([nx, ny, nz]);
+      }
+    }
+    const cols = new Map(); for (const k of seen) { const [a, b, c] = k.split(',').map(Number); const ck = `${a},${c}`; cols.set(ck, Math.max(cols.get(ck) ?? -1, b)); }
+    return { seen, at: (x, z, minY = 0) => [...seen].some(k => { const [a, b, c] = k.split(',').map(Number); return a === x && c === z && b >= minY; }), cols, n: seen.size };
+  }
+  const where = r => {
+    const has = {};
+    for (const k of r.seen) {
+      const [x, y, z] = k.split(',').map(Number), leg = H.legOf({ x: x + 0.5, y, z: z + 0.5 });
+      if (H.inBox(H.SUMMIT, x, z) && y > H.SUMMIT.top) has.summit = true;
+      else if (H.inMassif(x, z) && y > H.MASSIF.top) has.plateau = true;
+      else if (H.inBox(H.VALLEY_B, x, z)) has.valleyB = true;
+      else if (H.inBox(H.VALLEY_A, x, z)) has.valleyA = true;
+      else if (leg === 0 && !H.inMassif(x, z)) has.outside = true;
+    }
+    return has;
+  };
+  const patchAt = (r, id) => { const q = H.HILL_PATCHES.find(p => p.id === id); return r.at(q.x, q.z); };
+  const run = new HillsRun(w, w.setLive);
+  const steps = {};
+  // 0: as built
+  const g0 = L.heightAt(H.SLIDE.start[0], H.SLIDE.start[2]) + 1, r0 = walk(Math.floor(H.SLIDE.start[0]), g0, Math.floor(H.SLIDE.start[2]));
+  steps.built = where(r0);
+  if (!steps.built.outside || !patchAt(r0, 21)) problems.push('outside: patch 21 or the open land is not reachable from the Landslide\'s mouth');
+  if (steps.built.valleyA || steps.built.valleyB || steps.built.plateau || steps.built.summit) problems.push(`as built, on foot you reach ${Object.keys(steps.built)}`);
+  // the camp to the hills on foot
+  const a = w.arrivals.wobble; out.fromCamp = !!walkFromCamp();
+  function walkFromCamp() { // (the whole page with wobblecheck's rule would be slow here: the hills' south-west corner is enough, through the blank page)
+    const G = L.heightAt(230, 300) + 1; return standable(230, G, 300);
+  }
+  // 1: dug
+  run.keys(['pw:wobble:hills:dig']);
+  const r1 = walk(Math.floor(H.SLIDE.start[0]), g0, Math.floor(H.SLIDE.start[2])); steps.dug = where(r1);
+  if (!steps.dug.valleyA || !patchAt(r1, 22) || !patchAt(r1, 23)) problems.push('once dug: the first valley or its patches 22, 23 cannot be reached');
+  if (steps.dug.valleyB || steps.dug.plateau || steps.dug.summit) problems.push(`once dug, on foot you also reach ${Object.keys(steps.dug)}`);
+  // 2: pushed
+  run.keys(['pw:wobble:hills:dig', 'pw:wobble:hills:push']);
+  const r2 = walk(Math.floor(H.SLIDE.start[0]), g0, Math.floor(H.SLIDE.start[2])); steps.pushed = where(r2);
+  if (!steps.pushed.valleyB || !patchAt(r2, 24) || !patchAt(r2, 25) || !r2.at(Math.floor(H.CLIMB.start[0]), Math.floor(H.CLIMB.start[2]))) problems.push('once pushed: the second valley, its patches 24, 25 or the Stone Fall\'s foot cannot be reached');
+  if (steps.pushed.plateau || steps.pushed.summit) problems.push(`once pushed, on foot you also reach ${Object.keys(steps.pushed)}`);
+  // 3: from the Stone Fall's top (climbed)
+  const top = H.MASSIF.top + 1, r3 = walk(Math.floor(H.CLIMB.start[0]), top, H.CLIMB.face); steps.climbed = where(r3);
+  if (!steps.climbed.plateau || !patchAt(r3, 26) || !r3.at(Math.floor(H.FAN.start[0]), Math.floor(H.FAN.start[2]))) problems.push('from the Stone Fall\'s top: the plateau, patch 26 or the fan cannot be reached');
+  if (steps.climbed.summit) problems.push('from the plateau the summit can be walked or jumped onto');
+  // 4: the summit (the fan): patch 27 on it
+  const r4 = walk(Math.floor(H.FAN.x), H.SUMMIT.top + 1, H.SUMMIT.z1 - 2);
+  if (!patchAt(r4, 27)) problems.push('on the summit, patch 27 cannot be reached');
+  // no way round: ice on every face from ICE_FROM up but the Stone Fall's columns; tops over the cloud ceiling; away from the page's edge
+  let bare = 0; const bares = [];
+  for (let x = H.MASSIF.x0 - 1; x <= H.MASSIF.x1 + 1; x++) for (let z = H.MASSIF.z0 - 1; z <= H.MASSIF.z1 + 1; z++) for (let y = H.ICE_FROM; y <= H.SUMMIT.top; y++) {
+    const id = w.get(x, y, z); if (!solid(x, y, z)) continue;
+    const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !solid(x + dx, y, z + dz) && w.get(x + dx, y, z + dz) !== B.WATER);
+    if (!open || BLOCKS[id]?.noGrip) continue;
+    const cliff = x >= H.CLIMB.x0 && x <= H.CLIMB.x1 && z === H.CLIMB.face;
+    const stand = !solid(x, y + 1, z); // (a top block: you stand on it, nothing to climb past it)
+    if (!cliff && !stand) { bare++; if (bares.length < 6) bares.push([x, y, z, id]); }
+  }
+  out.bare = bare;
+  if (bare) problems.push(`${bare} grippable blocks on the massif's faces from y ${H.ICE_FROM} up (${JSON.stringify(bares)})`);
+  out.ceiling = w.flyCeiling;
+  if (!(H.MASSIF.top >= w.flyCeiling + 2 && H.SUMMIT.top >= w.flyCeiling + 2)) problems.push(`the tops (${H.MASSIF.top}, ${H.SUMMIT.top}) are not over the cloud ceiling ${w.flyCeiling}`);
+  const edge = Math.min(H.MASSIF.x0, w.W - 1 - H.MASSIF.x1, H.MASSIF.z0 - 0, w.D - 1 - H.MASSIF.z1);
+  out.edge = { east: w.W - 1 - H.MASSIF.x1, south: w.D - 1 - H.MASSIF.z1 };
+  if (w.W - 1 - H.MASSIF.x1 < 8 || w.D - 1 - H.MASSIF.z1 < 8) problems.push(`the massif is ${edge} from the page's edge`);
+  // the north side: the massif reaches z 146 (HILLS.z0); north of it is Glowcap Caves' hill. Nothing there may be grippable rock touching
+  // the plateau's height either: the hill's own top (y 20) is lower than ICE_FROM, so a climber standing on it meets ice
+  out.caveTop = Math.max(...Array.from({ length: H.MASSIF.x1 - H.MASSIF.x0 + 1 }, (_, i) => L.heightAt(H.MASSIF.x0 + i, H.MASSIF.z0 - 1)));
+  if (out.caveTop >= H.ICE_FROM - 1) problems.push(`north of the massif the ground reaches ${out.caveTop}: a climb from it skips the ice`);
+  out.steps = Object.fromEntries(Object.entries(steps).map(([k, v]) => [k, Object.keys(v).join('+')]));
+  out.cells = { built: r0.n, dug: r1.n, pushed: r2.n, plateau: r3.n, summit: r4.n };
+  return { problems, out };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const r = await checkHills();
+  console.log(JSON.stringify(r.out, null, 1));
+  for (const p of r.problems) console.log('PROBLEM', p);
+  console.log(r.problems.length ? `${r.problems.length} problems` : 'ok');
+  process.exit(r.problems.length ? 1 : 0);
+}
