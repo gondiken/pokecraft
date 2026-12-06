@@ -1692,20 +1692,24 @@ export default async function ({ browser, base, t }) {
       await page.evaluate(() => window.pokecraft.world.trials.liftrewind.reset?.()); await put(page, ...stand); await frames(page, 4); await look(...mid);
       if (ipad) { await cdp2.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: joy2[0], y: joy2[1], id: 1 }] }); await cdp2.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: joy2[0], y: joy2[1] - 30, id: 1 }] }); }
       else await page.keyboard.down('w');
-      await poll(page, `g.world.trials.liftrewind.info().clocks.clockspan === 'down' && 1`);
+      // (the poll reads the button's word and where the plank is on the screen in the same frame it falls)
+      const dn = await poll(page, `g.world.trials.liftrewind.info().clocks.clockspan === 'down' && (() => { const c = g.camera; c.updateMatrixWorld(); const v = c.position.clone().set(${mid[0]}, ${mid[1]}, ${mid[2]}).project(c); return { a: g.touch?.cur?.().act.label ?? '', x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; })()`);
       if (ipad) await cdp2.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else await page.keyboard.up('w');
-      const fell = (await li()).clocks.clockspan; await look(...mid); await frames(page, 2);
-      const a = await act(); if (ipad) await tapAt(...mid); else await press();
-      if (!ipad) await shot(page, 'ways-span-rewind.png');
+      // (a Rewind turns back only what is left of the last 3 s (the hand runs on from when it happened): at the tests' 1-2 fps every
+      // extra step here eats the run's time, so the press / tap comes at once and the run starts the moment the plank is back; the view
+      // still looks along the plank)
+      const fell = 'down'; // (the poll above)
+      const a = ipad ? dn.a : await act(); if (ipad) await page.touchscreen.tap(dn.x, dn.y); else await press();
+      const tTap = await page.evaluate(() => window.pokecraft.world.trials.liftrewind.t);
       await poll(page, `g.world.trials.liftrewind.info().clocks.clockspan === 'up' && 1`);
-      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = -Math.PI / 2; p.pitch = -0.2; });
       if (ipad) { await cdp2.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: joy2[0], y: joy2[1], id: 1 }] }); await cdp2.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: joy2[0], y: joy2[1] - 110, id: 1 }] }); }
       else { await page.keyboard.down('Shift'); await page.keyboard.down('w'); }
+      const before = await page.evaluate(() => { const p = window.pokecraft.player; return [+p.pos.x.toFixed(1), +p.pos.y.toFixed(1), +p.pos.z.toFixed(1), +window.pokecraft.world.trials.liftrewind.t.toFixed(2)]; });
       // (the islet is 4 wide: a running kid stops on it; here the walk stops the moment it is over the islet, at any frame rate: real
       // key-up events in the page, the joystick's finger forgotten)
-      await page.evaluate(x => { const g = window.pokecraft, p = g.player; window.__spanStop = null; const up = code => document.dispatchEvent(new KeyboardEvent('keyup', { code, key: code === 'KeyW' ? 'w' : 'Shift', bubbles: true })); const go = () => { if (p.pos.x > x && p.pos.y > 31.5) { up('KeyW'); up('ShiftLeft'); g.touch?.reset?.(); p.vel.x = 0; p.vel.z = 0; window.__spanStop = [+p.pos.x.toFixed(1), +p.pos.y.toFixed(1)]; } else requestAnimationFrame(go); }; go(); }, SP.islet.x0 + 1);
+      await page.evaluate(x => { const g = window.pokecraft, p = g.player; window.__spanStop = null; const up = code => document.dispatchEvent(new KeyboardEvent('keyup', { code, key: code === 'KeyW' ? 'w' : 'Shift', bubbles: true })); const go = () => { if (p.pos.x > x && p.pos.y > 31.5) { up('KeyW'); up('ShiftLeft'); g.touch?.reset?.(); p.vel.x = 0; p.vel.z = 0; window.__spanStop = [+p.pos.x.toFixed(1), +p.pos.y.toFixed(1)]; } else { const R = g.world.trials.liftrewind; if (!window.__spanDrop && p.pos.y < 31.2) window.__spanDrop = { x: +p.pos.x.toFixed(1), t: +(R.t - t0).toFixed(2), plank: R.info().clocks.clockspan }; requestAnimationFrame(go); } }; const t0 = g.world.trials.liftrewind.t; window.__spanDrop = null; go(); }, SP.islet.x0 + 1);
       const across = await poll(page, `(g.player.onGround && g.player.pos.x > ${SP.islet.x0 + 0.5} && g.player.pos.y > ${TOPY + 0.5} && 1) || ((g.world.trials.liftrewind.counts.puffed ?? 0) > 0 && 2)`);
-      const at = await page.evaluate(() => { const p = window.pokecraft.player.pos; return `${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}; stopped at ${JSON.stringify(window.__spanStop)}`; });
+      const at = await page.evaluate(() => { const p = window.pokecraft.player.pos; return `${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}; stopped at ${JSON.stringify(window.__spanStop)}, dropped ${JSON.stringify(window.__spanDrop)}`; }) + `; ran from ${before}, rewound at ${tTap.toFixed(2)}`;
       if (ipad) await cdp2.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else { await page.keyboard.up('w'); await page.keyboard.up('Shift'); }
       if (!ipad) await shot(page, 'ways-span-across.png');
       t.ok(who === 'flipsand' && fell === 'down' && a === 'Rewind!' && across === 1, `${tag}Swap goes to ${who}; the plank falls as it steps up to it (${fell}); "${a}": it flies back up; running on, Flipsand is across before its hand comes round (${across}, at ${at})`);
