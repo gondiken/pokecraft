@@ -72,11 +72,12 @@ kidJitter 6/6 (slower: up to 79 s); naive rows 0. Easy + the most kind help (`WA
 ## Browser tests (tests/specs/ways.mjs)
 
 New parts:
-- `giantend` (desktop, real keys through the game's loop): RESULT_DESKTOP
-- `giantendipad` (emulated iPad, taps): RESULT_IPAD
-- `data`: the need place list now has `icefort:burn` after `hurtgiant:heal`.
+- `giantend` (desktop, real keys through the game's loop): **10/10 pass** (183 s): Mossback healed by the model player; the gold glow to the fort and "Mossback's little one is frozen in the ice!"; four shells and the frost guard drawn; as Snugbun E says "Frozen in thick ice! Only fire could melt it." and after 3 tries "Needs Burn" (Scalewing, Blazehound lit: Scalewing is Drake, it burns too, so F goes to Scalewing first); mashing E 24 times blows the fire out ("Brr!"), never frees it; the model player (Burn! 0.15 s after a gap's edge, E key events) frees it, saved at once, team unchanged, the celebration; its colours back, on Mossback's shell; out of the gate to the Marsh Landing; a reload keeps it well for good (no ice, no need places); its glow takes you on (to the fort).
+- `giantendipad` (emulated iPad, taps): **2/2 pass** (92 s): the action button at the ice as Snugbun says why, the card, one tap Swap to a burner (the round button says Burn!), then 4 taps of the round button as each gap comes round free it.
+- `giant` (the old part): its chest check now steps round the frozen little one (it stands between the gate and the chest), and the ride home starts from the gate. **7/7 pass** (111 s).
+- `data`: PASS (17 checks with `giant`'s first run); the need place list now has `icefort:burn` after `hurtgiant:heal`.
 
-Screenshots (`plans/chapter3/heal/`): SHOTS
+Screenshots (`plans/chapter3/heal/`): `mossback-frozen.png` (the little one in its shells, the frost guard), `mossback-needburn.png`, `mossback-melt.png` (two shells melted), `mossback-family.png` (free: Mossback docked, the celebration), `mossback-ferry.png` (riding to the Marsh Landing), `mossback-landing.png`, `mossback-ipad.png`. The baby on the shell is small in these shots (0.26 x Mossback): a closer picture would help the owner judge it.
 
 ## Questions for the owner
 
@@ -87,6 +88,8 @@ Screenshots (`plans/chapter3/heal/`): SHOTS
 4. Keep the chest in the fort, or replace it with something the little one gives you?
 
 ## What is left
+
+- After the ending, looking at the fort's own ice walls still says "Burn!" (things.js: any ice is `ice`, thick ice only steams): the generic rule, not new; it can read like there is more to melt.
 
 - The baby is the same three meshes as Mossback, scaled; a proper baby model (bigger head, a little egg-tooth) would read better.
 - No sound of its own (uses `fx:fire`, `fx:ice`, `flowerpop`, `win`, `doorchime`).

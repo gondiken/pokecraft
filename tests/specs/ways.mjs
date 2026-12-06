@@ -1309,6 +1309,7 @@ export default async function ({ browser, base, t }) {
       await frames(page, 2); await pic('giant-ride.png');
       const docked = await poll(page, `g.world.trials.giant.state === 'docked' && g.world.trials.giant.inFort(g.player.pos) && 1`);
       await frames(page, 3);
+      await put(page, G.chest[0] - 0.5, G.y, G.chest[1] - 1.4, 0, -0.2); await frames(page, 2); // (round the frozen little one: it stands between the gate and the chest)
       await look(G.chest[0] + 0.5, G.y + 0.5, G.chest[1] + 0.5); await frames(page, 3);
       await pic('giant-chest.png');
       const k0 = await cubes(); await page.keyboard.press('KeyE'); await frames(page, 3);
@@ -1316,6 +1317,7 @@ export default async function ({ browser, base, t }) {
       const gate = (await wi()).giant.gate;
       t.ok(rode === 'out' && docked && gate && opened === 48 && k1 === k0 + 3, `onto the pad: Mossback swims you across the lake; into the Ice Fort (its gate open: ${gate}); the chest (+${k1 - k0} cubes)`);
       // out of the gate: back to the shore
+      await put(page, G.fort.x0 + 1.6, G.y, G.z, Math.PI / 2, -0.1); await frames(page, 2);
       const home = await page.evaluate(() => new Promise(res => { const g = window.pokecraft, p = g.player, R = g.world.trials.giant, key = (c, d) => document.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, bubbles: true })), t0 = performance.now();
         const go = () => { if (R.state === 'back' || performance.now() - t0 > 120000) { key('KeyW', false); return res(R.state); } p.yaw = Math.PI / 2; key('KeyW', true); requestAnimationFrame(go); }; go(); }));
       const shore = await poll(page, `g.world.trials.giant.state === 'well' && !g.player.carry && g.player.pos.x < ${G.lake.x0} && 1`);
@@ -1450,7 +1452,7 @@ export default async function ({ browser, base, t }) {
         for (let k = 0; k < 60 && Date.now() < tEnd && !(await page.evaluate(() => window.pokecraft.world.trials.giant.reunited)); k++) {
           const now = await page.evaluate(async ([SP]) => { const g = window.pokecraft, p = g.player, R = g.world.trials.giant, HG = await import('/src/hurtgiant.js'), T = HG.THAW; p.pos.x = SP.x; p.pos.z = SP.z; p.lookAt({ x: T.x, y: T.y, z: T.z });
             // wait in the page until a gap's edge has come round and a moment more (as the desktop's model player does)
-            return await new Promise(res => { let was = HG.clearFor(R.shells, HG.angleAt(p.pos), R.thawT) > 0, edge = null; const t0 = performance.now(); const go = () => { const open = HG.clearFor(R.shells, HG.angleAt(p.pos), R.thawT) > 0; if (open && !was) edge = R.t; was = open; if ((edge != null && R.t >= edge + 0.15) || performance.now() - t0 > 20000) return res(edge != null); requestAnimationFrame(go); }; go(); });
+            return await new Promise(res => { let was = R.shells < T.shells.length && HG.clearFor(R.shells, HG.angleAt(p.pos), R.thawT) > 0, edge = null; const t0 = performance.now(); const go = () => { if (R.reunited || R.shells >= T.shells.length) return res(false); const open = HG.clearFor(R.shells, HG.angleAt(p.pos), R.thawT) > 0; if (open && !was) edge = R.t; was = open; if ((edge != null && R.t >= edge + 0.15) || performance.now() - t0 > 20000) return res(edge != null); requestAnimationFrame(go); }; go(); });
           }, [SPi]);
           if (process.env.WAYS_DEBUG) console.log(`      thaw tap ${k}: edge ${now}, ${JSON.stringify(await page.evaluate(() => { const g = window.pokecraft, R = g.world.trials.giant; return { t: +R.t.toFixed(2), playing: g.playing?.(), shells: R.shells, state: R.state, act: g.touch?.cur?.().act.label, pos: [g.player.pos.x, g.player.pos.y, g.player.pos.z].map(v => +v.toFixed(1)) }; }))}`);
           if (!now) continue;
