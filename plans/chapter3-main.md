@@ -176,3 +176,129 @@ child cannot see. Swap (F / the Place button) and 1-6 go round all six; the "Nee
 fight keeps three on the field at once (the screen and the iPad's buttons), but they are the creature you are and the next two of your six,
 and Swap in a fight goes round all six too. Cost: being.js' `squad` (3) -> the team (6), the fight's swap, the HUD's creature list in
 Wobbleland, the Ink Marsh's portraits (6), bots that count on three.
+
+## 7. Overnight 2026-12-05/06: the morning summary
+
+The owner was asleep and asked me to decide things myself and write every choice down. Eight builders worked in parallel, each in its
+own git worktree: A1-A4 first, then B1-B4 once A1 was merged. I merged them into `claude/upbeat-cerf-dn3fnf` and ran everything.
+Each task's full report (what was built, the complete bot tables, every choice and its reason, the questions, what is left) is in
+`plans/overnight-1205/<task>.md`. This section is the short version.
+
+### What was built
+
+| Task | What | Saved as |
+| --- | --- | --- |
+| **A1 Practice Book** (`src/practicebook.js`) | All ability places now sit in ONE fenced, coloured book on the south strip (x 36..187, z 224..303: **152 x 80**, because the strip is only 80 deep). There is one skill place and one natural spot per ability (34 places), each moved as a whole from **one origin** in the `PLACE_AT` table (`placed(id, HOME, data)`; no numbers were shifted by hand). The Paper Door arrives inside the book until you first walk out of its north gate to Inkpot Camp. The old Practice Pages' land is free again as **Doodle Downs** (empty, for later). Picture signs show each place's badge. `REALMS.wobble` is **version 3** (old edits and positions in the moved places are dropped; elsewhere they are kept). | `pw:wobble:practiced` |
+| **A2 Bumpy Hills** (`bumpyhills.js`, `hillsrun.js`, `hillslive.js`) | The first **mixed journey**, on the new land (x 224..351, z 146..303): one massif, ice from y 21 up, so no climbing or flying round it. Four steps in a row: **Dig** the Landslide (hide in the lit pockets when it rumbles), **Push** a stone across the Boulder Crossing, **Climb** the Stone Fall (step aside from the wobbling stone), **Zap** the Swinging Fan (stay in its wind). Seven patches along the way (21-27). The knot 27 (Stompasaur) on the summit. Freeing it floods the hills with colour and a crayon rainbow. The guide and "Where to go" follow the route. | `pw:wobble:hills:dig/push/climb/zap` (+ patches, rainbow) |
+| **A3 Mossback's ending** (`hurtgiant.js`) | Why Mossback was so upset: **its little one is frozen in the Ice Fort**. Burn melts four shells, each only if the flame burns 1 s through a gap in the turning frost guard while you keep still. A shard = "Brr!", one shell back. Afterwards Mossback is well for good, the little one rides its shell, and Mossback is a **ferry**: Home -> Ice Fort -> the new Marsh Landing -> Home. | `pw:wobble:mossback` |
+| **A4 test debts** | All three were test bugs; no game code changed. `fx`: nightfall drew the night gyms mid-count (now the clock is pinned). `touch`: the frame loop reset the buttons between two evaluates. `hide-seek`: the Tower sometimes stood beside the spawn (`ORIGIN()`). | — |
+| **B1 the Burrow Run** | **A mole family** (Magmole and two little ones) is stuck in the den at the end. Reaching them by digging frees them. Then **the tunnels stay open for good**: a shortcut through the hill for anyone, the dead ends plain stone. | `pw:wobble:moles` |
+| **B2 Glass Maze + Clock Bridge** | **Puzzlet** is stuck in a bubble at the maze's top: float it DOWN through the shutters (Lift backwards). **Ringaling** is stopped in mid-fall by the last plank: Rewind! from that plank and keep still 1.2 s while it lasts. | `pw:wobble:puzzlet`, `pw:wobble:ringaling` |
+| **B3 Goat Lane + Lantern Walk + Echo Path** | A **shy lamb** (Flufflamb) behind the Scribble's gate at the lane's end: it only peeks once you keep still, then charm it. A **Hushcoon** caged in Snoozle's room: keep still by the cage while he naps, then lead it out before he wakes. A **lost Echobat** on a hidden branch off the islet: echo and remember. | `pw:wobble:goatlane`, `pw:wobble:lanternwalk`, `pw:wobble:echopath` |
+| **B4 the Sunflower Steps** | **Budling** is caught in a ball of thorns over the last sunflower. Ride the swaying last head to Budling's side and Heal! while the ball glows (otherwise the thorns flick you off). Afterwards **the sunflowers bloom for good** and go up and down by themselves: anyone rides them up. | `pw:wobble:budling` |
+| **Me: the Camp fills up** (`campfriends.js`, `campfriendslive.js`) | One registry and one drawing: every rescued friend waits at **Inkpot Camp** by the Wizard, bobs, turns to you and says its line once a visit. Seven friends now (moles, Puzzlet, Ringaling, the lamb, the Hushcoon, the Echobat, Budling); Mossback's little one stays with Mossback. | its key |
+
+**Step E (Easy / Hard + kind help, `wayshelp.js`)** now also covers the Burrow Run, the Sunflower Steps, the Glass Maze, the Clock
+Bridge, the Goat Lane, the Lantern Walk, the Echo Path, Mossback (the slams and the thaw) and Bumpy Hills' four steps. New:
+`WAYS_FLOOR` (the Lantern Walk's clock never runs slower than 0.94, because a slower Snoozle let a dawdler through). Still missing:
+**the Ink Marsh** (no clock yet).
+
+### Bot tables (wins at 60 fps · 20 fps, Normal unless said; each report has the Easy / Hard / max-help columns)
+
+Every naive row fails and every skilled row wins at 60 and 20 fps, on Normal, Easy and Hard. Exceptions, all on purpose (rows marked
+"any": Easy is for exactly this child):
+
+| Place | Skilled / kid | Naive rows (all 0) | Allowed on Easy / max help |
+| --- | --- | --- | --- |
+| Practice Book, every place (A1) | 6/6-8/8 · same | as before the move | — |
+| Bumpy Hills, 4 steps (A2) | skilled 8/8-12/12, kid 0.35 s late 8/8 | mash, after the slide, non-digger, climber, rush, straight up, ... | — |
+| Bumpy Hills' patches 21-27 (in-browser) | skilled 2/2 each, a person 13/14 | mashing 2/168 (patch 21 twice) | — |
+| Mossback's thaw (A3) | skilled 6/6, other burners 6/6, kid 6/6 | slow 0.7 s, middle, mash, random, wait, non-burners | — |
+| Burrow Run's ending (B1) | 8/8 (15.3 s), kid 8/8 | once, mash, toward, random, spin, slow, stand, non-diggers | `slow` (2 s at every fork) wins on Easy at 20 fps (3/8) and with max help |
+| Puzzlet's bubble (B2) | 4/4 (16.7 s), kid 4/4 | straight, cut, no wait, non-lifters | — |
+| Ringaling (B2) | skilled 6/6; **kid 3/6 · 2/6** | from the islet 0, rushing 1/6 | rushing wins 4-5/6 on Easy |
+| The lamb (B3) | 6/6 | fidget 0 | the lane's `slow` 6/6 with max help |
+| The Hushcoon (B3) | 3/3, kid 3/3 | dawdle, non-sneakers | — |
+| The Echobat (B3) | skilled 3/3, kid | guess, non-sensers | — |
+| Budling (B4) | 6/6, kid 6/6 | middle, mash, eager, top, fidget, from the pillar | `budLate` (0.7 s) 2/6 · 6/6 with max help |
+
+### Tests run after merging everything (Phase C)
+
+All green on the merged branch, with `PC_CHROMIUM=/opt/pw-browsers/chromium`. The long specs were run in parts so that none hit the
+time limit:
+
+- **`ways`**, all 46 parts, in seven groups: all pass.
+- **`wobble`**, all 23 parts: all pass.
+- **`self`**, **`difficulty`**, **`hills`** and **`campfriends`** (new): all pass.
+- **`node tests/waysbots.mjs`** on Normal, Easy and Hard: "ok" with 0 problems (about 1,190 rows each).
+- `wobblecheck`, `hillscheck`, `hillsbots` and `tests/campfriends.mjs`: ok.
+- Every `src/` file was checked as an ES module: ok.
+
+What I had to fix while merging (all test expectations that had gone stale, except the first two, which were real bugs):
+
+- **A duplicate `import { rescueHere }` in wobblelive.js** (B4 merge) broke the browser, though the Node bots passed. Fixed.
+- **Two helpers called `greyModel`** (B2 and B3). B2's is now `greyFull`.
+- `ways` data: the need-place list now has Bumpy Hills' four steps. The Charm check now reads the Goat Lane's own clock (B3 step E).
+  The Sense row lost its second hush bridge (the Practice Book keeps one).
+- `wobble`: the "blank page" probe at (300, 290) is now inside Bumpy Hills, so it moved to (300, 60). The lake / cave / meadow row
+  lists now look only at patches 1-20, because Bumpy Hills' 21-27 have their own `hills` spec.
+- `hills`: the look part's screenshots stand in valley A and on the plateau, which really does those steps. So the real-keys part now
+  starts the journey fresh. A2 had only run the parts one at a time.
+- Two flakes under a full machine (4 test browsers on 4 cores), both green when re-run: `wobble` bugs on the iPad (the bug got away)
+  and `wobble` part 3 (15-minute limit; run in pieces with `PC_SPEC_TIMEOUT_MIN=45`).
+
+**Performance** (`node tests/perf.mjs 3 --realm=wobble`, median of 3, the machine idle; software GL, so compare ratios, not fps):
+
+| | main world | Wobbleland at the Camp | Wobbleland / main | before tonight |
+| --- | --- | --- | --- | --- |
+| desktop fps | 14.7 | 9.1 | 0.62 | 0.72 (14.2 / 19.7) |
+| iPad profile fps | 9.2 | 4.6 | 0.50 | 0.61 (6.9 / 11.4) |
+| vertices / GPU | 1.69 M / 61 MB | 0.90 M / 33 MB | | 0.83 M / 30 MB |
+| draw calls N / E / S / W (desktop) | | 298 / 298 / 150 / 334 | | 404 / 271 / 94 / 163 |
+
+**The Camp got about 15 % slower compared with the main world.** The likely cause: the Practice Book's 34 places start 20 blocks south
+of the Camp, inside the probe's view. A1 saw the same and took it for noise; three runs say it is real. The `full` resolution guard
+(fewer pixels only while slow) is still in place. **Please walk round the Camp on the real iPad.** If it feels slow, the cheap fixes are
+a nearer fog in Wobbleland, or hiding the book's models until you are close to its fence.
+
+### My choices (the main ones; every report lists more)
+
+1. **The Practice Book is 152 x 80, not 110 x 110**: the strip is only 80 deep.
+2. **One natural spot per ability.** The others (the tin shed, the fan cliff, the slam huts, the clock huts, the hollow tree, the ice
+   shelf, the leaf hut and the goat shed) are not built now; their code is kept.
+3. **No rescued friend joins your team** (`join: false` for all). The Ink Marsh's Rubbit already does, and a Camp filling up is the
+   reward the plan describes. Changing it is one flag per friend.
+4. **Mossback's little one stays with Mossback**, and the old chests stay as small extras (+3 cubes).
+5. **Bumpy Hills is Dig -> Push -> Climb -> Zap.** No type has both Dig and Zap, so you must swap on the way. The realm version was not
+   bumped for it (the page is a keep, so nobody built there).
+6. **The Burrow Run cannot be replayed once freed** (the tunnels stay open); the Sunflower Steps become a ride for everyone.
+7. **Keeping still** is the new skill in several endings (the lamb, the Hushcoon, Ringaling, Budling, the thaw): it fits gentle
+   abilities and makes mashing hopeless.
+8. While merging, B2's and B3's helpers had the same name (`greyModel`), and B4 left a duplicate import that only broke the browser
+   (the Node bots never load that file). I fixed both, and I now check every `src/` file as a module.
+
+### Questions for the owner
+
+1. **Should rescued friends join your team** (like Rubbit), or keep waiting at the Camp? (Asked by A3, B1, B2, B3, B4.)
+2. **Practice Book:** is 152 x 80 OK? Bring any dropped natural spots back somewhere? Should the guide inside the book say
+   "📓 Out to Inkpot Camp" instead of naming the nearest place? Should signs carry one short line, not only a picture?
+3. **Bumpy Hills:** are four steps enough (about 50 s of skill)? The kid bot wins every try: harder, or right for him? Is the rainbow
+   enough of an ending, or should the knot melt the massif's ice? Do you want the high-ground fight twist?
+4. **Mossback:** is the Marsh Landing the right second ferry stop? Is the thaw (about 10 s) the right length?
+5. **Burrow Run:** keep it playable for fun after the rescue (e.g. a second scribbled way)? Draw the three moles at the Camp, not one?
+6. **Ringaling on Easy:** a child who rushes wins 4-5/6. Too kind? **Puzzlet's bubble:** clear enough from below?
+7. **Lantern Walk:** is the ending too easy once you are in the room? Is the Echobat's branch too short (about 2 s)? Near the cage the
+   button offers Hide!: should it say nothing there?
+8. **Sunflower Steps:** is being flicked off (the whole climb again) too harsh? Should the top get something now that everyone can ride
+   up? Does Budling's ball need a closer camera on the iPad?
+
+### What didn't make it
+
+- **Bumpy Hills' high-ground fight twist** (A2 skipped it).
+- **Step E for the Ink Marsh.**
+- The guide arrow does not lead to the moles' den or to Budling (one line tells you instead).
+- No new sounds: the endings reuse existing ones.
+- Mossback's little one is Mossback's three meshes made smaller; a real baby model would read better.
+- After Mossback's ending, the fort's ice walls still offer "Burn!" (the generic "any ice" rule; nothing to melt).
+- The Camp draws one Magmole for the mole family.
+- Play together: every ending is per player, as every Wobbleland place is.
