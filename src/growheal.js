@@ -17,7 +17,8 @@
 import { B } from './blocks.js';
 import { aimAt, thingAt } from './things.js';
 import { aimBall, aimRod, bestAim } from './aimrule.js'; // owner 2026-12-05: aim at the thing you see
-import { placed } from './practicebook.js'; // (overnight 2026-12-05: the places are in the Practice Book; each keeps its layout round its own anchor)
+import { placed } from './practicebook.js';
+import { WaysHelp } from './wayshelp.js'; // (B4, overnight 2026-12-05/06: step E, the flowers' own clock 'sunsteps') // (overnight 2026-12-05: the places are in the Practice Book; each keeps its layout round its own anchor)
 
 export const PROP = B.HOUSE_PROP; // (solid, never drawn: a model shows a bud, a curtain)
 export const HEAL = { bloom: 12, reach: 6 };               // a healed door stays open `bloom` s (never shut on you); `reach`: the big button's
@@ -35,6 +36,19 @@ export const TREE = null; // (was { id: 'hollowtree', x: 138, z: 125 }: a hollow
 // the Sunflower Steps: the flowers' middles (x, z), their wilted heads' heights (`low`: where you stand on it), how high they rise (`high`);
 // the ice pillar with the chest beside the last
 export const STEPS = placed('sunsteps', [44, 52], { id: 'sunsteps', z: 52, flowers: [{ x: 44, low: 11, high: 25 }, { x: 48, low: 20, high: 34 }, { x: 52, low: 29, high: 43 }], pillar: { x0: 55, x1: 57, z0: 51, z1: 53, top: 41 }, area: { x0: 38, x1: 60, z0: 46, z1: 58 } });
+// THE ENDING (B4, overnight 2026-12-05/06; plans/chapter3-main.md section 6 "Ends with a meaning"): Budling, the sunflowers' little
+// gardener (the flower on its head opens on sunny days), hangs in a ball of the Scribble's thorny scribble high over the last sunflower:
+// that is why the flowers wilted. While Budling is caught the last head stays up longer at the top (`swings` sways) and sways in the high
+// wind along z, toward Budling's ball and back (`sway` blocks, one sway `period` s). Heal! (only riding the last head, looking at it) takes
+// `cast` s of keeping still, and it lands only if Budling stays within `close` (feet to the ball's middle, across) the WHOLE time: start it
+// as the sway carries you toward it. The ball glows gold exactly while a heal now would land (`budGlow`). Started at any other moment the
+// thorns flick you off the flower (you fall: back to the foot); moving or hopping stops it quietly. Freed = Budling goes to Inkpot Camp
+// (campfriends.js 'sunflower', saved at once) and THE SUNFLOWERS BLOOM FOR GOOD (`setBloomed`): no flower wilts again, each head goes up and
+// down by itself (`BLOOM`), one after the other, so anyone (a non-healer, a friend) rides them up to the pillar.
+export const BUD = { id: 'sunflower', key: 'pw:wobble:budling', species: 'budling', sway: 1.2, period: 3.6, swings: 2, d: 1.9, close: 1.3, cast: 0.7, up: 1.25, flick: [0, 3.5, -4.5] };
+// the bloomed field: each head goes up (at SUN.rise), stays up `hold`, comes down, rests `rest` at the bottom; the next one `lag` s later
+// (it comes up level with the last one's top about a second into its hold: hop across)
+export const BLOOM = { hold: 3.5, rest: 2.5, lag: 4 };
 const at = (w, x, y, z) => w.index(x, y, z);
 
 // A ray (eye, dir: unit) against a ball (c, r): the distance along the ray to it, or Infinity
@@ -50,14 +64,31 @@ export function rayBall(eye, dir, c, r) {
 // how high flower f's head is (where you stand on it) `s` seconds after it was healed (null s = wilted)
 export function headAt(f, s) {
   if (s == null) return f.low;
-  const S = SUN, up = (f.high - f.low) / S.rise;
+  const S = SUN, up = (f.high - f.low) / S.rise, hold = f.hold ?? S.hold; // (B4: the last flower holds longer while Budling is caught)
   if (s < S.perk) return f.low;
   if (s < S.perk + up) return f.low + (s - S.perk) * S.rise;
-  if (s < S.perk + up + S.hold) return f.high;
-  const k = Math.min(1, (s - S.perk - up - S.hold) / S.droop);
+  if (s < S.perk + up + hold) return f.high;
+  const k = Math.min(1, (s - S.perk - up - hold) / S.droop);
   return f.high + (f.low - f.high) * k;
 }
-export const wellFor = f => SUN.perk + (f.high - f.low) / SUN.rise + SUN.hold; // a healed flower is well this long, then it droops
+export const wellFor = f => SUN.perk + (f.high - f.low) / SUN.rise + (f.hold ?? SUN.hold); // a healed flower is well this long, then it droops
+// B4: the bloomed field (closed form of the flowers' clock c): flower k's head and what it is doing
+export const bloomPeriod = f => 2 * (f.high - f.low) / SUN.rise + BLOOM.hold + BLOOM.rest;
+export function bloomAt(f, c) { // -> { y, st: 'rising' | 'top' | 'sinking' | 'bottom' }
+  const up = (f.high - f.low) / SUN.rise, P = bloomPeriod(f), u = ((c - f.k * BLOOM.lag) % P + P) % P;
+  if (u < up) return { y: f.low + u * SUN.rise, st: 'rising' };
+  if (u < up + BLOOM.hold) return { y: f.high, st: 'top' };
+  if (u < 2 * up + BLOOM.hold) return { y: f.high - (u - up - BLOOM.hold) * SUN.rise, st: 'sinking' };
+  return { y: f.low, st: 'bottom' };
+}
+// B4: the last head's sway along z (s: seconds since it was healed, flowers' clock): 0 but in its hold at the top while Budling is caught
+export function swayAt(f, s) {
+  if (s == null || !f.swaying) return 0;
+  const top = SUN.perk + (f.high - f.low) / SUN.rise, u = s - top;
+  return u > 0 && u < BUD.swings * BUD.period ? BUD.sway * Math.sin(2 * Math.PI * u / BUD.period) : 0;
+}
+// Budling's ball: over the last flower's top, `d` toward +z, `up` over its head
+export const budBall = (f, z) => ({ x: f.x + 0.5, y: f.high + BUD.up, z: z + 0.5 + BUD.d });
 const headBall = f => ({ x: f.x + 0.5, y: f.low - 0.4, z: STEPS.z + 0.5 }); // (its wilted head; the drawn head hangs a little toward z +)
 // owner 2026-12-05 ("aim at the thing you SEE"): a wilted sunflower is its whole drawing: the stem with its leaves from the ground up to
 // the neck, and the drooping head (aimrule.js, with its slack). g = the ground's top. -> { t, off } or null
@@ -108,7 +139,8 @@ export function growHealLand(world, put, heightAt) {
     put((P.x0 + P.x1) >> 1, P.top + 1, (P.z0 + P.z1) >> 1, B.CHEST);
     G.steps = { ...S, g };
     spots.push([(A.x0 + A.x1 + 1) / 2, S.z + 0.5, 10]);
-    places.push({ id: S.id, needs: 'heal', box: { x0: A.x0 + 1, x1: A.x1 - 1, y0: g - 1, y1: 46, z0: A.z0 + 1, z1: A.z1 - 1 } });
+    G.place = { id: S.id, needs: 'heal', box: { x0: A.x0 + 1, x1: A.x1 - 1, y0: g - 1, y1: 46, z0: A.z0 + 1, z1: A.z1 - 1 } }; // (B4: taken out of world.needPlaces once the field blooms)
+    places.push(G.place);
   }
   return places;
 }
@@ -117,7 +149,7 @@ export function growHealLand(world, put, heightAt) {
 // about on it (walk off its edge and you step off), Jump hops off; when the flower droops you slide off.
 export class FlowerSeat {
   constructor(run, f, p) { this.run = run; this.f = f; this.rider = p; this.off = [p.pos.x - (f.x + 0.5), p.pos.z - (STEPS.z + 0.5)]; this.wish = [0, 0]; this.spaceHeld = !!p.keys?.Space; }
-  where() { return { x: this.f.x + 0.5 + this.off[0], y: this.run.headOf(this.f), z: STEPS.z + 0.5 + this.off[1] }; }
+  where() { return { x: this.f.x + 0.5 + this.off[0], y: this.run.headOf(this.f), z: STEPS.z + 0.5 + this.run.swayOf(this.f) + this.off[1] }; } // (B4: + the last head's sway)
   steer(wx, wz, a) { this.wish = [wx * a, wz * a]; }
   wantsLeave(space) { const fresh = !!space && !this.spaceHeld; this.spaceHeld = !!space; return fresh; }
   leave(jump) {
@@ -126,6 +158,7 @@ export class FlowerSeat {
     p.carry = null; this.rider = null; this.run.seat = null;
     if (jump) p.vel.y = p.ride?.jump ?? 8.6;
     this.run.left = { f: this.f, t: this.run.t };
+    if (this.run.cast) { this.run.cast = null; this.run.events.push({ kind: 'budstop' }); } // (B4: hopping off stops a heal of Budling)
     this.run.events.push({ kind: jump ? 'hop' : 'off', id: this.f.k });
   }
   safe() { const S = this.run.w.growheal.steps; return { x: S.flowers[0].x - 2.5, y: S.g + 1, z: S.z + 0.5 }; } // (a save while riding: the foot of the first flower)
@@ -140,27 +173,62 @@ export class GrowHealRun {
     this.doors = (G?.doors ?? []).map(d => ({ d, open: false, until: -1 }));
     this.flowers = (G?.steps?.flowers ?? []).map((f, k) => ({ ...f, k, healed: null }));
     this.seat = null;
+    this.help = new WaysHelp(); // (B4, step E: the flowers' clock 'sunsteps': Easy / Hard and the kind help; = t on Normal with no misses)
+    this.cast = null; this.rode = false; this.freedAt = null; this.bloomOff = 0;
+    this.bloomed = null; this.setBloomed(false); // (B4: Budling caught: the last head sways; the game sets it from the saved key)
     this.reset();
   }
+  // B4: the flowers' own clock (wayshelp.js: the heads' rise, hold, sway and glow run on it)
+  get ct() { return this.help.clock('sunsteps', this.t); }
+  get last() { return this.flowers[this.flowers.length - 1] ?? null; }
+  // B4: the sunflowers bloom for good (Budling free; the game sets it from the saved key BUD.key, the run when the heal lands) or not
+  setBloomed(v) {
+    if (this.bloomed === !!v) return;
+    this.bloomed = !!v;
+    const L = this.last, G = this.w.growheal, P = this.w.needPlaces;
+    if (L) { L.swaying = !v; L.hold = v ? undefined : BUD.swings * BUD.period; }
+    if (P && G?.place) { const i = P.indexOf(G.place); if (v && i >= 0) P.splice(i, 1); else if (!v && i < 0) P.push(G.place); }
+    this.cast = null;
+    if (v) { // (riding the last head at its top: the bloomed field starts with it still up there, so it carries you on without a jump)
+      const c = this.ct, ride = this.seat && this.seat.f === L && this.flowerState(L) === 'top';
+      for (const f of this.flowers) { f.healed = null; f.st = undefined; }
+      this.bloomOff = ride ? c - (L.k * BLOOM.lag + (L.high - L.low) / SUN.rise + 0.3) : c;
+    } else { for (const f of this.flowers) { f.healed = null; f.st = undefined; } this.bloomOff = 0; if (this.seat?.rider) { this.seat.rider.carry = null; this.seat = null; } }
+  }
+  swayOf(f) { return this.bloomed ? 0 : swayAt(f, f.healed == null ? null : this.ct - f.healed); }
+  // B4: Budling. Where your feet would be riding the last head `s` real seconds from now if you keep still -> does a heal now land?
+  // -> null (it lands: Budling stays within BUD.close the whole cast), or the first real moment it would not
+  budFail() {
+    const S = this.seat, L = this.last;
+    if (!S || S.f !== L || this.bloomed || L.healed == null) return 0;
+    const ball = budBall(L, STEPS.z), c0 = this.ct - L.healed, r = this.help.rate('sunsteps');
+    for (let s = 0; s <= BUD.cast + 1e-9; s += 0.02) {
+      const q = c0 + s * r, y = headAt(L, q), z = STEPS.z + 0.5 + swayAt(L, q) + S.off[1], x = L.x + 0.5 + S.off[0];
+      if (y < L.high - 0.3 || Math.hypot(x - ball.x, z - ball.z) > BUD.close) return s;
+    }
+    return null;
+  }
+  budGlow() { return !this.bloomed && !this.cast && this.seat?.f === this.last && this.last?.healed != null && this.budFail() === null; }
   // everything back as built (a new run on the same world: a reload of the live part, each bot try)
   reset() {
     for (const D of this.doors) { for (const [x, y, z] of D.d.cells) this.set(x, y, z, PROP); D.open = false; D.until = -1; }
     for (const f of this.flowers) f.healed = null;
     if (this.seat?.rider) this.seat.rider.carry = null;
-    this.seat = null; this.left = null;
+    this.seat = null; this.left = null; this.cast = null; this.rode = false;
   }
   // the Sunflower Steps: does the next wilted head glow (a heal now gets you across)? f = the wilted one, you ride the one before it
   healGlow(f) {
     const S = this.seat;
-    if (!S || f.healed != null || S.f.k !== f.k - 1) return false;
+    if (this.bloomed || !S || f.healed != null || S.f.k !== f.k - 1) return false;
     const st = this.flowerState(S.f);
     if (st !== 'perk' && st !== 'rising') return false;
     return glowsAt(this.headOf(S.f) - f.low, S.rider?.ride?.kind === 'sky');
   }
-  headOf(f) { return headAt(f, f.healed == null ? null : this.t - f.healed); }
+  headOf(f) { return this.bloomed ? bloomAt(f, this.ct - this.bloomOff).y : headAt(f, f.healed == null ? null : this.ct - f.healed); }
   flowerState(f) {
+    if (this.bloomed) return bloomAt(f, this.ct - this.bloomOff).st;
     if (f.healed == null) return 'wilted';
-    const s = this.t - f.healed, up = (f.high - f.low) / SUN.rise;
+    const s = this.ct - f.healed, up = (f.high - f.low) / SUN.rise;
     return s < SUN.perk ? 'perk' : s < SUN.perk + up ? 'rising' : s < wellFor(f) ? 'top' : 'droop';
   }
   // what the big button would act on now: the nearest thing Heal works on (sunflowers: any part of one, the doors: cells, things.js). -> { kind, word, target } or null
@@ -169,7 +237,11 @@ export class GrowHealRun {
   aimedRay(eye, dir, abilities, reach = HEAL.reach) {
     const can = a => (abilities || []).includes(a);
     const hit = aimAt(this.w, eye, dir, reach);
-    if (can('heal') && this.flowers.length) { // (the sunflowers: any part of one, from SUN.reach, with the aim rule's slack; nothing solid in the way)
+    if (can('heal') && !this.bloomed && !this.cast && this.seat && this.seat.f === this.last && this.last.healed != null) { // (B4: Budling's ball, riding the last head)
+      const h = aimBall(eye, dir, budBall(this.last, STEPS.z), 0.9, HEAL.reach);
+      if (h) return { kind: 'budling', word: 'Heal!', target: this.last, t: h.t, off: h.off };
+    }
+    if (can('heal') && this.flowers.length && !this.bloomed) { // (the sunflowers: any part of one, from SUN.reach, with the aim rule's slack; nothing solid in the way)
       const far = reach - HEAL.reach + (this.seat ? HEAL.reach : SUN.reach), wh = aimAt(this.w, eye, dir, far + 4), wall = wh ? wh.t : Infinity, g = this.w.growheal?.steps?.g ?? 0;
       let best = null;
       for (const f of this.flowers) {
@@ -190,7 +262,8 @@ export class GrowHealRun {
   useRay(eye, dir, abilities, reach) { return this.act(this.aimedRay(eye, dir, abilities, reach)); }
   act(a) {
     if (!a) return false;
-    if (a.kind === 'sunflower') { a.target.healed = this.t; this.events.push({ kind: 'healed', what: 'sunflower', id: a.target.k }); return true; }
+    if (a.kind === 'budling') { this.cast = { t0: this.t, fail: this.budFail() }; this.events.push({ kind: 'budcast' }); return true; } // (B4)
+    if (a.kind === 'sunflower') { a.target.healed = this.ct; this.events.push({ kind: 'healed', what: 'sunflower', id: a.target.k }); return true; }
     if (a.kind === 'wilted') { const D = this.doors.find(q => q.d.id === a.target.group); if (!D || D.open) return false; this.openDoor(D); return true; }
     return false;
   }
@@ -229,36 +302,61 @@ export class GrowHealRun {
   stepSteps(p, dt, ev) {
     if (!this.flowers.length) return;
     const pos = p.pos, cz = STEPS.z + 0.5;
-    for (const f of this.flowers) {
+    for (const f of this.bloomed ? [] : this.flowers) {
       if (f.healed == null) continue;
       const st = this.flowerState(f);
       if (st !== f.st) { f.st = st; if (st === 'rising') ev.push({ kind: 'rise', id: f.k }); if (st === 'droop') ev.push({ kind: 'droop', id: f.k }); }
-      if (st === 'droop' && this.seat?.f === f) this.seat.leave(false);
-      if (this.t - f.healed > wellFor(f) + SUN.droop) { f.healed = null; f.st = 'wilted'; ev.push({ kind: 'wilted', what: 'sunflower', id: f.k }); }
+      if (st === 'droop' && this.seat?.f === f) { if (this.cast) { this.cast = null; ev.push({ kind: 'budstop' }); } this.seat.leave(false); }
+      if (this.ct - f.healed > wellFor(f) + SUN.droop) { f.healed = null; f.st = 'wilted'; ev.push({ kind: 'wilted', what: 'sunflower', id: f.k }); }
     }
     if (this.seat) { // walking about on the head; off its edge = off
       const S = this.seat, [wx, wz] = S.wish, nx = S.off[0] + wx * SUN.walk * dt, nz = S.off[1] + wz * SUN.walk * dt;
       if (Math.hypot(nx, nz) > SUN.r) { const w = S.where(); S.leave(false); pos.set(w.x + wx * 0.15, w.y + 0.01, w.z + wz * 0.15); p.vel.set(0, 0, 0); }
       else S.off = [nx, nz];
+      this.stepBud(p, ev);
       return;
     }
+    if (this.rode && !p.carry && p.onGround && pos.y < this.w.growheal.steps.g + 1.6) { this.rode = false; this.help.miss('sunsteps'); ev.push({ kind: 'fell' }); } // (B4: a fall to the foot = a miss)
     if (p.carry || p.vel.y > 1.5) return;
     for (const f of this.flowers) {
       const st = this.flowerState(f);
       if (this.left?.f === f && this.t - this.left.t < 0.4) continue; // (not straight back onto the one you hopped off)
-      if (st !== 'rising' && st !== 'top' && st !== 'perk') continue;
+      if (!this.bloomed && st !== 'rising' && st !== 'top' && st !== 'perk') continue;
       const h = this.headOf(f);
       if (Math.hypot(pos.x - (f.x + 0.5), pos.z - cz) > SUN.r || pos.y < h - 0.35 || pos.y > h + 0.3) continue;
       this.seat = new FlowerSeat(this, f, p);
       p.carry = this.seat; p.vel.set(0, 0, 0); p.climbing = false; p.pos.y = h;
+      this.rode = true;
       ev.push({ kind: 'board', id: f.k });
+      if (f === this.last && !this.bloomed) ev.push({ kind: 'budsee' }); // (B4: the first time, a line about Budling)
       break;
+    }
+  }
+  // B4: a heal of Budling under way: moving or leaving the head stops it; the thorns flick you off at the moment Budling is out of reach;
+  // kept still to the end = free, and the field blooms for good
+  stepBud(p, ev) {
+    const C = this.cast, S = this.seat;
+    if (!C) return;
+    if (!S || S.f !== this.last || S.wish[0] || S.wish[1]) { this.cast = null; ev.push({ kind: 'budstop' }); return; }
+    if (C.fail != null && this.t >= C.t0 + C.fail - 1e-9) {
+      const w = S.where(), cz = w.z - S.off[1];
+      S.leave(false); this.cast = null;
+      p.pos.set(w.x, w.y + 0.05, cz - SUN.r - 0.5); p.vel.set(...BUD.flick); // (out past the head's edge, away from Budling: you fall)
+      this.left = { f: this.last, t: this.t + 2 };
+      ev.push({ kind: 'flick' });
+      return;
+    }
+    if (this.t >= C.t0 + BUD.cast - 1e-9) {
+      this.cast = null; this.freedAt = this.t; this.help.won('sunsteps');
+      this.setBloomed(true);
+      ev.push({ kind: 'freed', x: budBall(this.last, STEPS.z).x, y: budBall(this.last, STEPS.z).y, z: budBall(this.last, STEPS.z).z });
     }
   }
   info() {
     return {
       doors: Object.fromEntries(this.doors.map(D => [D.d.id, D.open])),
       flowers: this.flowers.map(f => ({ st: this.flowerState(f), y: +this.headOf(f).toFixed(2) })), riding: this.seat ? this.seat.f.k : null,
+      bloomed: this.bloomed, casting: !!this.cast, budGlow: this.budGlow(), sway: this.last ? +this.swayOf(this.last).toFixed(2) : 0, help: this.help.info(), // (B4)
     };
   }
 }
