@@ -1195,7 +1195,7 @@ export default async function ({ browser, base, t }) {
       const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
       const tap = code => { key(code, true); key(code, false); };
       R.reset(); p.pos.set(R.flowers[0].x + 0.5, St.g + 1, cz); p.vel.set(0, 0, 0);
-      let aimed = false, hop = null, rode = false, flicked = false, pressedGlow = null, drawn = 0; const flick0 = R.counts.flick ?? 0;
+      let aimed = false, hop = null, rode = false, flicked = false, pressedGlow = null, drawn = 0, wasLit = true; const flick0 = R.counts.flick ?? 0;
       return await new Promise(res => {
         const t0 = performance.now();
         const go = () => {
@@ -1219,7 +1219,7 @@ export default async function ({ browser, base, t }) {
             if (Math.hypot(seat.off[0], seat.off[1] - 1.0) > 0.15 && !R.cast) { const w = seat.where(); p.yaw = Math.atan2(seat.off[0], seat.off[1] - 1.0); p.pitch = 0; void w; key('KeyW', true); return requestAnimationFrame(go); }
             p.lookAt(ball);
             if (g.gymLive.of('part:wobble').info().thornsDrawn > 0) drawn++;
-            if (mode === 'side') return done({ side: true });
+            if (mode === 'side') { const lit = !R.cast && R.budGlow(), label = g.touch?.cur?.().act.label; if (lit && !wasLit && label === 'Heal!') return done({ side: true, label }); wasLit = lit; return requestAnimationFrame(go); } // (the iPad taps as the glow starts: a tap takes a few slow frames to arrive)
             if (!R.cast && R.budGlow() && g.touch?.cur?.().act.label === 'Heal!') { pressedGlow = true; tap('KeyE'); }
             return requestAnimationFrame(go);
           }
@@ -1256,13 +1256,12 @@ export default async function ({ browser, base, t }) {
       t.ok(s.freed && s.pressedGlow && s.drawn > 0 && r.bloomed && r.key && r.saved && /Budling is free/.test(r.yay) && r.n === n0 && !r.place, `Budling: from its side of the swaying head, E while its ball glows, keeping still: free (${JSON.stringify(s)}), saved at once (${r.saved}), "${r.yay}", it does not join the team (${r.n} creatures), the need place gone (${!r.place})`);
     } else {
       const s = await climb('side');
-      const glow = await poll(page, 'g.world.trials.growheal.budGlow() && g.touch?.cur?.().act.label === "Heal!"');
-      const a = await page.evaluate(() => window.pokecraft.touch?.cur?.().act.label ?? '');
-      await page.tap('#btn-act');
-      const freed = await poll(page, 'g.world.trials.growheal.bloomed || g.world.trials.growheal.log.some(e => e.kind === "flick") && "flick"');
+      const glow = s.side, a = s.label;
+      await page.tap('#btn-act', { force: true });
+      const freed = await poll(page, 'g.world.trials.growheal.bloomed || !g.world.trials.growheal.seat && "off the flower"');
       await frames(page, 4); await snap('sunend-ipad.png');
       const yay = await page.evaluate(() => window.pokecraft.ui.celebrate && window.__yay.join(' | '));
-      t.ok(s.side && glow && a === 'Heal!' && freed === true && /Budling is free/.test(yay), `${tag}on Budling's side of the last head the round button says "${a}"; a tap while the ball glows frees it (${freed}; "${yay}")`);
+      t.ok(s.side && glow && a === 'Heal!' && freed === true && /Budling is free/.test(yay), `${tag}on Budling's side of the last head the round button says "${a}"; a tap while the ball glows frees it (${freed}; "${yay}"; ${JSON.stringify(s)}; "${await toasts(page)}")`);
     }
     // the lasting change: the sunflowers bloom for good: no wilted head, each goes up and down by itself; Blazehound (no Heal) rides one up
     await as('blazehound');
