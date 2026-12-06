@@ -1551,6 +1551,7 @@ export async function runRewind({ fps = [60, 20], tries = 6 } = {}) {
 export function bridgeBrain(kind, i) {
   return (E, tr, t, st) => {
     const p = E.player, R = tr.liftrewind, LR = E.LR, BR = LR.BRIDGE, G = R.groups.find(g => g.g.id === BR.id), planks = G.things, cz = (BR.z0 + BR.z1 + 1) / 2;
+    const RT = R.bridgeT, RR = R.help.rate(BR.id); // (B2: the bridge's own clock, wayshelp.js; RR: its rate, to turn its seconds into real ones)
     st.n = (st.n ?? 0) + 1;
     const x = p.pos.x, onLanding = x < BR.x0, m = onLanding ? -1 : Math.min(BR.planks - 1, Math.floor((x - BR.x0) / BR.len));
     if (!G.triggered) { st.t0 = null; return walkTo(p, (BR.landing.x0 + BR.landing.x1 + 1) / 2 - 0.4 + (i % 3) * 0.3, cz, 0.2) ?? {}; } // (up onto the landing: it falls)
@@ -1560,7 +1561,7 @@ export function bridgeBrain(kind, i) {
     // presses
     const doRewind = kind !== 'walk' && !(kind === 'burst' && since > 3.5);
     if (doRewind && R.t - (st.pressed ?? -9) >= cool) {
-      let cand = planks.filter(C => C.state === 'down' && R.canRewind(C) && R.t - C.last >= react && (C.c.k > m));
+      let cand = planks.filter(C => C.state === 'down' && R.canRewind(C) && (RT - C.last) / RR >= react && (C.c.k > m));
       if (kind === 'near') cand = cand.filter(C => C.c.k === m + 1);
       cand.sort((a, b) => a.last - b.last);
       if (cand.length) { p.lookAt(clockMid(cand[0])); if (pressLR(E, tr)) st.pressed = R.t; return {}; }
@@ -1569,14 +1570,14 @@ export function bridgeBrain(kind, i) {
     // skilled / kid: wait at the far edge of where you are. Go on to the next plank's far edge only when yours holds until you are off it
     // and the next one is up and holds until you are at its far edge (and a bit). If yours is about to go, step back if that holds.
     const REPLAY = LR.REWIND.replay, speed = 7, margin = kind === 'kid' ? 0.4 : 0.15, edge = k => (k < 0 ? BR.landing.x1 + 0.5 : BR.x0 + (k + 1) * BR.len - 0.45);
-    const left = C => (C.state === 'up' ? C.due - R.t : C.state === 'replay' ? -1 : -1); // (how long it holds; -1 = not there now)
+    const left = C => (C.state === 'up' ? (C.due - RT) / RR : C.state === 'replay' ? -1 : -1); // (how long it holds; -1 = not there now)
     const next = m + 1, N = planks[next], mine = m >= 0 ? planks[m] : null;
     const offMine = mine ? (BR.x0 + (m + 1) * BR.len + 0.4 - x) / speed : 0;
     const toNext = next >= BR.planks ? 0 : (next === BR.planks - 1 ? BR.x0 + BR.planks * BR.len + 0.5 - x : edge(next) - x) / speed;
     const mineOk = !mine || left(mine) > offMine + margin;
     const nextOk = next >= BR.planks || left(N) > toNext + margin + (next === BR.planks - 1 ? 0 : 0.3);
     if (mineOk && nextOk) { steer(p, next >= BR.planks ? BR.islet.x0 + 2 : edge(next), cz); return { KeyW: true }; }
-    const readyIn = next >= BR.planks ? 0 : N.state === 'up' ? 0 : N.state === 'replay' ? N.end - R.t : N.state === 'down' && R.canRewind(N) ? react + cool + REPLAY : 99; // (when the next one will be there)
+    const readyIn = next >= BR.planks ? 0 : N.state === 'up' ? 0 : N.state === 'replay' ? (N.end - RT) / RR : N.state === 'down' && R.canRewind(N) ? react + cool + REPLAY : 99; // (when the next one will be there)
     if (mine && left(mine) < Math.min((x - (BR.x0 + m * BR.len) + 0.45) / speed + margin + 0.1, 9) && readyIn + offMine + margin > left(mine)) { // (mine goes before the next is back: step back if that holds)
       const back = m - 1, bk = back >= 0 ? planks[back] : null;
       if (!bk || left(bk) > 1) { steer(p, back < 0 ? BR.landing.x1 + 0.3 : BR.x0 + back * BR.len + 2, cz); return { KeyW: true }; }
