@@ -183,17 +183,17 @@ export default async function ({ browser, base, t }) {
       t.ok(k22, 'a win saves patch 22');
       // the knot on the summit (the others cleared): its Grumble; the win floods the hills with colour, the Wizard's words, a reload keeps it
       await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'); for (const id of [21, 23, 24, 25, 26]) if (!g.beaten.includes(L.patchKey(id))) g.beaten.push(L.patchKey(id)); window.__toasts = []; });
-      const before = await page.evaluate(() => window.pokecraft.wobbleLook.colourAt(300, 240));
+      const before = await page.evaluate(() => window.pokecraft.wobbleLook.colourAt(335, 290));
       const f27 = await fight(27);
       await pic('hills-knot.png');
-      t.ok(f27?.length === 5 && f27.some(x => x.endsWith('*')), `walking into the knot on the summit starts its fight with the Grumble (${f27})`);
+      t.ok(f27?.length === 4 && f27.some(x => x.endsWith('*')), `walking into the knot on the summit starts its fight with the Grumble (${f27})`);
       await win();
-      const after = await page.evaluate(async () => { const g = window.pokecraft; return { key: g.beaten.includes((await import('/src/wobbleland.js')).patchKey(27)), colour: g.wobbleLook.colourAt(300, 240), chip: document.getElementById('score-chip')?.textContent, rainbow: g.gymLive.of('part:wobble').info().hillsRainbow }; });
+      const after = await page.evaluate(async () => { const g = window.pokecraft; return { key: g.beaten.includes((await import('/src/wobbleland.js')).patchKey(27)), colour: g.wobbleLook.colourAt(335, 290), chip: document.getElementById('score-chip')?.textContent, rainbow: g.gymLive.of('part:wobble').info().hillsRainbow }; });
       t.ok(after.key && after.rainbow && after.colour === 1 && before < 1 && /7 \/ 7/.test(after.chip ?? ''), `the knot freed: Bumpy Hills floods with colour (${before} -> ${after.colour}), a crayon rainbow from the summit to the Landslide (${after.rainbow}), the chip "${after.chip}", the words "${await toasts(page)}"`);
       await put(page, 250, 45, 300, -0.6, -0.5); await frames(page, 8);
       await pic('hills-bright.png');
       await reload();
-      const kept = await page.evaluate(() => window.pokecraft.wobbleLook.colourAt(300, 240));
+      const kept = await page.evaluate(() => window.pokecraft.wobbleLook.colourAt(335, 290));
       t.ok(kept === 1, `after a reload the hills stay in colour (${kept})`);
     }
     t.ok(!page.errors.length, `no page errors (${page.errors.join(' | ')})`);
