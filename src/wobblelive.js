@@ -1656,11 +1656,12 @@ class Charm extends Piece {
   }
   event(e) {
     const snd = n => { try { sound.play(n); } catch { /* optional */ } };
-    const Q = e.k != null ? this.run.grumps[e.k] : null, P = Q ? this.run.posOf(Q) : null, top = Q ? Q.g.y + KINDS[Q.g.kind].h * Q.g.size + 0.4 : 0;
+    // (e.k is the grumpy one's own number `g.k`, not its place in the list: overnight 2026-12-05 the book has fewer huts, the lane kept k0 3)
+    const qi = e.k != null ? this.run.grumps.findIndex(q => q.g.k === e.k) : -1, Q = qi >= 0 ? this.run.grumps[qi] : null, P = Q ? this.run.posOf(Q) : null, top = Q ? Q.g.y + KINDS[Q.g.kind].h * Q.g.size + 0.4 : 0;
     if (e.kind === 'heart') { snd('padglow'); (this.heartAt ??= {})[e.id] = this.clock; this.s.puff({ x: P.x, y: top, z: P.z, colour: 0xff6aa8 }); }
     else if (e.kind === 'won') { snd('win'); (this.wonAt ??= {})[e.id] = this.clock; this.s.puff({ x: P.x, y: top, z: P.z, colour: 0xff3d7f }, 1); }
-    else if (e.kind === 'grump') { snd('twinbonk'); this.word = { i: e.k, t: this.clock }; this.s.puff({ x: P.x, y: top + 0.3, z: P.z, colour: 0x5a5a64 }); whyOnce(this.game, 'charmwait', 'Hmph! Charm it when it looks at you.'); }
-    else if (e.kind === 'hmph') { snd('twinbonk'); this.word = { i: e.k, t: this.clock }; whyOnce(this.game, 'grump'); }
+    else if (e.kind === 'grump') { snd('twinbonk'); this.word = { i: qi, t: this.clock }; this.s.puff({ x: P.x, y: top + 0.3, z: P.z, colour: 0x5a5a64 }); whyOnce(this.game, 'charmwait', 'Hmph! Charm it when it looks at you.'); }
+    else if (e.kind === 'hmph') { snd('twinbonk'); this.word = { i: qi, t: this.clock }; whyOnce(this.game, 'grump'); }
   }
   info() { if (!this.run) return {}; return { charm: this.run.info(), heartsDrawn: this.hearts.count, clouds: this.clouds.count, hmph: !!this.hmph.visible }; }
 }

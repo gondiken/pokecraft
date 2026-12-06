@@ -33,7 +33,7 @@ export async function openGame(browser, base, { query = '', contextOptions = {},
   if (setup) await setup(ctx);
   const page = await ctx.newPage();
   page.errors = [];
-  page.on('pageerror', e => page.errors.push(e.message));
+  page.on('pageerror', e => { page.errors.push(e.message); if (process.env.PC_STACK) console.log('PAGE ERROR', e.stack); });
   await page.route('https://unpkg.com/**', r => r.fulfill({ path: THREE, contentType: 'application/javascript' }));
   await page.route('https://fonts.googleapis.com/**', r => r.abort());
   if (!online) {
