@@ -66,6 +66,8 @@ with its reason below. Nothing at x >= 224 (A2's Bumpy Hills), `hurtgiant.js` / 
 3. **One natural spot per ability, not two or three.** The brief asks for one; the extra spots (crags 2-3, clouds 2-3, mounds
    2-4, caves 2-3, thickets 2-3, pen2, bud2, hut2, the hollow tree, the ice shelf, the clock huts, the leaf hut and the goat shed)
    were dropped (`null` / fewer entries; their code stays for a later place).
+   The natural spots that were never in the Practice Pages stay where they were, out in the main land: mounds 5-6 and the
+   second pencil house in Puddle Meadow, the snow huts and cloud4 by Slippy Lake (abilities work anywhere).
 4. **Zap's and Sprint's natural spots are the sky bridge and the tumble bridge**, not the tin shed, the fan cliff and the slam
    huts. The Cloud Stairs' group had to come along anyway (Rewind's clock plank hangs off it), and the fan cliff alone needed
    more room than a whole row. Shed, fan and slam huts are kept as code (`null`), not built.
