@@ -204,7 +204,42 @@ real-iPad look.
 
 ## Tests
 
-TESTS
+All with `PC_CHROMIUM=/opt/pw-browsers/chromium`, one part at a time (4 cores shared by 4 agents). Last run of each:
+
+| Run | Result |
+| --- | --- |
+| `node tests/waysbots.mjs` (plain, `PC_DIFFICULTY=easy`, `PC_DIFFICULTY=hard`) | EXIT 0 all three (table above) |
+| `node tests/wobblecheck.mjs` | pass (first page's hash unchanged, the 34 places reachable, kids get out) |
+| `wobble` page / practice / practiceipad / door | 5 / 7 / 6 / 7 pass, 0 fail |
+| `ways` data, real, places | pass (real 16, places 11) |
+| `ways` zap / sprint / zapipad | 5 / 4 / 6 pass |
+| `ways` lift / rewind / liftipad | 7 / 4 / 6 pass |
+| `ways` charm / charmipad | 8 / 6 pass |
+| `ways` dig / push / earthipad | 9 / 5 / 7 pass |
+| `ways` burn / freeze / fireipad | 8 / 4 / 4 pass |
+| `ways` squeeze / pass / slipipad | 5 / 5 / 5 pass |
+| `ways` heal / healipad / burrow / burrowipad | 8 / 3 / 9 / 4 pass |
+| `ways` sneak / sense / sneakipad / ipad | 5 / 6 / 7 / 9 pass |
+| `self` hide / rewind / sense / pair / ipad | 7 / 6 / 4 / 13 / 2 pass |
+| `difficulty` (node) | 46 pass |
+| `perf.mjs 1 --realm=wobble` | ran, 0 page errors |
+
+Also `ways` data 11, giant 7, marsh 7, pose 4, closed 2 pass (A3's places on the hilltop are untouched and still pass).
+
+**A real bug found by the tests and fixed:** wobblelive.js `Charm.event` looked a grumpy one up by its event's `k`, which is the
+grumpy one's own number for its random looks, not its place in the list. With two huts gone the Goat Lane kept `k0` 3 (so its
+goats look the same as before), the lookup ran past the list and threw every frame a goat got a heart ("Cannot read properties of
+null"): the Goat Lane could not be finished. Now it finds the grumpy one by `g.k`.
+
+**Spec changes:** the old natural spots that are not in the book (the shed, the fan, the slam huts, the clock huts, the second pen,
+the leaf hut) are no longer walked; Zap's need demo is the sky bridge, Sprint's the tumble bridge, Rewind's the clock plank
+(new: as Scalewing the card, Swap to Flipsand, the plank falls, Rewind!, across; the press comes at once, since a rewind turns back
+only what is left of its 3 s). Literal coordinates read the shifts (`shiftOf`). `tests/helpers.mjs`: `PC_STACK=1` prints a page
+error's stack (that is how the Charm bug was found). The specs' re-taken screenshots in `plans/chapter3/burrow/` and
+`plans/chapter3/fixes-1205/` now show those places in the book.
+
+Not run: the other spec parts (`ways` fight / healipad2 / bots (the Node bots ran on their own), the other `wobble` parts: lake, cave, patches...) and the whole suite;
+nothing they test moved, but the page around them changed (Doodle Downs).
 
 ## Screenshots (`plans/chapter3/practice-book/`)
 
