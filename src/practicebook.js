@@ -58,6 +58,14 @@ export const PLACE_AT = {
   tumblerun: [67, 300],      // zapsprint.js TUMBLES tumblerun from (x, z)        Sprint
 };
 
+// Owner 2026-12-06: each skill place's name (its sign and its "Where to go" row); a natural spot's sign shows only its ability.
+export const PLACE_NAMES = {
+  burrowrun: 'Burrow Run', glassmaze: 'Glass Maze', clockbridge: 'Clock Bridge', goatlane: 'Goat Lane', lanternwalk: 'Lantern Walk',
+  echopath: 'Echo Path', sunsteps: 'Sunflower Steps', sluice: 'Sluice Gate', driptower: 'Drip Tower', digpatch: 'Warm-or-Cold Dig',
+  garden: 'Ball Garden', tunnel: 'Bramble Tunnel', falls: 'Frozen Falls', run: 'Boulder Run', smudge: 'Sliding Smudge',
+  sparklane: 'Spark Gate', tumblerun: 'Tumble Run',
+};
+
 // The book's gates (a 3-wide gap under a rainbow arch; `out` = the way out). `camp` is the big one: 5 wide, north toward Inkpot Camp.
 export const BOOK_GATES = [
   { id: 'camp', x: 103, z: BOOK.z0, out: [0, -1], half: 2 },

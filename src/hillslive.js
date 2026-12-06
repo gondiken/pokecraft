@@ -22,6 +22,7 @@ const FAR = 70; // (blocks: drawn only within this of a step)
 const WORDS = {
   enter: '⛰️ Bumpy Hills! Each of your creatures helps on the way up.',
   slide: 'The hill slid back in! Hide in a lit pocket when it rumbles.',
+  safe: 'Safe! Now dig on, to the next lantern ⛏️', // (owner 2026-12-06: "I reach a yellow glowing area safely, but nothing ever happens")
   boulder: 'Bonk! Push when a boulder has just rolled by.',
   stonefall: 'A stone knocked you down! Step aside when one wobbles above you.',
   fell: 'You fell out of the wind! Keep under it as it swings.',
@@ -106,7 +107,7 @@ export class HillsLook extends HillsPiece {
   event(e) {
     const p = this.game.player;
     if (e.kind === 'dug') { play('crumble'); this.s.puff({ x: SLIDE.x + 0.5, y: SLIDE.y + 1, z: slideZ(e.k) + 0.5, colour: COL.earth }); }
-    else if (e.kind === 'slide') { play('crumble'); this.s.puff({ x: SLIDE.x + 0.5, y: SLIDE.y + 1, z: SLIDE.z1 + 1.5, colour: COL.earth }, 1); if (e.caught) this.say('slide', WORDS.slide); }
+    else if (e.kind === 'slide') { play('crumble'); this.s.puff({ x: SLIDE.x + 0.5, y: SLIDE.y + 1, z: SLIDE.z1 + 1.5, colour: COL.earth }, 1); if (e.caught) this.say('slide', WORDS.slide); else if (e.safe) this.game.ui?.toast?.(WORDS.safe); }
     else if (e.kind === 'push') play('twinbonk');
     else if (e.kind === 'boulder') { play('pumpkinsplat'); this.say('boulder', WORDS.boulder); }
     else if (e.kind === 'stonefall') { play('pumpkinsplat'); this.say('stonefall', WORDS.stonefall); }

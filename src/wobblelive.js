@@ -35,7 +35,7 @@ import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
 import { nameOf, statsFor, buildModel, animateModel, disposeModel, makeCreature } from './species.js';
 import { CampFriends, rescueHere } from './campfriendslive.js'; // overnight 2026-12-05/06: rescued friends wait at the Camp
-import { signSpots } from './practicebook.js'; // overnight 2026-12-05: the Practice Book's station signs
+import { signSpots, PLACE_NAMES } from './practicebook.js'; // overnight 2026-12-05: the Practice Book's station signs
 import { SELF_PIECES } from './selfpieces.js'; // owner 2026-12-05: Hide!, Rewind! on yourself, Sense alerts (anywhere in Wobbleland)
 
 export const POT = {
@@ -2221,6 +2221,10 @@ class GiantLook extends Piece {
     else if (e.kind === 'board') snd('whoosh');
     else if ((e.kind === 'docked' && this.run.reunited) || e.kind === 'home') snd('doorchime');
     else if (e.kind === 'heavy' && e.what === 'frozen') whyOnce(this.game, 'frozen');
+    else if (e.kind === 'heavy' && (e.what === 'side' || e.what === 'wait')) { // (owner 2026-12-06: a healer is told where to go, not met with silence)
+      const now = performance.now();
+      if (!(now < (this.sideT ?? 0))) { this.sideT = now + 2500; this.game.ui?.toast?.(e.what === 'wait' ? '💚 Wait for a thorn to glow, then heal it.' : '💚 Go to the glowing thorn and look at it to Heal!'); }
+    }
     else if (e.kind === 'heavy') whyOnce(this.game, 'giant', 'Mossback is hurt. A creature that can Heal could help it.');
     // the ending (overnight 2026-12-05)
     else if (e.kind === 'docked' && !this.run.reunited) whyOnce(this.game, 'giantbaby', "Mossback's little one is frozen in the ice! Melt it out.");
@@ -2387,7 +2391,11 @@ class MarshLook extends Piece {
     else if (e.kind === 'casting') snd('heal');
     else if (e.kind === 'washed') { this.washT = this.clock; snd('flowerpop'); this.game.ui?.renderHud?.(); }
     else if (e.kind === 'swap') { snd('twinbonk'); this.game.ui?.renderHud?.(); whyOnce(this.game, 'inkswap', 'Fainted in the ink! Your next creature takes over.'); }
-    else if (e.kind === 'resting') whyOnce(this.game, 'inkrest', 'Your healer needs a little rest before it can heal again.');
+    else if (e.kind === 'resting') { // (owner 2026-12-06: "my health refresh doesn't come back": every early press says how long, not only the first)
+      const now = performance.now();
+      if (!(now < (this.restT ?? 0))) { this.restT = now + 1500; this.game.ui?.toast?.(`💚 Your healer is resting: Heal! again in ${Math.max(1, Math.ceil(e.left))} s`); }
+    }
+    else if (e.kind === 'ready') { snd('padglow'); this.game.ui?.toast?.('💚 Heal! is ready again.'); }
     else if (e.kind === 'splashed') { snd('piesplat'); if (me) this.s.puff({ x: me.x, y: me.y + 1, z: me.z, colour: 0x2a1840 }); }
     else if (e.kind === 'fainted') { snd('boing'); whyOnce(this.game, 'inkfaint', 'All fainted in the ink! Back to the edge, rested.'); }
     else if (e.kind === 'heavy' && e.what === 'rubbit') whyOnce(this.game, 'rubbitheal', 'Rubbit is stuck in the ink. Only a creature that can Heal can wash it off.');
@@ -2456,20 +2464,22 @@ class BookSigns extends Piece {
     const w = this.s.world;
     this.spots = w.book && w.needPlaces ? signSpots(w, b => b === B.AIR) : [];
     if (!this.spots.length) return;
-    const ids = [...new Set(this.spots.map(q => q.needs))], T = SIGN.tile, cols = SIGN.cols, rows = Math.ceil(ids.length / cols);
-    const tileOf = id => ids.indexOf(id);
+    // owner 2026-12-06: a named place's sign carries its name (PLACE_NAMES), a natural spot's its ability's
+    const key = q => (PLACE_NAMES[q.id] ? `p:${q.id}` : q.needs), ids = [...new Set(this.spots.map(key))], T = SIGN.tile, cols = SIGN.cols, rows = Math.ceil(ids.length / cols);
+    const tileOf = q => ids.indexOf(key(q)), needOf = Object.fromEntries(this.spots.map(q => [key(q), q.needs]));
     // the atlas: drawn in the browser only (Node has no canvas: the meshes are still built, untextured)
     let map = null;
     if (typeof document !== 'undefined') {
       const cv = document.createElement('canvas'); cv.width = T * cols; cv.height = T * rows;
       const g = cv.getContext('2d');
       map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
-      ids.forEach((id, i) => {
-        const x = (i % cols) * T, y = Math.floor(i / cols) * T;
+      ids.forEach((k, i) => {
+        const x = (i % cols) * T, y = Math.floor(i / cols) * T, id = needOf[k], name = k.startsWith('p:') ? PLACE_NAMES[k.slice(2)] : (ABILITIES[id]?.name ?? id);
         g.fillStyle = '#fbf6e8'; g.fillRect(x, y, T, T);
         g.strokeStyle = '#2a2018'; g.lineWidth = 6; g.strokeRect(x + 3, y + 3, T - 6, T - 6);
-        g.fillStyle = '#2a2018'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(ABILITIES[id]?.name ?? id, x + T / 2, y + T - 19);
+        g.fillStyle = '#2a2018'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        let px = 20; do g.font = `bold ${px}px sans-serif`; while (g.measureText(name).width > T - 16 && --px > 11);
+        g.fillText(name, x + T / 2, y + T - 19);
         const img = new Image();
         img.onload = () => { g.drawImage(img, x + (T - 84) / 2, y + 10, 84, 84); map.needsUpdate = true; };
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(abilitySvg(id, 84).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
@@ -2487,7 +2497,7 @@ class BookSigns extends Piece {
       uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
       idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
     };
-    for (const q of this.spots) { quad(q, 1, tileOf(q.needs)); quad(q, -1, tileOf(q.needs)); }
+    for (const q of this.spots) { quad(q, 1, tileOf(q)); quad(q, -1, tileOf(q)); }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
     this.boards = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : 0xfbf6e8, side: THREE.DoubleSide }));

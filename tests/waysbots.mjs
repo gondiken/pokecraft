@@ -1397,7 +1397,7 @@ export async function runMarsh({ fps = [60, 20], tries = 6 } = {}) {
   const E = await healSetup(), problems = [], out = {}, B = E.B, I = E.IM.INK;
   E.w.marsh.clean = false;
   const rows = {
-    skilled: [B.healer, 'skilled', {}, 'always'], food: [B.food, 'skilled', {}, 'always'], pixie: [B.pixie, 'skilled', {}, 'always'], grass: [B.climber, 'skilled', {}, 'always'], early: [B.healer, 'skilled', { at: 1.01 }, 'any'], kid: [B.healer, 'skilled', { delay: 0.35 }, 'always'], dawdle: [B.healer, 'skilled', { delay: 1.0 }, 'never'],
+    skilled: [B.healer, 'skilled', {}, 'always'], food: [B.food, 'skilled', {}, 'always'], pixie: [B.pixie, 'skilled', {}, 'always'], grass: [B.climber, 'skilled', {}, 'always'], early: [B.healer, 'skilled', { at: 1.01 }, 'any'], kid: [B.healer, 'skilled', { delay: 0.35 }, 'always'], dawdle: [B.healer, 'skilled', { delay: 1.0 }, 'any'] /* owner 2026-12-06 (rest 10 -> 7): dodging every geyser but a second slow now gets across; ignoring them (noDodge) never */,
     late: [B.healer, 'late', {}, 'any'], start: [B.healer, 'start', {}, 'never'], noDodge: [B.healer, 'noDodge', {}, 'never'],
     walker: [B.walker, 'cross', {}, 'never'], flier: [B.flier, 'cross', {}, 'never'], sprinter: [B.sprinter, 'cross', {}, 'never'], swimmer: [B.swimmer, 'cross', {}, 'never'], climber: [B.flyBug, 'cross', {}, 'never'], onFoot: [null, 'cross', {}, 'never'],
   };

@@ -25,12 +25,12 @@ import { B } from './blocks.js';
 // lane: the marsh between its walls (x0..x1 inclusive cells; walls at x0 - 1 and x1 + 1; z0..z1 its walls' run, the south wall z1 + 1;
 // walls to `top`, only to `lowTop` before z `lowTo`);
 // ink: where the ink is (z from ink0 to ink1), the clean island after it; mouth: where you start (and are puffed back to); life: s from clean
-// to all inky; rest: s between two heals; cast: a heal's washing; pal: Rubbit (stuck in its ink blob), palReach: how close a heal reaches
+// to all inky; rest: s between two heals (owner 2026-12-06: 10 -> 7, and the game now says when it is ready again); cast: a heal's washing; pal: Rubbit (stuck in its ink blob), palReach: how close a heal reaches
 // it, free: s of keeping still while it is washed, spot: how close you are when you first see it; cap: the sticky ink's speed (blocks a second); rows / cols: the geysers (z middles, x middles), r: a splash's
 // radius, high: how high it reaches over the ground, period / warn / splash / hit: each geyser's clock and how much ink a splash adds
 export const INK = {
   id: 'inkmarsh', x0: 209, x1: 220, z0: 122, z1: 220, ink0: 124, ink1: 211, y: 21, mouth: [214.5, 120.6], pal: [214.5, 216.5], palReach: 4.5, free: 1.6, spot: 9,
-  life: 28, rest: 10, cast: 0.8, clean: 2, cap: 2.0, top: 28, lowTo: 144, lowTop: 22,
+  life: 28, rest: 7, cast: 0.8, clean: 2, cap: 2.0, top: 28, lowTo: 144, lowTop: 22,
   rows: Array.from({ length: 14 }, (_, i) => 128.5 + 6 * i), cols: [211, 215, 219], r: 2.0, high: 7, period: 3.4, warn: 1.2, splash: 0.5, hit: 0.3,
 };
 const SURFACE = 20; // (the hilltop's grass over Glowcap Caves, as hurtgiant.js)
@@ -138,6 +138,7 @@ export class MarshRun {
       for (const c of team) if (c.hp > 0) { c.hp = this.maxOf(c); this.acc.set(c, 0); }
       ev.push({ kind: 'washed' });
     }
+    if (here && !this.casting && this.restUntil > 0 && t >= this.restUntil && t - dt < this.restUntil) ev.push({ kind: 'ready' }); // (owner 2026-12-06: say it is back)
     if (!here) return this.done(ev);
     for (const c of team) this.hurt(c, this.maxOf(c) * dt / INK.life);
     // the geysers: a splash on you adds ink (once a splash)

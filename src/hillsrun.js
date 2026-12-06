@@ -140,7 +140,7 @@ export class HillsRun {
         if (caught) this.puff(p, 'dig', SLIDE.start);
         for (const k of this.dug) for (let dy = 0; dy < 2; dy++) this.set(SLIDE.x, SLIDE.y + dy, slideZ(k), B.DIRT);
         this.dug.clear(); this.digging = null;
-        ev.push({ kind: 'slide', caught });
+        ev.push({ kind: 'slide', caught, safe: !caught && boxHits(p, SLIDE.x - 1, SLIDE.x + 2, SLIDE.y, SLIDE.y + 2, SLIDE.z0, SLIDE.z1 + 1) }); // (owner 2026-12-06: safe in a pocket = told to dig on)
       }
       this.wave = s.n;
       if (p.pos.z < SLIDE.z0 - 0.4 && inBox(VALLEY_A, p.pos.x, p.pos.z) && p.pos.y < MASSIF.top) {

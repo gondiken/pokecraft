@@ -14,7 +14,8 @@ import { MID_X, MID_Z } from './world.js';
 import { GYMS } from './gyms.js';
 import { pictureWorld, fullName } from './pictureworlds.js'; // T40
 import { openPatches, GATES as WOBBLE_GATES } from './wobbleland.js'; // chapter 3: Wobbleland's patches
-import { hillsRoute } from './bumpyhills.js'; // A2: Bumpy Hills' patches are reached along its journey
+import { hillsRoute, HILL_PATCHES } from './bumpyhills.js';
+import { inBook, PLACE_NAMES } from './practicebook.js'; // owner 2026-12-06: the named places in the Practice Book // A2: Bumpy Hills' patches are reached along its journey
 
 const dist2 = (p, x, z) => Math.hypot(x - p.x, z - p.z);
 
@@ -316,6 +317,69 @@ addDestination({
     return [new SpotDestination({ id: 'wobbleLab', group: 'now', icon: '📓', label: 'Practice Book', radius: 4,
       where: () => { const g = near(); return [g.x + 0.5 + g.out[0] * 2, g.z + 0.5 + g.out[1] * 2]; },
       madeText: "The Practice Book! Try your creatures' abilities here." })];
+  },
+});
+
+// Owner 2026-12-06 ("I don't even know where bumpy hills is ... where are all these burrow run, glass maze, clock bridge"): one row per
+// named place, a ✓ once its friend is rescued. A place in the Practice Book leads to the book's nearest gate first (it is fenced).
+const NAMED_PLACES = [
+  { id: 'hills', icon: '⛰️', label: 'Bumpy Hills', key: 'pw:wobble:patch27' },
+  { id: 'hurtgiant', icon: '🐢', label: 'Mossback', key: 'pw:wobble:mossback' },
+  { id: 'inkmarsh', icon: '🖋️', label: 'Ink Marsh', key: 'pw:wobble:inkclean' },
+  { id: 'burrowrun', icon: '⛏️', label: 'Burrow Run', key: 'pw:wobble:moles' },
+  { id: 'glassmaze', icon: '🪨', label: 'Glass Maze', key: 'pw:wobble:puzzlet' },
+  { id: 'clockbridge', icon: '⏳', label: 'Clock Bridge', key: 'pw:wobble:ringaling' },
+  { id: 'goatlane', icon: '🐐', label: 'Goat Lane', key: 'pw:wobble:goatlane' },
+  { id: 'lanternwalk', icon: '🏮', label: 'Lantern Walk', key: 'pw:wobble:lanternwalk' },
+  { id: 'echopath', icon: '🦇', label: 'Echo Path', key: 'pw:wobble:echopath' },
+  { id: 'sunsteps', icon: '🌻', label: 'Sunflower Steps', key: 'pw:wobble:budling' },
+  { id: 'sluice', icon: '🌊', label: 'Sluice Gate' },
+  { id: 'driptower', icon: '🧗', label: 'Drip Tower' },
+  { id: 'digpatch', icon: '🔑', label: 'Warm-or-Cold Dig' },
+  { id: 'garden', icon: '⚪', label: 'Ball Garden' },
+  { id: 'tunnel', icon: '🔥', label: 'Bramble Tunnel' },
+  { id: 'falls', icon: '🧊', label: 'Frozen Falls' },
+  { id: 'run', icon: '🪨', label: 'Boulder Run' },
+  { id: 'smudge', icon: '👻', label: 'Sliding Smudge' },
+  { id: 'sparklane', icon: '⚡', label: 'Spark Gate' },
+  { id: 'tumblerun', icon: '💨', label: 'Tumble Run' },
+];
+class PlaceDestination extends SpotDestination {
+  target(game) {
+    const label = this.label, at = this.where(game);
+    return {
+      aim: p => {
+        if (at && inBook(at[0], at[1]) && !inBook(p.x, p.z)) { // outside the fenced book: to its nearest gate first
+          const g = WOBBLE_GATES.slice().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+          return { x: g.x + 0.5, z: g.z + 0.5, text: (arrow, d) => `📓 ${label} ${arrow} ${d}m` };
+        }
+        return { x: at[0], z: at[1], text: (arrow, d) => (d < this.radius ? `${label} is here!` : `${label} ${arrow} ${d}m`) };
+      },
+      status: () => '',
+    };
+  }
+}
+addDestination({
+  id: 'wobblePlaces',
+  rows: game => {
+    const w = game.world;
+    if (!w?.wobble || !w.placeBoxes) return [];
+    const out = [];
+    for (const n of NAMED_PLACES) {
+      const done = n.key && game.beaten?.includes?.(n.key) ? ' ✓' : '';
+      if (n.id === 'hills') {
+        const knot = HILL_PATCHES.find(q => q.size === 'knot') ?? HILL_PATCHES[HILL_PATCHES.length - 1];
+        out.push(new JourneyDestination({ id: 'place:hills', group: 'places', icon: n.icon, label: n.label + done, patch: knot, radius: 6,
+          where: () => [knot.x + 0.5, knot.z + 0.5], madeText: 'The top of Bumpy Hills!' }));
+        continue;
+      }
+      const b = w.placeBoxes.get(n.id);
+      if (!b) continue;
+      const c = [(b.x0 + b.x1 + 1) / 2, (b.z0 + b.z1 + 1) / 2];
+      out.push(new PlaceDestination({ id: `place:${n.id}`, group: 'places', icon: n.icon, label: (PLACE_NAMES[n.id] ?? n.label) + done, radius: 6, where: () => c,
+        madeText: `The ${n.label}!` }));
+    }
+    return out;
   },
 });
 /* ==== end of chapter 3 scribble ==== */

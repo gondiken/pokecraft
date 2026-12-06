@@ -106,6 +106,7 @@ export function waysLand(world, put, heightAt) {
     places.push({ id: q.id, needs: q.needs, box: spotBox(q, g, top) });
   }
   world.needPlaces = places;
+  world.placeBoxes = new Map(places.map(q => [q.id, q.box])); // owner 2026-12-06: "Where to go" names the places; endings take entries out of needPlaces, never out of this
 }
 
 // The place's rules, one step after the player moved (the live part each frame, the bots in Node). Its clock is summed dt (it stands

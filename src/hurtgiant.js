@@ -70,6 +70,10 @@ export const SURFACE = 20; // (the hilltop's grass over Glowcap Caves: wobblelan
 // where a thorn is now (the giant at gx) and how far `pos` is out on its side (> 0: its side)
 export function soreAt(k, gx = GIANT.x) { const S = SORES[k]; return { x: gx + S.lx, y: GIANT.y + S.h, z: GIANT.z + S.lz, nx: S.n[0], nz: S.n[1] }; }
 export const outward = (c, pos) => (pos.x - c.x) * c.nx + (pos.z - c.z) * c.nz;
+// where a heal of sore c may come from: beside it on its own side (outward), or (owner 2026-12-06: a flier lands on the shell, and
+// "Heal!" never came) from above it: on the shell's edge over it or hovering over it, not from the shell's middle (still go round)
+export const ABOVE = { y: 0.8, back: 2.2 };
+export const onItsSide = (c, pos) => outward(c, pos) >= 0.2 || (pos.y > c.y + ABOVE.y && outward(c, pos) > -ABOVE.back);
 // where a healer stands to heal thorn k (d out from it), and the rest between two slams after n healed thorns
 export function healSpot(k, d = 2.4) { const c = soreAt(k); return { x: c.x + c.nx * d, z: c.z + c.nz * d }; }
 export const gapAfter = n => GIANT.gap + GIANT.calm * n;
@@ -232,7 +236,7 @@ export class GiantRun {
     if (!this.reunited && inFort(from)) return this.thawAimed(eye, dir, abilities, reach === GIANT.reach ? THAW.reach : reach);
     if (this.state !== 'hurt' || this.cur < 0 || this.casting || !(abilities || []).includes('heal')) return null;
     const c = soreAt(this.cur, this.gx);
-    if (outward(c, from) < 0.2 || Math.hypot(from.x - c.x, from.z - c.z) > GIANT.reach) return null; // (its side, within reach of where you stand)
+    if (!onItsSide(c, from) || Math.hypot(from.x - c.x, from.z - c.z) > GIANT.reach) return null; // (its side, within reach of where you stand)
     const h = aimBall(eye, dir, c, 0.5, reach + 0.5);
     return h ? { kind: 'sore', word: 'Heal!', k: this.cur, t: h.t, off: h.off } : null;
   }
@@ -274,7 +278,12 @@ export class GiantRun {
     if (!this.R) return false;
     const ab = abilities || [];
     if (!this.reunited && this.freedAt == null && !ab.includes('burn') && inFort(eye) && aimBall(eye, dir, { x: THAW.x, y: THAW.y, z: THAW.z }, THAW.r + 0.3, THAW.reach + 1)) { this.events.push({ kind: 'heavy', what: 'frozen' }); return true; }
-    if (this.state !== 'hurt' || ab.includes('heal')) return false;
+    if (this.state !== 'hurt') return false;
+    if (ab.includes('heal')) { // owner 2026-12-06 ("it never ever shows Heal"): a healer pressing at Mossback where no heal is offered is told where to go
+      if (this.casting || !aimBall(eye, dir, { x: this.gx, y: GIANT.y + 1.5, z: this.gz }, GIANT.a, reach)) return false;
+      this.events.push({ kind: 'heavy', what: this.cur < 0 ? 'wait' : 'side' });
+      return true;
+    }
     const h = aimBall(eye, dir, { x: this.gx, y: GIANT.y + 1.5, z: this.gz }, GIANT.b, reach);
     if (!h) return false;
     this.events.push({ kind: 'heavy', what: 'giant' });
