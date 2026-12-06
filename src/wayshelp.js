@@ -22,13 +22,16 @@ export const WAYS_HELP = { misses: true, start: 0 };
 // get faster on Hard (rate never below 1): the Tumble Run (6 % slower let bunny-hopping across) and the Spark Gate (a slower runner
 // got through). Like kindhelp.js missHelp's games (Shield Up!, the Piñata Party, Bumper Cars), but here not even misses help.
 export const WAYS_EDGE = Object.freeze(['tumblerun', 'sparkgate']);
+// B3 (overnight 2026-12-05/06): places that slow down only so far (a rate floor): the Lantern Walk (Snoozle's walk: at 16 % slower the
+// gates' and the looks' rhythm let a child 0.95 s late through and cost the skilled follower; Easy's 6 % is fine)
+export const WAYS_FLOOR = Object.freeze({ lanternwalk: 0.94 });
 
 export class WaysHelp {
   constructor() { this.p = {}; }
   place(id) { return this.p[id] ??= { misses: WAYS_HELP.start, rate: 1, off: 0 }; }
   misses(id) { return WAYS_HELP.misses ? this.place(id).misses : 0; }
   // how fast the place's hazards run now (1 on Normal with no misses)
-  rate(id) { const r = kindHelp(this.misses(id)).slow; return WAYS_EDGE.includes(id) ? Math.max(1, r) : r; }
+  rate(id) { const r = kindHelp(this.misses(id)).slow; return WAYS_EDGE.includes(id) ? Math.max(1, r) : Math.max(WAYS_FLOOR[id] ?? 0, r); }
   // the place's clock at the run's time t (continuous when the rate changes; = t on Normal with no misses)
   clock(id, t) {
     const q = this.place(id), r = this.rate(id);

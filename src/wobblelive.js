@@ -22,9 +22,9 @@ import { ZAP, SLAM, TOP as SKY_TOP } from './zapsprint.js'; // step D (night 202
 import { HEAL, SUN, wellFor, BUD, budBall } from './growheal.js'; // (B4: Budling's ending)
 import { rescueHere } from './campfriendslive.js'; // (B4) // step D (night 2026-11-29/30): Heal (Grow was taken out, owner 2026-12-05)
 import { B } from './blocks.js';
-import { ECHO, HUSH, WALK, TOP } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense
+import { ECHO, HUSH, WALK, TOP, WALK_KEY, ECHO_KEY } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense (B3: and their endings)
 import { FLOAT, REWIND, shutterBox } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
-import { CHARM, KINDS } from './charm.js'; // step D (night 2026-11-29/30): Charm
+import { CHARM, KINDS, LAMB_KEY } from './charm.js'; // step D (night 2026-11-29/30): Charm (B3: and the Goat Lane's lamb)
 import { BURROW, faceOf, FAMILY_KEY as MOLES_KEY } from './burrowrun.js'; // owner 2026-12-05: the Burrow Run (Dig) (B1: its mole family)
 import { GIANT, SORES, soreAt, healSpot, THAW, STOPS, FAMILY_KEY, inFortAt } from './hurtgiant.js'; // owner 2026-12-05: Heal's two places: the Hurt Giant (and its ending, overnight 2026-12-05)
 import { INK, geyserAt, inMarsh } from './inkmarsh.js'; // and the Ink Marsh
@@ -1288,6 +1288,19 @@ function liftGeometry() { // a flat white cloud with a blue arrow standing up ou
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
 }
+// B3: pull a model's colours toward grey (k 1 = scribbled grey, 0 = its own colours; as MarshLook.palGrey / scribble.js' greyOut)
+function greyModel(m, k) {
+  m?.traverse(o => {
+    if (!o.isMesh) return;
+    for (const mat of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!mat?.color) continue;
+      const c = mat.userData.b3Orig ??= mat.color.clone(), l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+      mat.color.setRGB(c.r + (l * 0.8 - c.r) * 0.8 * k, c.g + (l * 0.8 - c.g) * 0.8 * k, c.b + (l * 0.82 - c.b) * 0.8 * k);
+    }
+  });
+}
+// B3: a scribble tangle (the Scribble's gate, a cage): a dark knot of pencil, one mesh
+const tangleMesh = (sx, sy, sz) => { const m = new THREE.Mesh(new THREE.TorusKnotGeometry(0.42, 0.05, 80, 5, 5, 7), new THREE.MeshLambertMaterial({ color: 0x3a3a44 })); m.scale.set(sx, sy, sz); m.visible = false; return m; };
 function markSprite(text, colour) { // a big drawn "!" / "?" / "z" over a watcher
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const x = c.getContext('2d'); x.font = 'bold 54px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 8; x.strokeStyle = '#2a2018'; x.strokeText(text, 32, 34); x.fillStyle = colour; x.fillText(text, 32, 34);
@@ -1324,7 +1337,13 @@ class SneakSense extends Piece {
     // owner 2026-12-05 ("sense/echo should be 3 dimensional"): the echo is a growing bubble of lines too, so above and below are seen to count
     this.shell = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.3, depthWrite: false, wireframe: true }));
     this.shell.visible = false;
-    this.group.add(this.guards, this.cones, this.cap, this.lifts, this.stones, this.ring, this.shell, ...Object.values(this.marks));
+    // B3: the endings: the prisoner's scribble cage (and the Hushcoon in it, greyed), the lost Echobat on its hidden nook (greyed, seen
+    // only while an echo lights it)
+    this.cageMesh = tangleMesh(0.75, 2.0, 0.75);
+    if (this.run.walk?.W.cage) this.cageMesh.position.set(this.run.walk.W.cage.x, this.run.walk.W.g + 2, this.run.walk.W.cage.z);
+    this.pal = buildModel('hushcoon'); this.pal.visible = false; greyModel(this.pal, 1); this.palGrey = 1;
+    this.bat = buildModel('echobat'); this.bat.visible = false; greyModel(this.bat, 1); this.batGrey = 1;
+    this.group.add(this.guards, this.cones, this.cap, this.lifts, this.stones, this.ring, this.shell, ...Object.values(this.marks), this.cageMesh, this.pal, this.bat);
     this.group.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
   }
   // the big button's word: "Echo!" when the creature you are can sense and its echo is back (not while you look at a chest: that opens it)
@@ -1370,7 +1389,7 @@ class SneakSense extends Piece {
     any = false;
     R.bridges.forEach((B0, i) => {
       const [lx, lz] = B0.b.lift, riding = R.seat?.L === B0.b;
-      any = put(this.lifts, i, !far(lx, lz), () => { reset(); d.position.set(riding ? R.seat.where().x : lx + 0.5, riding ? R.seat.y - 0.15 : B0.b.g + 1.02, lz + 0.5); d.rotation.y = this.clock * 0.6; }) || any;
+      any = put(this.lifts, i, !B0.b.nest && !far(lx, lz), () => { reset(); d.position.set(riding ? R.seat.where().x : lx + 0.5, riding ? R.seat.y - 0.15 : B0.b.g + 1.02, lz + 0.5); d.rotation.y = this.clock * 0.6; }) || any;
     });
     this.lifts.visible = any; this.lifts.instanceMatrix.needsUpdate = true;
     // the hush stones: lit by the echo, the one under you faint (shaking before it drops), dropped ones falling
@@ -1381,7 +1400,7 @@ class SneakSense extends Piece {
       const under = p ? R.stoneUnder(B0, p) : null;
       for (const s of B0.stones) {
         if (B0.dropT.has(s.k)) continue;
-        const on = B0.on.get(s.k) ?? 0, lit = R.lit(s.x + 1, TOP + 0.5, s.z + 1), mine = under === s, v = Math.max(lit, mine ? 0.3 : 0);
+        const on = B0.on.get(s.k) ?? 0, lit = R.lit(s.x + 1, TOP + 0.5, s.z + 1, B0), mine = under === s, v = Math.max(lit, mine ? 0.3 : 0);
         if (v <= 0.01) continue;
         const shake = mine && on > HUSH.shake ? Math.sin(this.clock * 60) * 0.06 * (on - HUSH.shake) / (HUSH.drop - HUSH.shake) * 2 : 0;
         const k = 0.35 + 0.65 * v; // (it shrinks as it fades)
@@ -1398,6 +1417,7 @@ class SneakSense extends Piece {
     this.ring.visible = !!e && se < ECHO.ring + 0.35 && !far(e.x, e.z);
     if (this.ring.visible) { const r = Math.max(0.3, ECHO.r * Math.min(1, se / ECHO.ring)); this.ring.position.set(e.x, e.y - 0.4, e.z); this.ring.scale.set(r, r, 1); this.ring.material.color.copy(LK.ring); this.ring.material.opacity = 0.85 * Math.min(1, (ECHO.ring + 0.35 - se) / 0.35); }
     this.shell.visible = this.ring.visible;
+    this.endings(dt, p, far); // (B3)
     if (this.shell.visible) { const r = Math.max(0.3, ECHO.r * Math.min(1, se / ECHO.ring)); this.shell.position.set(e.x, e.y, e.z); this.shell.scale.setScalar(r); this.shell.rotation.y = se * 1.5; this.shell.material.color.copy(LK.ring); this.shell.material.opacity = 0.3 * Math.min(1, (ECHO.ring + 0.35 - se) / 0.35); }
   }
   event(e) {
@@ -1416,10 +1436,55 @@ class SneakSense extends Piece {
     else if (e.kind === 'puffed') { snd('boing'); const q = this.game.player?.pos; if (q) this.s.puff({ x: q.x, y: q.y, z: q.z, colour: 0x9fe8ff }); whyOnce(this.game, 'hushmoved', 'The hidden stones drifted to new places. Echo again!'); }
     else if (e.kind === 'lift') snd('whoosh');
     else if (e.kind === 'through') snd('win');
+    // B3: the endings
+    else if (e.kind === 'nap' && this.run.walk?.inRoom && !this.run.walkFreed) whyOnce(this.game, 'prisoner', 'Snoozle is asleep! Keep still by the grey Hushcoon\'s cage to open it.');
+    else if (e.kind === 'fidget') whyOnce(this.game, 'cagestill', 'Keep still by the cage! The lock only comes undone slowly.');
+    else if (e.kind === 'uncaged') { snd('padglow'); this.palGrey0 = this.clock; this.game.ui?.toast?.('Hushcoon is out! Sneak it out of the back door before Snoozle wakes.'); }
+    else if (e.kind === 'woke') { snd('whistle'); this.game.ui?.toast?.('Snoozle woke up! Hushcoon is back in its cage.'); }
+    else if (e.kind === 'freed') { snd('win'); this.palFreeT = this.clock; rescueHere(this.game, 'lanternwalk'); }
+    else if (e.kind === 'found') { snd('win'); this.batFreeT = this.clock; this.s.puff({ x: e.x, y: TOP + 1.5, z: e.z, colour: 0x9fe8ff }, 1); rescueHere(this.game, 'echopath'); }
+  }
+  // B3: the endings' drawing. The saved keys are the truth (a load, "Start this world over")
+  endings(dt, p, far) {
+    const R = this.run, beaten = this.game.beaten || [], P = R.prisoner;
+    const wk = beaten.includes(WALK_KEY), ek = beaten.includes(ECHO_KEY);
+    if (wk !== R.walkFreed && this.palFreeT == null) R.setWalkFreed(wk);
+    if (ek !== R.echoFound && this.batFreeT == null) R.setEchoFound(ek);
+    const C = R.walk?.W.cage;
+    this.cageMesh.visible = !!C && P.state === 'caged' && !far(C.x, C.z);
+    if (this.cageMesh.visible) { const k = P.pick > 0 ? 1 - 0.4 * P.pick / WALK.pick : 1; this.cageMesh.scale.set(0.75 * k, 2.0 * k, 0.75 * k); this.cageMesh.rotation.y = this.clock * (P.pick > 0 ? 3 : 0.5); }
+    // the Hushcoon: in its cage (grey), at your heels (its colours back), out of the door and off to the Camp
+    const out = this.palFreeT != null ? this.clock - this.palFreeT : -1;
+    this.pal.visible = !!C && P.state !== 'free' ? !far(C.x, C.z) : out >= 0 && out < 1.6;
+    if (this.pal.visible) {
+      const at = P.state === 'follow' && P.at ? P.at : out >= 0 ? { x: (R.prisoner.at?.x ?? C.x) + out * 2, z: R.prisoner.at?.z ?? C.z } : { x: C.x, z: C.z };
+      const last = this.palAt ?? at; if (Math.hypot(at.x - last.x, at.z - last.z) > 0.01) this.pal.rotation.y = Math.atan2(at.x - last.x, at.z - last.z);
+      this.palAt = { x: at.x, z: at.z };
+      this.pal.position.set(at.x, R.walk.W.g + 1 + (out >= 0 ? Math.abs(Math.sin(out * 8)) * 0.3 : 0), at.z);
+      const gk = P.state === 'caged' ? 1 : Math.max(0, 1 - (this.clock - (this.palGrey0 ?? this.clock)) / 0.8);
+      if (Math.abs(gk - this.palGrey) > 0.01) { greyModel(this.pal, gk); this.palGrey = gk; }
+      animateModel(this.pal, this.clock, P.state !== 'caged');
+      if (out > 1.5 && !this.palPuffed) { this.palPuffed = true; this.s.puff({ x: at.x, y: R.walk.W.g + 1.5, z: at.z, colour: 0xa8a0c8 }, 1); }
+    }
+    // the lost Echobat: seen only while an echo lights its nook (and a moment once found)
+    const N = R.bridges.find(q => q.b.nest), nook = N?.nook, fo = this.batFreeT != null ? this.clock - this.batFreeT : -1;
+    const lit = nook && !R.echoFound ? R.lit(nook.x + 1, TOP + 0.5, nook.z + 1, N) : 0;
+    this.bat.visible = !!nook && ((lit > 0.05 && !far(nook.x, nook.z)) || (fo >= 0 && fo < 2));
+    if (this.bat.visible) {
+      this.bat.position.set(nook.x + 1, TOP + 1.4 + Math.sin(this.clock * 3) * 0.1 + (fo > 0 ? fo * 1.5 : 0), nook.z + 1);
+      this.bat.scale.setScalar(fo >= 0 ? 1 : 0.6 + 0.4 * lit);
+      const gk = fo >= 0 ? Math.max(0, 1 - fo / 0.6) : 1;
+      if (Math.abs(gk - this.batGrey) > 0.01) { greyModel(this.bat, gk); this.batGrey = gk; }
+      animateModel(this.bat, this.clock, fo >= 0);
+    }
+    // a peep from the clouds the first time you stand on the Echo Path's islet (only a sensing creature can be there)
+    const me = this.game.player?.pos, M = R.bridges.find(q => q.b.deep && q.b.lost);
+    if (me && M && !R.echoFound && me.y > TOP + 0.5 && me.x >= M.b.islet.x0 && me.x < M.b.islet.x1 + 1 && me.z >= M.b.islet.z0 && me.z < M.b.islet.z1 + 1)
+      whyOnce(this.game, 'lostbat', `Peep... peep! Someone small is lost in the clouds. ${senseLookOf(this.game.player?.be?.type).word}`);
   }
   info() {
     if (!this.run) return {};
-    return { sneaksense: this.run.info(), stonesDrawn: this.stones.count, ring: this.ring.visible, shell: this.shell.visible, ringColour: this.ring.material.color.getHex(), senseName: (this.look ?? null)?.name ?? null, lightCells: this.coneCells, mark: Object.keys(this.marks).find(k => this.marks[k].visible) ?? null };
+    return { prisonerShown: this.pal.visible, batShown: this.bat.visible, cageShown: this.cageMesh.visible, sneaksense: this.run.info(), stonesDrawn: this.stones.count, ring: this.ring.visible, shell: this.shell.visible, ringColour: this.ring.material.color.getHex(), senseName: (this.look ?? null)?.name ?? null, lightCells: this.coneCells, mark: Object.keys(this.marks).find(k => this.marks[k].visible) ?? null };
   }
 }
 
@@ -1667,7 +1732,21 @@ const GRUMP_LOOKS = {
       }
     }),
   },
+  lamb: { // B3: the Goat Lane's little candy-floss lamb (white here: its instance colour makes it scribble-grey, or pink once free)
+    neck: [0, 0.78, 0.34], eyes: [[-0.1, 0.07, 0.25], [0.1, 0.07, 0.25]],
+    body: () => mergedGeometry((add, V) => {
+      for (const [x, y, z, r] of [[0, 0.62, 0, 0.32], [-0.2, 0.66, -0.15, 0.24], [0.2, 0.66, -0.15, 0.24], [-0.2, 0.62, 0.16, 0.22], [0.2, 0.62, 0.16, 0.22], [0, 0.82, -0.05, 0.24], [0, 0.66, -0.36, 0.16]]) add(new THREE.SphereGeometry(r, 10, 8), V(x, y, z), 0xffffff); // fluffy floss
+      for (const [x, z] of [[-0.15, -0.2], [0.15, -0.2], [-0.15, 0.2], [0.15, 0.2]]) add(new THREE.BoxGeometry(0.1, 0.4, 0.1), V(x, 0.2, z), 0x6a5048);
+    }),
+    head: () => mergedGeometry((add, V) => {
+      add(new THREE.SphereGeometry(0.2, 10, 8), V(0, 0.02, 0.1), 0xf6eef2, V(1, 1.05, 1.15));
+      add(new THREE.SphereGeometry(0.15, 8, 6), V(0, 0.2, 0.02), 0xffffff); // a floss tuft
+      add(new THREE.SphereGeometry(0.04, 6, 4), V(0, -0.05, 0.33), 0xb05878); // its nose
+      for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.2, 0.06, 0.1), V(s * 0.22, 0.06, 0.04), 0xf0d8e2, V(1, 1, 1), new THREE.Euler(0, 0, s * -0.5)); // floppy ears
+    }),
+  },
 };
+const LAMB_GREY = new THREE.Color(0xa4a0a8), LAMB_PINK = new THREE.Color(0xffa8d4);
 function heartGeometry() { // a puffy heart standing up, facing +z
   const s = new THREE.Shape(), k = 0.16;
   s.moveTo(0, -k * 1.2); s.bezierCurveTo(k * 1.6, -k * 0.2, k * 1.4, k * 1.3, 0, k * 0.55); s.bezierCurveTo(-k * 1.4, k * 1.3, -k * 1.6, -k * 0.2, 0, -k * 1.2);
@@ -1699,6 +1778,9 @@ class Charm extends Piece {
     this.hearts = new THREE.InstancedMesh(heartGeometry(), new THREE.MeshBasicMaterial({ color: 0xffffff }), R.grumps.length * 7); this.hearts.count = 0;
     this.clouds = new THREE.InstancedMesh(new THREE.TorusKnotGeometry(0.32, 0.07, 48, 5, 3, 4), new THREE.MeshLambertMaterial({ color: 0x4a4a54 }), R.grumps.length); this.clouds.count = 0;
     this.hmph = wordSprite('Hmph!', '#ff8a5a');
+    this.lamb = R.grumps.find(Q => Q.g.lamb) ?? null; // B3: the Goat Lane's lamb and the Scribble's gate in front of it
+    this.gate = tangleMesh(0.9, 2.6, 0.9); this.group.add(this.gate);
+    if (this.lamb) { const [x, y, z] = this.lamb.g.cells[1]; this.gate.position.set(x + 0.5, y + 0.5, z + 0.5); }
     for (let i = 0; i < this.eyes.count; i++) this.eyes.setColorAt(i, CH_SHUT);
     for (let i = 0; i < R.grumps.length * 7; i++) this.hearts.setColorAt(i, CH_EMPTY);
     this.group.add(this.eyes, this.hearts, this.clouds, this.hmph);
@@ -1721,11 +1803,13 @@ class Charm extends Piece {
     this.clock += dt;
     const R = this.run, me = this.game.player?.pos, cam = this.game.camera?.position ?? me, far = (x, z) => !me || Math.hypot(me.x - x, me.z - z) > FAR;
     for (const e of R.log.splice(0)) this.event(e);
+    this.lambStep(me); // (B3)
     const { m, m2, q, e, v, sc } = this, seen = {}, eyeAt = [];
     let nh = 0, nc = 0;
     R.grumps.forEach((Q, i) => {
       const g = Q.g, k = g.kind, L = GRUMP_LOOKS[k], j = this.slot[i];
-      if (far(g.x, g.z)) { this.bodies[k].setMatrixAt(j, ZERO); this.heads[k].setMatrixAt(j, ZERO); this.eyes.setMatrixAt(2 * i, ZERO); this.eyes.setMatrixAt(2 * i + 1, ZERO); return; }
+      if (g.lamb) { const c = Q.state === 'block' ? LAMB_GREY : LAMB_PINK; this.bodies[k].setColorAt(j, c); this.heads[k].setColorAt(j, c); } // (B3)
+      if (far(g.x, g.z) || (g.lamb && (Q.state === 'free' || this.lambGone))) { this.bodies[k].setMatrixAt(j, ZERO); this.heads[k].setMatrixAt(j, ZERO); this.eyes.setMatrixAt(2 * i, ZERO); this.eyes.setMatrixAt(2 * i + 1, ZERO); return; }
       seen[k] = true;
       const V = R.view(Q, me), s = g.size, base = V.yaw + Math.PI, breathe = 1 + 0.025 * Math.sin(this.clock * 2.2 + i);
       const stomp = V.sulk ? Math.sin(this.clock * 18) * 0.04 * (1 - V.sulkK) : 0; // (a cross stamp)
@@ -1756,7 +1840,7 @@ class Charm extends Piece {
       }
       if (V.sulk && nc < R.grumps.length) { m.compose(v.set(V.x, top + 0.35 + Math.sin(this.clock * 3) * 0.05, V.z), q.setFromEuler(e.set(0.3, this.clock * 2, 0)), sc.setScalar(0.9 + 0.15 * Math.sin(this.clock * 7))); this.clouds.setMatrixAt(nc++, m); }
     });
-    for (const k of Object.keys(GRUMP_LOOKS)) { this.bodies[k].visible = this.heads[k].visible = !!seen[k]; this.bodies[k].instanceMatrix.needsUpdate = this.heads[k].instanceMatrix.needsUpdate = true; }
+    for (const k of Object.keys(GRUMP_LOOKS)) { this.bodies[k].visible = this.heads[k].visible = !!seen[k]; this.bodies[k].instanceMatrix.needsUpdate = this.heads[k].instanceMatrix.needsUpdate = true; if (this.bodies[k].instanceColor) this.bodies[k].instanceColor.needsUpdate = this.heads[k].instanceColor.needsUpdate = true; }
     this.eyes.visible = Object.keys(seen).length > 0; this.eyes.instanceMatrix.needsUpdate = true; if (this.eyes.instanceColor) this.eyes.instanceColor.needsUpdate = true;
     this.hearts.count = nh; this.hearts.visible = nh > 0; this.hearts.instanceMatrix.needsUpdate = true; if (this.hearts.instanceColor) this.hearts.instanceColor.needsUpdate = true;
     this.clouds.count = nc; this.clouds.visible = nc > 0; this.clouds.instanceMatrix.needsUpdate = true;
@@ -1773,8 +1857,21 @@ class Charm extends Piece {
     else if (e.kind === 'won') { snd('win'); (this.wonAt ??= {})[e.id] = this.clock; this.s.puff({ x: P.x, y: top, z: P.z, colour: 0xff3d7f }, 1); }
     else if (e.kind === 'grump') { snd('twinbonk'); this.word = { i: qi, t: this.clock }; this.s.puff({ x: P.x, y: top + 0.3, z: P.z, colour: 0x5a5a64 }); whyOnce(this.game, 'charmwait', 'Hmph! Charm it when it looks at you.'); }
     else if (e.kind === 'hmph') { snd('twinbonk'); this.word = { i: qi, t: this.clock }; whyOnce(this.game, 'grump'); }
+    else if (e.kind === 'freed') { this.lambFreeT = this.clock; this.s.puff({ x: this.gate.position.x, y: this.gate.position.y, z: this.gate.position.z, colour: 0x5a5a64 }, 1); rescueHere(this.game, 'goatlane'); } // (B3: the gate bursts; saved at once)
   }
-  info() { if (!this.run) return {}; return { charm: this.run.info(), heartsDrawn: this.hearts.count, clouds: this.clouds.count, hmph: !!this.hmph.visible }; }
+  // B3: the Goat Lane's ending. The saved key is the truth (a load, "Start this world over"); the gate's tangle; the lamb hops out, then
+  // off to the Camp in a pink puff; the first time you come near it, one line
+  lambStep(me) {
+    const R = this.run, Q = this.lamb;
+    if (!Q) return;
+    const key = (this.game.beaten || []).includes(LAMB_KEY);
+    if (key !== R.freed && this.lambFreeT == null) R.setFreed(key);
+    this.gate.visible = Q.state === 'block' && !!me && Math.hypot(me.x - Q.g.x, me.z - Q.g.z) < FAR;
+    if (this.gate.visible) { this.gate.rotation.set(this.clock * 0.7, this.clock * 0.4, 0); }
+    if (this.lambFreeT != null && !this.lambGone && this.clock - this.lambFreeT > 2.4) { this.lambGone = true; const P = R.posOf(Q); this.s.puff({ x: P.x, y: Q.g.y + 0.8, z: P.z, colour: 0xffa8d4 }, 1); }
+    if (Q.state === 'block' && me && Math.hypot(me.x - Q.g.x, me.z - Q.g.z) < 7) whyOnce(this.game, 'lamb', 'A little lamb is stuck behind the Scribble\'s gate! Keep still, and charm it when it peeks.');
+  }
+  info() { if (!this.run) return {}; return { charm: this.run.info(), heartsDrawn: this.hearts.count, clouds: this.clouds.count, hmph: !!this.hmph.visible, lambGate: this.gate.visible, lambGone: !!this.lambGone }; }
 }
 
 // Step C (plans/chapter3-abilities-build.md): "the world says what it needs", generic: it reads `game.being.need()` (abilityplaces.js:
