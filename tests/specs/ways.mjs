@@ -130,7 +130,7 @@
 //           blows the fire out), the model player's Burn! through each gap frees it (saved at once), it rides Mossback's shell, the ferry
 //           to the Marsh Landing, a reload (still well), the landing's glow home (mossback-*.png in plans/chapter3/heal/)
 //   giantendipad: the same on an emulated iPad with taps (why, Swap, the round button through the gaps; mossback-ipad.png)
-//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|heal|healipad|burrow|burrowipad|giant|marsh|healipad2|giantend|giantendipad|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
+//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|heal|healipad|burrow|burrowipad|burrowend|burrowendipad|giant|marsh|healipad2|giantend|giantendipad|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
 import path from 'node:path';
 import { devices } from 'playwright';
 import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
@@ -161,6 +161,34 @@ const tries = async (page, at, n, from = [60.5, 11, 60.5]) => { for (let i = 0; 
 const poll = (page, fn) => page.evaluate(src => new Promise(res => { const f = new Function('g', 'return ' + src), t0 = performance.now(); const go = () => { const g = window.pokecraft; let v = null; try { v = f(g); } catch { v = null; } if (v || performance.now() - t0 > 200000) res(v); else requestAnimationFrame(go); }; go(); }), fn);
 const toastLike = (page, re) => page.evaluate(src => new Promise(res => { const r = new RegExp(src, 'i'), t0 = performance.now(), seen = []; const go = () => { const s = [...(window.pokecraft.ui.toastBox?.children || [])].map(e => e.textContent).join(' | '); if (s && !seen.includes(s)) seen.push(s); if (r.test(s) || performance.now() - t0 > 60000) res(seen.join(' | ')); else requestAnimationFrame(go); }; go(); }), re.source); // (waits for a line: the slow test browser may need a while)
 const toasts = page => page.evaluate(() => [...(window.pokecraft.ui.toastBox?.children || [])].map(e => e.textContent).join(' | '));
+// B1: the Burrow Run's skilled player through the game's loop (key events: at each face look for the worm's earth, E when the button
+// says Dig!, W along the way; into the den). Used by the parts burrow and burrowend.
+const burrowKeys = (page, route, faces, fresh, stopAt) => page.evaluate(async ([route, faces, fresh, stopAt]) => {
+  const g = window.pokecraft, p = g.player, R = g.world.trials.burrow, W = g.world.burrow, cells = W.cells;
+  const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+  const st = window.__bw ??= {};
+  if (fresh) { R.reset(); p.pos.set(cells[0].x + 0.5, W.g + 1, cells[0].z + 1.45); p.vel.set(0, 0, 0); Object.assign(st, { i: -1, forks: 0, aimed: null, c0: R.counts.caught ?? 0 }); }
+  return await new Promise(res => {
+    const t0 = performance.now();
+    const go = () => {
+      const done = r => { key('KeyW', false); res({ ...r, forks: st.forks, i: st.i }); };
+      if ((R.counts.caught ?? 0) > st.c0) return done({ caught: R.lastCaught });
+      if (R.reached && R.inRoom(p.pos)) return done({ room: true });
+      if (performance.now() - t0 > 400000) return done({ timeout: true });
+      const here = st.i >= 0 ? route[st.i] : null, nxt = route[st.i + 1], c = here != null ? cells[here] : null, d = c ? Math.hypot(p.pos.x - c.x - 0.5, p.pos.z - c.z - 0.5) : 0;
+      if (nxt == null) { p.yaw = Math.atan2(-(W.chest[0] + 0.5 - p.pos.x), -(W.chest[1] + 1.5 - p.pos.z)); key('KeyW', true); return requestAnimationFrame(go); }
+      if (R.cells[nxt].open != null) { const n = cells[nxt]; p.yaw = Math.atan2(-(n.x + 0.5 - p.pos.x), -(n.z + 0.5 - p.pos.z)); key('KeyW', true); if (Math.hypot(p.pos.x - n.x - 0.5, p.pos.z - n.z - 0.5) < 0.3) st.i++; return requestAnimationFrame(go); }
+      if (c && d >= 0.25) { p.yaw = Math.atan2(-(c.x + 0.5 - p.pos.x), -(c.z + 0.5 - p.pos.z)); key('KeyW', true); return requestAnimationFrame(go); }
+      key('KeyW', false);
+      const fork = c && c.kids.length > 1, f = faces[st.i + 1];
+      if (fork && stopAt && st.forks + 1 === stopAt) { p.lookAt({ x: f[0], y: f[1] + 0.1, z: f[2] }); return done({ fork: here }); }
+      p.lookAt({ x: f[0], y: f[1], z: f[2] });
+      if (g.touch?.cur?.().act.label === 'Dig!' && st.aimed === nxt) { key('KeyE', true); key('KeyE', false); if (fork) st.forks++; st.aimed = null; } else st.aimed = nxt;
+      requestAnimationFrame(go);
+    };
+    go();
+  });
+}, [route, faces, fresh, stopAt]);
 
 export default async function ({ browser, base, t }) {
   if (want('data')) {
@@ -1618,32 +1646,7 @@ export default async function ({ browser, base, t }) {
       const told2 = await toasts(page);
       t.ok(mash.spoil && caught2 > BW.z1 + 1, `${tag}digging straight on (E whenever it says Dig!): the first fork's way on toward the chest is a dead end: the scribble, the tunnel caves in, puffed out (cell ${mash.cur}, "${told2}")`);
       // skilled, key events through the game's loop: at each face look for the worm and dig there; the chest room, its chest, the back door
-      const run = (fresh, stopAt) => page.evaluate(async ([route, faces, fresh, stopAt]) => {
-        const g = window.pokecraft, p = g.player, R = g.world.trials.burrow, W = g.world.burrow, cells = W.cells;
-        const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
-        const st = window.__bw ??= {};
-        if (fresh) { R.reset(); p.pos.set(cells[0].x + 0.5, W.g + 1, cells[0].z + 1.45); p.vel.set(0, 0, 0); Object.assign(st, { i: -1, forks: 0, aimed: null, c0: R.counts.caught ?? 0 }); }
-        return await new Promise(res => {
-          const t0 = performance.now();
-          const go = () => {
-            const done = r => { key('KeyW', false); res({ ...r, forks: st.forks, i: st.i }); };
-            if ((R.counts.caught ?? 0) > st.c0) return done({ caught: R.lastCaught });
-            if (R.reached && R.inRoom(p.pos)) return done({ room: true });
-            if (performance.now() - t0 > 400000) return done({ timeout: true });
-            const here = st.i >= 0 ? route[st.i] : null, nxt = route[st.i + 1], c = here != null ? cells[here] : null, d = c ? Math.hypot(p.pos.x - c.x - 0.5, p.pos.z - c.z - 0.5) : 0;
-            if (nxt == null) { p.yaw = Math.atan2(-(W.chest[0] + 0.5 - p.pos.x), -(W.chest[1] + 1.5 - p.pos.z)); key('KeyW', true); return requestAnimationFrame(go); }
-            if (R.cells[nxt].open != null) { const n = cells[nxt]; p.yaw = Math.atan2(-(n.x + 0.5 - p.pos.x), -(n.z + 0.5 - p.pos.z)); key('KeyW', true); if (Math.hypot(p.pos.x - n.x - 0.5, p.pos.z - n.z - 0.5) < 0.3) st.i++; return requestAnimationFrame(go); }
-            if (c && d >= 0.25) { p.yaw = Math.atan2(-(c.x + 0.5 - p.pos.x), -(c.z + 0.5 - p.pos.z)); key('KeyW', true); return requestAnimationFrame(go); }
-            key('KeyW', false);
-            const fork = c && c.kids.length > 1, f = faces[st.i + 1];
-            if (fork && stopAt && st.forks + 1 === stopAt) { p.lookAt({ x: f[0], y: f[1] + 0.1, z: f[2] }); return done({ fork: here }); }
-            p.lookAt({ x: f[0], y: f[1], z: f[2] });
-            if (g.touch?.cur?.().act.label === 'Dig!' && st.aimed === nxt) { key('KeyE', true); key('KeyE', false); if (fork) st.forks++; st.aimed = null; } else st.aimed = nxt;
-            requestAnimationFrame(go);
-          };
-          go();
-        });
-      }, [route, route.map(face), fresh, stopAt]);
+      const run = (fresh, stopAt) => burrowKeys(page, route, route.map(face), fresh, stopAt); // (B1: hoisted for burrowend)
       const atFork1 = await run(true, 1);
       const fi = await bw();
       await pic('burrow-fork.png'); // (at the first fork: the worm on the way on, scribbles on the dead ends)
@@ -1659,10 +1662,12 @@ export default async function ({ browser, base, t }) {
       const worms = fi.faces.filter(q => q.worm).length, scribbles = fi.faces.length - worms;
       t.ok(atFork1.fork === route[atFork1.i] && worms === 1 && scribbles === 2 && fi.clues >= 6 + 2 * 7 && atFork2.fork != null && ran.room && ran.forks === 5 && inRoom.door && opened === 48 && c1 === c0 + 3,
         `the Burrow Run, key events through the game's loop: at the first fork ${fi.faces.length} faces to dig (${worms} with the worm, ${scribbles} with a scribble; ${fi.clues} pieces drawn); digging where the worm is at each of the ${ran.forks} forks: the chest room; its back door opens from inside (${inRoom.door}); the chest (+${c1 - c0} cubes)`);
+      // B1: stepping into the den freed the mole family (burrowend checks that); taken back here (as "Start this world over") for the old checks
+      await page.evaluate(() => { const g = window.pokecraft; g.beaten = g.beaten.filter(k => k !== 'pw:wobble:moles'); g.world.trials.burrow.setFreed(false); });
       // the earth falling back in, seen from inside (the run's clock held still for the picture): a crack, crumbs, the curtain coming down
       const fill = await page.evaluate(([route]) => {
         const g = window.pokecraft, p = g.player, R = g.world.trials.burrow, W = g.world.burrow, cells = W.cells;
-        R.reset(); const t = R.t, at = (k, s) => { R.dugOut(R.cells[k]); R.cells[k].open = t - s; };
+        R.reset(); const t = R.ct ?? R.t, at = (k, s) => { R.dugOut(R.cells[k]); R.cells[k].open = t - s; };
         at(route[0], 2.45); at(route[1], 2.1); at(route[2], 1.6); at(route[3], 0.2);
         const c = cells[route[3]]; p.pos.set(c.x + 0.5, W.f, c.z + 0.5); p.vel.set(0, 0, 0); p.yaw = Math.PI; p.pitch = -0.05;
         window.__bwStep = R.step; R.step = () => []; // (held still)
@@ -1710,6 +1715,104 @@ export default async function ({ browser, base, t }) {
       t.ok(d1 > d0 && tapsOk === 5 && ok, `iPad: a tap on the entrance's earth digs it; the joystick walks in; a tap on each face digs it, the worm's at the first fork too (${tapsOk} taps, the way on open: ${ok})`);
     }
     t.ok(!page.errors.length, `${tag}the Burrow Run: no page errors (${page.errors.join('; ')})`);
+    await page.context().close();
+  }
+  if (want('burrowend') || want('burrowendipad')) for (const dev of [want('burrowend') && null, want('burrowendipad') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
+    // B1 (overnight 2026-12-05/06): the Burrow Run's ending: a mole family trapped grey in the den; dig your way to them and step in:
+    // freed (saved at once, celebrated), the way through the hill open for good (also after a reload), the family at Inkpot Camp
+    const ipad = !!dev, tag = ipad ? 'iPad: ' : '', FAM = 'pw:wobble:moles';
+    const page = await openGame(browser, base, { query: '?preview', ...(dev ? { contextOptions: devices[dev] } : {}) });
+    await newGame(page, 0);
+    await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = [S.makeCreature('scalewing', 30), S.makeCreature('rattlepup', 30), S.makeCreature('snugbun', 30)]; });
+    await intoWobble(page, { creature: true });
+    const fs = await import('node:fs'), DIR = path.join(ROOT, 'plans', 'chapter3', 'burrow'); fs.mkdirSync(DIR, { recursive: true });
+    const pic = async name => { await page.screenshot({ path: path.join(DIR, name), timeout: 180000 }); console.log(`    screenshot plans/chapter3/burrow/${name}`); };
+    const info = () => page.evaluate(() => { const g = window.pokecraft, i = g.gymLive.of('part:wobble').info(); return { ...i.burrow, moles: i.moles, camp: i.campFriends, key: g.beaten.includes('pw:wobble:moles'), saved: (localStorage.getItem('pokecraft-save-v2') || '').includes('pw:wobble:moles'), need: g.world.needPlaces.some(q => q.id === 'burrowrun') }; });
+    const BW = await page.evaluate(() => { const R = window.pokecraft.world.burrow; return { g: R.g, f: R.f, start: R.start, z1: R.z1, chest: R.chest, door: R.door, moles: R.moles, cells: R.cells.map(c => ({ k: c.k, x: c.x, z: c.z, parent: c.parent, kids: c.kids, leaf: c.leaf, dead: c.dead })) }; });
+    const route = []; for (let c = BW.cells.find(q => q.leaf === 'room'); c; c = c.parent != null ? BW.cells[c.parent] : null) route.unshift(c.k);
+    const face = k => { const c = BW.cells[k], p = c.parent != null ? BW.cells[c.parent] : { x: c.x, z: c.z + 1 }; return [c.x + 0.5 - (c.x - p.x) * 0.48, BW.f + 0.9, c.z + 0.5 - (c.z - p.z) * 0.48]; };
+    const as = async sp => { for (let k = 0; k < 3 && (await be(page)).species !== sp; k++) { if (ipad) await page.tap('#btn-place'); else await page.keyboard.press('KeyF'); await frames(page, 3); } };
+    // W held along points (key events through the game's loop, the view turned along the way) -> { caught, at }
+    const walk = pts => page.evaluate(pts => new Promise(res => {
+      const g = window.pokecraft, p = g.player, R = g.world.trials.burrow, c0 = R.counts.caught ?? 0, key = (c, d) => document.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, bubbles: true }));
+      let i = 0; const t0 = performance.now();
+      const go = () => {
+        const q = pts[i], end = r => { key('KeyW', false); res(r); };
+        if ((R.counts.caught ?? 0) > c0) return end({ caught: R.lastCaught, i });
+        if (!q || performance.now() - t0 > 300000) return end({ i, done: !q, x: p.pos.x, z: p.pos.z });
+        if (Math.hypot(q[0] - p.pos.x, q[1] - p.pos.z) < 0.35) { i++; return requestAnimationFrame(go); }
+        p.yaw = Math.atan2(-(q[0] - p.pos.x), -(q[1] - p.pos.z)); key('KeyW', true); requestAnimationFrame(go);
+      };
+      go();
+    }), pts);
+    const pts = route.map(k => [BW.cells[k].x + 0.5, BW.cells[k].z + 0.5]), roomIn = [BW.chest[0] + 1.5, BW.chest[1] + 0.5];
+    const outDoor = [BW.door[0] + 0.5, BW.door[1] - 2.5], fwd = [[BW.start[0], BW.start[1] - 0.5], ...pts, roomIn, [BW.door[0] + 0.5, BW.door[1] + 1.4], [BW.door[0] + 0.5, BW.door[1] + 0.5], outDoor];
+    // the den from the hill's top, through the skylight: the mole family, grey, wound in the Scribble's ink; the story line once
+    await page.evaluate(() => { const g = window.pokecraft; window.__said = []; const t0 = g.ui.toast.bind(g.ui); g.ui.toast = (m, ...x) => { window.__said.push(String(m)); return t0(m, ...x); }; });
+    await put(page, BW.chest[0] + 0.5, BW.f + 3.2, BW.chest[1] + 2.6, 0, -1.1); await frames(page, 6);
+    const i0 = await info(), told = await page.evaluate(() => window.__said.join(' | '));
+    if (!ipad) await pic('burrowend-trapped.png');
+    t.ok(i0.moles === 'grey' && !i0.freed && i0.need && /mole family is stuck/i.test(told), `${tag}the den through the skylight: the mole family drawn grey in the Scribble's ink (${i0.moles}); "${told}"`);
+    await as('rattlepup');
+    let ran;
+    if (!ipad) ran = await burrowKeys(page, route, route.map(face), true, 0); // (the whole run with key events: the worm at each fork)
+    else { // iPad: the way dug up to the last fork as if just now, then the last stretch with the joystick and taps on the round button
+      const last = route.findLastIndex(k => BW.cells[k].kids.length > 1);
+      await page.evaluate(([route, last]) => { const g = window.pokecraft, R = g.world.trials.burrow, W = g.world.burrow, p = g.player, c = W.cells[route[last]]; R.reset(); for (let i = 0; i <= last; i++) { R.dugOut(R.cells[route[i]]); R.cells[route[i]].open = R.ct; } p.pos.set(c.x + 0.5, W.f, c.z + 0.5); p.vel.set(0, 0, 0); }, [route, last]);
+      const cdp = await page.context().newCDPSession(page), joy = await page.evaluate(() => { const r = document.getElementById('joystick').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+      let taps = 0, i = last;
+      for (; i < route.length - 1; i++) {
+        await page.evaluate(([x, y, z]) => window.pokecraft.player.lookAt({ x, y, z }), face(route[i + 1])); await frames(page, 1);
+        const n0 = await page.evaluate(() => window.pokecraft.world.trials.burrow.counts.dug ?? 0);
+        await page.tap('#btn-act');
+        if (await poll(page, `(g.world.trials.burrow.counts.dug ?? 0) > ${n0} && 1`)) taps++; else break;
+        if (i === last) await pic('burrowend-ipad.png');
+        const c = BW.cells[route[i + 1]];
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: joy[0], y: joy[1], id: 1 }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: joy[0], y: joy[1] - 30, id: 1 }] });
+        const at = await page.evaluate(([x, z]) => new Promise(res => { const p = window.pokecraft.player, t0 = performance.now(); const go = () => { p.yaw = Math.atan2(-(x - p.pos.x), -(z - p.pos.z)); const d = Math.hypot(p.pos.x - x, p.pos.z - z); if (d < 0.3 || performance.now() - t0 > 120000) return res(d); requestAnimationFrame(go); }; go(); }), [c.x + 0.5, c.z + 0.5]);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await frames(page, 1);
+        if (at > 0.3 || (await page.evaluate(() => window.pokecraft.world.trials.burrow.counts.caught ?? 0)) > 0) break;
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: joy[0], y: joy[1], id: 1 }] }); // (into the den)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: joy[0], y: joy[1] - 30, id: 1 }] });
+      const inDen = await page.evaluate(([x, z]) => new Promise(res => { const g = window.pokecraft, p = g.player, R = g.world.trials.burrow, t0 = performance.now(); const go = () => { p.yaw = Math.atan2(-(x - p.pos.x), -(z - p.pos.z)); if (R.freed || performance.now() - t0 > 120000) return res(R.freed); requestAnimationFrame(go); }; go(); }), roomIn);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      ran = { room: inDen, taps, of: route.length - 1 - last };
+    }
+    await poll(page, `g.world.trials.burrow.freed && 1`); await frames(page, 4);
+    await page.evaluate(([x, z, f]) => window.pokecraft.player.lookAt({ x: x + 0.3, y: f + 0.4, z }), [BW.moles[0][0], BW.moles[0][1], BW.f]); await frames(page, 3);
+    const yay = await page.evaluate(() => document.getElementById('celebrate')?.textContent ?? ''), i1 = await info();
+    await pic(ipad ? 'burrowend-ipad-free.png' : 'burrowend-free.png');
+    t.ok(ran.room && i1.freed && i1.moles === 'free' && i1.key && i1.saved && !i1.need && /mole family is free/i.test(yay), `${tag}dug to the den (${JSON.stringify(ran)}): the mole family is free (colours back), saved at once (${FAM}), the need place gone; "${yay}"`);
+    const gone = await poll(page, `!g.gymLive.of('part:wobble').info().moles && 1`);
+    const i2 = await info();
+    t.ok(gone && i2.open.length === route.length && !i2.faces.length && i2.door, `${tag}they dig down out of sight (off to the Camp); the way through the hill is open (${i2.open.length}/${route.length} blocks), no worms or scribbles, the back door open`);
+    if (!ipad) {
+      // back out through the tunnel with W, standing 10 s half way: nothing falls in
+      const back = await walk(fwd.slice(0, -4).reverse().slice(0, 12));
+      await page.evaluate(() => { window.__t0 = window.pokecraft.world.trials.burrow.t; }); await poll(page, `g.world.trials.burrow.t - window.__t0 > 10 && 1`);
+      await pic('burrowend-tunnel.png');
+      const back2 = await walk(fwd.slice(0, -4).reverse().slice(12));
+      t.ok(!back.caught && !back2.caught && back2.done, `${tag}walking back out through the open tunnel (W, 10 s standing half way): nothing falls in (${JSON.stringify(back2)})`);
+      // a reload: still open; on foot as Scalewing (no Dig) through the hill and out of the back door
+      await page.evaluate(() => window.pokecraft.save?.(true));
+      await page.reload();
+      await page.waitForFunction(() => window.pokecraft?.world, null, { timeout: 120000 });
+      await page.evaluate(() => [...document.querySelectorAll('#title-buttons button')].find(b => /Continue/.test(b.textContent))?.click());
+      await waitFor(page, () => window.pokecraft.place === 'wobble' && !window.pokecraft.realms.busy && window.pokecraft.world.trials?.burrow, null, 120000);
+      await frames(page, 8);
+      await as('scalewing');
+      await put(page, BW.start[0], BW.g + 1, BW.start[1]); await frames(page, 3);
+      const i3 = await info(), thru = await walk(fwd);
+      t.ok(i3.freed && i3.open.length === route.length && !i3.need && thru.done && !thru.caught, `after a reload the way stays open (${i3.open.length} blocks); Scalewing (no Dig) walks through the hill and out of the back door (${JSON.stringify(thru)})`);
+      // the family at Inkpot Camp
+      await page.evaluate(async () => { const g = window.pokecraft, { CAMP } = await import('/src/wobbleland.js'); g.player.pos.set(CAMP.x - 6.5, 11.5, CAMP.z + 1); g.player.yaw = Math.PI * 0.73; g.player.pitch = -0.25; });
+      const atCamp = await waitFor(page, () => (window.pokecraft.gymLive.of('part:wobble').info().campFriends || []).includes('moles'), null, 30000).then(() => true, () => false);
+      await frames(page, 4); await pic('burrowend-camp.png');
+      t.ok(atCamp, 'the mole family waits at Inkpot Camp');
+    }
+    t.ok(!page.errors.length, `${tag}the Burrow Run's ending: no page errors (${page.errors.join('; ')})`);
     await page.context().close();
   }
   if (want('lift') || want('rewind') || want('liftipad')) for (const dev of [(want('lift') || want('rewind')) && null, want('liftipad') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
