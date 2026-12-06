@@ -17,8 +17,8 @@ const BASE = 10; // (wobbleland.js BASE: the plain ground's top block)
 export const HILLS = { x0: 224, x1: 351, z0: 146, z1: 303 };                // the region (wobbleland.js regionAt -> 'hills')
 export const MASSIF = { x0: 236, x1: 338, z0: 146, z1: 279, top: 29 };      // the rock; you stand on it at 30
 export const ICE_FROM = 21;                                                 // every face of the massif is ice from here up
-export const VALLEY_A = { x0: 262, x1: 322, z0: 232, z1: 262 };             // the first valley (a pit down to BASE)
-export const VALLEY_B = { x0: 262, x1: 322, z0: 184, z1: 214 };             // the second
+export const VALLEY_A = { x0: 274, x1: 318, z0: 232, z1: 262 };             // the first valley (a pit down to BASE; owner 2026-12-06 "big empty space": 45 wide, was 61)
+export const VALLEY_B = { x0: 274, x1: 318, z0: 184, z1: 214 };             // the second (the same)
 export const SUMMIT = { x0: 285, x1: 313, z0: 146, z1: 166, top: 40 };      // the summit block (all ice round it); the knot on top
 // 1 the Landslide: tunnel cells x, y..y+1, z1 (the mouth, k 0) .. z0 (into valley A, k 16); a pocket (x + 1) beside k in `pockets`
 export const SLIDE = { x: 300, y: BASE + 1, z0: 263, z1: 279, pockets: [4, 9, 13], period: 5.4, warn: 1.2, reach: 4, start: [300.5, BASE + 1, 282.5] };
@@ -40,10 +40,10 @@ export const FAN = { coil: [299, MASSIF.top + 1, 176], x: 299.5, amp: 3.5, half:
 // the patches (wobbleland.js PATCHES, append-only ids; `step` 3: three levels over a meadow patch of the same size)
 export const HILL_PATCHES = [
   { id: 21, x: 262, z: 292, size: 'tangle', region: 'hills', step: 3, species: ['pebblor', 'kiteling', 'hopsy'], pot: 0xc98a4a },
-  { id: 22, x: 275, z: 247, size: 'tangle', region: 'hills', step: 3, species: ['rattlepup', 'cragling', 'wyvlet'], pot: 0x8fbf3a },
-  { id: 23, x: 308, z: 247, size: 'tangle', region: 'hills', step: 3, species: ['quartzle', 'balloony', 'chirpit'], pot: 0xe86ad0 },
-  { id: 24, x: 275, z: 199, size: 'tangle', region: 'hills', step: 3, species: ['skullop', 'zapple', 'scalekin', 'beetlet'], pot: 0xf4d23a },
-  { id: 25, x: 308, z: 199, size: 'tangle', region: 'hills', step: 3, species: ['dinobit', 'pinwhirl', 'amethump'], pot: 0x5ab0ff },
+  { id: 22, x: 285, z: 247, size: 'tangle', region: 'hills', step: 3, species: ['rattlepup', 'cragling', 'wyvlet'], pot: 0x8fbf3a },
+  { id: 23, x: 307, z: 247, size: 'tangle', region: 'hills', step: 3, species: ['quartzle', 'balloony', 'chirpit'], pot: 0xe86ad0 },
+  { id: 24, x: 285, z: 199, size: 'tangle', region: 'hills', step: 3, species: ['skullop', 'zapple', 'scalekin', 'beetlet'], pot: 0xf4d23a },
+  { id: 25, x: 307, z: 199, size: 'tangle', region: 'hills', step: 3, species: ['dinobit', 'pinwhirl', 'amethump'], pot: 0x5ab0ff },
   { id: 26, x: 249, z: 199, size: 'tangle', region: 'hills', step: 3, species: ['wyrmlet', 'cragtusk', 'joltail', 'skyfin'], pot: 0xff7a2a },
   { id: 27, x: 299, z: 156, size: 'knot', region: 'hills', species: ['geodrake', 'kitegale', 'thunderwolf'], grumble: 'stompasaur', last: true, pot: 0x6a4a2a },
 ];

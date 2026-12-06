@@ -42,7 +42,7 @@ export const REGIONS = {
   meadow: { name: 'Puddle Meadow', biome: 'wobble' },
   lake: { name: 'Slippy Lake', biome: 'wobbleLake' },
   cave: { name: 'Glowcap Caves', biome: 'wobbleCave' },
-  hills: { name: 'Bumpy Hills', biome: 'wobbleHills', journey: true }, // A2 2026-12-05: drawn on the new land south-east of the caves (bumpyhills.js)
+  hills: { name: 'Scribble Castle', biome: 'wobbleHills', journey: true }, // A2 2026-12-05: drawn on the new land south-east of the caves (bumpyhills.js)
   // Owner 2026-12-05: the ability places are fenced off like the test chambers of a puzzle game: in colour (the Scribble never got
   // there), no patches; the main game is round it. Overnight 2026-12-05 (A1): ONE compact Practice Book on the south strip of the new
   // land (practicebook.js BOOK); its old place (the first page's north band and middle) is Doodle Downs, plain grey main-game hills.
@@ -706,7 +706,7 @@ export function paperDoor(world) {
   return { cells, stand: [wz.x + 0.5, y0, z + 2.5, Math.PI] };
 }
 // The Wizard's words after a patch is cleared (n = patches cleared in the region, of = how many it has).
-const NEXT_WORDS = { meadow: 'Next: Slippy Lake, west of the meadow!', lake: 'Next: Glowcap Caves, east of the meadow.', cave: 'Next: Bumpy Hills, south-east of the caves!', hills: "I'm drawing more land. Come and see soon!" }; // (A2: Bumpy Hills)
+const NEXT_WORDS = { meadow: 'Next: Slippy Lake, west of the meadow!', lake: 'Next: Glowcap Caves, east of the meadow.', cave: 'Next: Scribble Castle, south-east of the caves!', hills: "I'm drawing more land. Come and see soon!" }; // (A2: Bumpy Hills)
 const KNOT_WORDS = { meadow: 'Be careful: something grumbles in there!', lake: 'Be careful: something big and icy waits in there!', cave: 'Be careful: something big hides in the dark there!', hills: 'Be careful: something big stomps on the summit!' };
 const FIRST_WORDS = { lake: '🧙 You did it! Ice is slippy, but you kept your feet!', cave: '🧙 You did it! Even in the dark, you found the way!', hills: '🧙 You did it! Up and up, one creature after another!' };
 export function wizardLine(n, of, region = 'meadow') {

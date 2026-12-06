@@ -20,7 +20,7 @@ const play = n => { try { sound.play(n); } catch { /* sound is optional */ } };
 const RAINBOW = { x: 300.5, y: 11, z: 222.5, r: 62 }; // (the ending's rainbow: from inside the summit's foot to the Landslide's mouth)
 const FAR = 70; // (blocks: drawn only within this of a step)
 const WORDS = {
-  enter: '⛰️ Bumpy Hills! Each of your creatures helps on the way up.',
+  enter: '🏰 Scribble Castle! Each of your creatures helps on the way up.',
   slide: 'The hill slid back in! Hide in a lit pocket when it rumbles.',
   safe: 'Safe! Now dig on, to the next lantern ⛏️', // (owner 2026-12-06: "I reach a yellow glowing area safely, but nothing ever happens")
   boulder: 'Bonk! Push when a boulder has just rolled by.',

@@ -324,7 +324,7 @@ addDestination({
 // Owner 2026-12-06 ("I don't even know where bumpy hills is ... where are all these burrow run, glass maze, clock bridge"): one row per
 // named place, a ✓ once its friend is rescued. A place in the Practice Book leads to the book's nearest gate first (it is fenced).
 const NAMED_PLACES = [
-  { id: 'hills', icon: '⛰️', label: 'Bumpy Hills', key: 'pw:wobble:patch27' },
+  { id: 'hills', icon: '🏰', label: 'Scribble Castle', key: 'pw:wobble:patch27' },
   { id: 'hurtgiant', icon: '🐢', label: 'Mossback', key: 'pw:wobble:mossback' },
   { id: 'inkmarsh', icon: '🖋️', label: 'Ink Marsh', key: 'pw:wobble:inkclean' },
   { id: 'burrowrun', icon: '⛏️', label: 'Burrow Run', key: 'pw:wobble:moles' },
@@ -366,7 +366,7 @@ export function placeDest(game, n, o = {}) {
   const base = { id: o.id ?? `place:${n.id}`, group: o.group ?? 'places', icon: o.icon ?? n.icon, label, radius: 6, sub: o.sub ?? '' };
   if (n.id === 'hills') {
     const knot = HILL_PATCHES.find(q => q.size === 'knot') ?? HILL_PATCHES[HILL_PATCHES.length - 1];
-    return new JourneyDestination({ ...base, patch: knot, where: () => [knot.x + 0.5, knot.z + 0.5], madeText: 'The top of Bumpy Hills!' });
+    return new JourneyDestination({ ...base, patch: knot, where: () => [knot.x + 0.5, knot.z + 0.5], madeText: 'The top of Scribble Castle!' });
   }
   const b = w.placeBoxes?.get(n.id);
   if (!b) return null;

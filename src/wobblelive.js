@@ -29,6 +29,7 @@ import { GIANT, SORES, soreAt, healSpot, THAW, STOPS, FAMILY_KEY, inFortAt } fro
 import { INK, geyserAt, inMarsh } from './inkmarsh.js'; // and the Ink Marsh
 import { teamMax } from './teamsize.js'; // (Rubbit joins your team, or your box: three in Wobbleland)
 import { HILLS_PIECES } from './hillslive.js'; // (A2 overnight 2026-12-05: Bumpy Hills' journey, before Earthworks: its packed earth is about its way)
+import { SLIDE, CROSS, CLIMB, FAN, hillsKey } from './bumpyhills.js'; // (owner 2026-12-06: trail pots at the castle's steps)
 import { ABILITIES, senseLookOf, SENSE_LOOKS } from './abilities.js'; // (owner 2026-12-05: Sense's look by type)
 import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big button's one aim rule
 import { abilitySvg } from './abilityicons.js';
@@ -47,11 +48,34 @@ export const POT = {
 };
 const NAMES = { 0xe8402a: 'red', 0xf2c418: 'yellow', 0x2f9be8: 'blue', 0x3fc04a: 'green', 0xf07ab8: 'pink', 0x8a4ee0: 'purple', 0x46d0e0: 'ice blue', 0x9be36a: 'lime', 0x1a9e8f: 'teal', 0x2a3fae: 'navy', 0xd6f4ff: 'snow white', 0x3a2a6e: 'night', 0xffe14a: 'firefly', 0x2e8b3a: 'forest', 0xff9d2e: 'amber', 0x7fe0a0: 'mint', 0xb04ad8: 'plum', 0x1b1340: 'midnight' };
 // The pots there are now: the Camp's, then one per cleared patch (pure: tests read it). { id, x, z, y, colour, name }
-export function potsOf(beaten) {
+export function potsOf(beaten, world = null) {
   const keys = new Set(beaten || []);
   const out = [{ id: 'camp', x: CAMP_POT.x + 0.5, z: CAMP_POT.z + 0.5, y: heightAt(CAMP_POT.x, CAMP_POT.z) + 1, colour: CAMP_POT.colour, name: 'Camp' }];
   for (const p of PATCHES) if (keys.has(patchKey(p.id))) out.push({ id: p.id, x: p.x + 0.5, z: p.z + 0.5, y: heightAt(p.x, p.z) + 1, colour: p.pot, name: NAMES[p.pot] ?? 'pot' });
+  if (world) for (const t of TRAIL_POTS) if (t.when(keys)) { const y = standY(world, t.x, t.z); if (y != null) out.push({ id: t.id, x: t.x, z: t.z, y, colour: t.colour, name: t.name, lz: t.lz, yaw: t.yaw }); }
   return out;
+}
+// Owner 2026-12-06 ("so much walking every single time I change location", "mossback is still not leading to anything"): TRAIL POTS.
+// The adventure's places get a pot of their own at their door once you reach them in the adventure (adventure.js), so the Camp's pot, the
+// last place's pot and the next place's pot are one hop apart: Mossback's leads on to the Ink Marsh, the pot where Rubbit was freed leads
+// on to the Landslide (Scribble Castle's door), and each step of the castle's way gets one once the step before is done.
+// { id, x, z, colour, name, when(keys), lz / yaw = where you land and look (default: 1.7 south, looking north) }
+const stepAt = id => ADVENTURE.findIndex(s => s.id === id);
+const reached = id => keys => { const k = stepAt(id); return ADVENTURE.slice(0, k).every(s => keys.has(s.key)) || keys.has(ADVENTURE[k].key); };
+export const TRAIL_POTS = [
+  { id: 'mossback', x: GIANT.start[0], z: GIANT.start[1] - 2.5, colour: 0x3fae5a, name: 'Mossback', when: reached('mossback'), yaw: -Math.PI / 2 },
+  { id: 'inkmarsh', x: INK.mouth[0], z: INK.mouth[1] - 2.5, colour: 0x2a2a3a, name: 'the Ink Marsh', when: reached('inkmarsh'), lz: 1.7, yaw: Math.PI },
+  { id: 'rubbit', x: INK.pal[0] + 2.5, z: INK.pal[1] - 3, colour: 0xf07ab8, name: "Rubbit's spot", when: keys => keys.has(ADVENTURE[stepAt('inkmarsh')].key) },
+  { id: 'landslide', x: SLIDE.start[0] - 2.5, z: SLIDE.start[2] + 1.5, colour: 0xc98a4a, name: 'Scribble Castle', when: reached('hills'), lz: -1.7, yaw: 0 },
+  { id: 'crossing', x: CROSS.start[0] + 2.5, z: CROSS.start[2] + 1.5, colour: 0x8fbf3a, name: 'the Boulder Crossing', when: keys => keys.has(hillsKey('dig')) },
+  { id: 'stonefall', x: CLIMB.start[0] - 2.5, z: CLIMB.start[2] + 1, colour: 0x5ab0ff, name: 'the Stone Fall', when: keys => keys.has(hillsKey('push')), lz: -1.7 },
+  { id: 'fan', x: FAN.start[0] + 2.5, z: FAN.start[2] + 1, colour: 0xf4d23a, name: 'the Fan', when: keys => keys.has(hillsKey('climb')) },
+];
+// where you stand at (x, z): over the highest solid block with two cells of air above it (null = none)
+export function standY(world, x, z) {
+  const ix = Math.floor(x), iz = Math.floor(z);
+  for (let y = 46; y >= 0; y--) if (world.isSolid(ix, y, iz) && !world.isSolid(ix, y + 1, iz) && !world.isSolid(ix, y + 2, iz)) return y + 1;
+  return null;
 }
 // The pot you stand in (or null) and the one you would hop to: of the others, the one closest to the way you look (yaw: forward is
 // (-sin yaw, -cos yaw), the game's own rule).
@@ -118,7 +142,7 @@ class PaintPots extends Piece {
     this.beam.visible = false; this.group.add(this.beam);
   }
   keysChanged(fresh) {
-    this.pots = potsOf(this.game.beaten);
+    this.pots = potsOf(this.game.beaten, this.game.world?.wobble ? this.game.world : null);
     for (const q of this.pots) if (!this.meshes.has(q.id)) {
       const m = buildPot(q.colour); m.position.set(q.x, q.y, q.z); m.userData.born = fresh ? this.t : -9; this.group.add(m); this.meshes.set(q.id, m);
       if (fresh && q.id !== 'camp') this.s.puff(q, 1);
@@ -137,7 +161,7 @@ class PaintPots extends Piece {
     const { here, to } = hopOf(this.pots, p.pos, p.yaw);
     if (!to) return false;
     this.s.puff(here);
-    p.pos.set(to.x, to.y, to.z + POT.land); p.vel?.set(0, 0, 0); p.yaw = 0;
+    p.pos.set(to.x, to.y, to.z + (to.lz ?? POT.land)); p.vel?.set(0, 0, 0); p.yaw = to.yaw ?? 0;
     this.s.puff(to);
     try { sound.play('whoosh'); } catch { /* sound is optional */ }
     this.game.mp?.sendState?.();
