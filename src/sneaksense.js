@@ -25,6 +25,8 @@ import { B } from './blocks.js';
 import { Watcher } from './sneak.js';
 
 import { placed } from './practicebook.js'; // (overnight 2026-12-05: the places are in the Practice Book; each keeps its layout round its own anchor)
+import { addCampFriend } from './campfriends.js'; // B3 (overnight 2026-12-05/06): the Lantern Walk's and the Echo Path's endings
+import { WaysHelp } from './wayshelp.js';       // B3: step E (Snoozle's walk and the hush stones on their own clocks)
 export const PROP = B.HOUSE_PROP; // (solid, never drawn: a hush stone, a hut's sign)
 export const TOP = 31;            // the hush stones' block: you stand at 32, over the wings' cloud ceiling (FLY_CEILING 26) and its puffs
 // Sneak: a sneaker within `near` of a watcher is seen in its light; running = faster than `run` blocks a second (eased over `ease` s)
@@ -45,14 +47,26 @@ export const WALK = placed('lanternwalk', [214, 38], {
   id: 'lanternwalk', x0: 214, x1: 220, lane: 217, yard: [38, 44], gates: [45, 51, 57, 64], room: [64, 70], looks: [49.5, 55.5, 62],
   v: 2, open: 1.0, shut: 1.8, ahead: 2.5, range: 7, look: { stop: 0.5, turn: 0.7, hold: 1.2, back: 0.4 }, nap: 6, gone: 3,
   appear: [217.5, 39.5], bed: 67.5, start: [215.5, 40.5, Math.PI], door: [220, 67], chest: [215, 69],
-}, { xs: ['lane'], zs: ['yard', 'gates', 'room', 'looks', 'bed'], xz: ['appear', 'start', 'door', 'chest'] });
+  cage: [215, 66], pick: 2.5, trail: 0.6, // B3: the prisoner's cage (x, z), how long its scribble lock takes to undo (s, keeping still), how far behind you it follows (s)
+}, { xs: ['lane'], zs: ['yard', 'gates', 'room', 'looks', 'bed'], xz: ['appear', 'start', 'door', 'chest', 'cage'] });
+// B3 (overnight 2026-12-05/06, plans/chapter3-main.md section 6 "Ends with a meaning"): Snoozle keeps a prisoner in his room, a little
+// Hushcoon (Ninja: Sneak) grey in a scribble cage. Follow him in, and while he naps keep still by the cage until its lock comes undone
+// (WALK.pick); the Hushcoon follows you, and you must sneak it out of the back door before his nap is over (he wakes with it still in his
+// room = you are both caught: back to the start, it back in its cage). Out: it waits for you at Inkpot Camp and helps the Wizard.
+export const WALK_KEY = 'pw:wobble:lanternwalk';
+addCampFriend({ id: 'lanternwalk', key: WALK_KEY, species: 'hushcoon', name: 'Hushcoon', spot: [6, 9], line: 'Shh! I tiptoe round the Camp so the Wizard can rest.', thanks: 'Hushcoon waits for you at Inkpot Camp.' });
+// The Echo Path's ending: a little Echobat (Sound: Sense) is lost in the clouds past the islet, on one more hidden stone (the nook) at the
+// end of a short hidden branch (LOST). Echo from the islet, remember the way and walk it: standing on its nook finds it.
+export const ECHO_KEY = 'pw:wobble:echopath';
+export const LOST = { cols: 4, turns: 2 };
+addCampFriend({ id: 'echopath', key: ECHO_KEY, species: 'echobat', name: 'Echobat', spot: [0, -10], line: 'Peep! I hear everything at the Camp now. You are never lost!', thanks: 'The little Echobat waits for you at Inkpot Camp.' });
 // The hush bridges: `lift` = the cloud lift's pad on the ground (x, z); the landing 3 x 3 east of it; `cols` columns of stones (2 x 2 each)
 // going east; `lane` = the rows they may wander over (z); the cloud islet with the chest after the last column (it spans the lane).
 // `seedX`: the lift's x where the stones were first laid out (overnight 2026-12-05: the places moved; the same stones as before).
 const ECHO_SPEC = { xz: ['lift'], zs: ['lane'] };
 export const ECHOES = [
   placed('echo1', [67, 5], { id: 'echo1', lift: [67, 5], cols: 6, lane: [0, 9], turns: 3, seedX: 67 }, ECHO_SPEC),
-  placed('echopath', [108, 5], { id: 'echopath', lift: [108, 5], cols: 18, lane: [0, 9], turns: 10, deep: true, seedX: 108 }, ECHO_SPEC),
+  placed('echopath', [108, 5], { id: 'echopath', lift: [108, 5], cols: 18, lane: [0, 9], turns: 10, deep: true, seedX: 108, lost: true }, ECHO_SPEC),
 ]; // (echo2 went with the old Practice Pages)
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const rand = seed => { let a = seed | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -61,6 +75,10 @@ const rand = seed => { let a = seed | 0; return () => { a = (a + 0x6d2b79f5) | 0
 // A bridge's landing (3 x 3 at TOP east of the lift) and islet
 export const landingOf = e => ({ x0: e.lift[0] + 1, x1: e.lift[0] + 3, z0: e.lift[1] - 1, z1: e.lift[1] + 1 });
 export const isletOf = e => ({ x0: e.lift[0] + 4 + 2 * e.cols, x1: e.lift[0] + 7 + 2 * e.cols, z0: e.lane[0], z1: e.lane[1] });
+// B3: the lost one's hidden branch past bridge e's islet, laid by hushPlan like a bridge (its `lift` is only where its first column starts:
+// the column right east of the islet); its landing is e's islet, its end the nook (nookOf: one more stone past its last column)
+export const nestOf = e => { const I = isletOf(e); return { id: e.id + '-lost', nest: e.id, lift: [I.x1 - 3, e.lift[1]], cols: LOST.cols, lane: e.lane, turns: LOST.turns, seedX: (e.seedX ?? e.lift[0]) + 7 }; };
+export const nookOf = (n, stones) => { const last = stones[stones.length - 1]; return { x: n.lift[0] + 4 + 2 * n.cols, z: last.z, x0: n.lift[0] + 4 + 2 * n.cols, x1: n.lift[0] + 5 + 2 * n.cols, z0: last.z, z1: last.z + 1 }; };
 // The stones of bridge e, laid out from `seed` (the same on every device): [{ x, z, k }] (x, z = the north-west cell of a 2 x 2 stone),
 // a winding way east: each column of the way is a run of stones up or down the lane (it never turns straight back on itself, so no two
 // stones of different runs sit side by side but where the way goes on). At least `e.turns` columns turn (so walking straight on, or
@@ -171,7 +189,8 @@ export function sneakSenseLand(world, put, heightAt) {
     const door = []; for (let y = g + 1; y <= g + 2; y++) { put(W.door[0], y, W.door[1], PROP); door.push([W.door[0], y, W.door[1]]); }
     for (let x = W.door[0] + 1; x <= W.door[0] + 2; x++) for (let y = heightAt(x + 0.5, W.door[1] + 0.5) + 1; y <= g + 3; y++) put(x, y, W.door[1], 0);
     put(W.chest[0], g + 1, W.chest[1], B.CHEST);
-    S.walk = { g, gates, door, room: { x0: W.x0 + 1, x1: W.x1 - 1, z0: W.room[0] + 1, z1: W.room[1] - 1 } };
+    const cage = []; for (let y = g + 1; y <= g + 2; y++) { put(W.cage[0], y, W.cage[1], PROP); cage.push([W.cage[0], y, W.cage[1]]); } // (B3: the scribble cage)
+    S.walk = { g, gates, door, cage: { cells: cage, x: W.cage[0] + 0.5, z: W.cage[1] + 0.5 }, room: { x0: W.x0 + 1, x1: W.x1 - 1, z0: W.room[0] + 1, z1: W.room[1] - 1 } };
     spots.push([L + 0.5, (W.yard[0] + W.room[1]) / 2, 18]);
     places.push({ id: W.id, needs: 'sneak', box: { x0: W.x0 - 1, x1: W.x1 + 1, y0: g - 1, y1: g + 5, z0: W.yard[0] - 1, z1: W.room[1] } });
   }
@@ -185,6 +204,7 @@ export function sneakSenseLand(world, put, heightAt) {
     put(I.x0 + 2, TOP + 1, (I.z0 + I.z1 + 1) >> 1, B.CHEST);
     const span = { x0: Lg.x0, x1: I.x1, z0: e.lane[0], z1: e.lane[1] };
     S.bridges.push({ ...e, g: gl, landing: Lg, islet: I, span });
+    if (e.lost) { const n = nestOf(e); S.bridges.push({ ...n, g: gl, landing: I, islet: null, span: { x0: I.x0, x1: n.lift[0] + 5 + 2 * n.cols, z0: e.lane[0], z1: e.lane[1] } }); } // (B3: its stones are live cells too)
     spots.push([(span.x0 + span.x1) / 2, (span.z0 + span.z1) / 2, (span.x1 - span.x0) / 2 + 3], [lx + 0.5, lz + 0.5, 3]);
     places.push({ id: e.id, needs: 'sense', box: { x0: Lg.x0 - 1, x1: I.x0 - 1, y0: TOP - 4, y1: TOP + 4, z0: e.lane[0] - 2, z1: e.lane[1] + 2 } });
   }
@@ -202,6 +222,10 @@ export class SneakSenseRun {
     this.bridges = (S?.bridges ?? []).map(b => ({ b, seed: 0, stones: [], on: new Map(), dropT: new Map(), armed: false }));
     this.seat = null; this.offT = -9; this.echo = null; this.speed = 0; this.last = null; this.calm = -9;
     this.walkT0 = 0;
+    // B3: the endings (prisoner = the Lantern Walk's Hushcoon: caged / follow; found = the Echo Path's Echobat) and step E (wayshelp.js:
+    // 'lanternwalk' = Snoozle's clock, 'echopath' = the hush stones' (how long one holds you, how long the echo shows them); Normal with
+    // no misses = bit for bit as before)
+    this.help = new WaysHelp(); this.walkFreed = false; this.echoFound = false; this.prisoner = { state: 'caged', pick: 0, trail: [], at: null };
     if (S) S.run = this;
     this.reset();
   }
@@ -216,9 +240,22 @@ export class SneakSenseRun {
   // lay bridge B0's stones from `seed` (the old ones go)
   lay(B0, seed) {
     for (const s of B0.stones) for (const [x, z] of [[s.x, s.z], [s.x + 1, s.z], [s.x, s.z + 1], [s.x + 1, s.z + 1]]) this.set(x, TOP, z, B.AIR);
+    if (B0.nook) this.placeStone(B0.nook, B.AIR);
     B0.seed = seed; B0.stones = hushPlan(B0.b, seed); B0.on = new Map(); B0.dropT = new Map(); B0.armed = false;
     for (const s of B0.stones) this.placeStone(s, PROP);
+    if (B0.b.nest) { B0.nook = nookOf(B0.b, B0.stones); this.placeStone(B0.nook, PROP); } // (B3: the lost one's nook: a hidden stone that never drops)
   }
+  // B3 step E: a bridge's clock rate ('echopath' for the Echo Path and its branch; the natural spot's never changes)
+  rateOf(B0) { return B0 && (B0.b.deep || B0.b.nest) ? this.help.rate('echopath') : 1; }
+  // B3: the saved endings (a load, "Start this world over")
+  setWalkFreed(on) {
+    this.walkFreed = !!on; const P = this.prisoner; P.trail = []; P.pick = 0; P.at = null;
+    P.state = on ? 'free' : 'caged';
+    for (const [x, y, z] of this.walk?.W.cage?.cells ?? []) this.set(x, y, z, on ? B.AIR : PROP);
+  }
+  setEchoFound(on) { this.echoFound = !!on; }
+  // the lost Echobat's nook (null once found)
+  nook() { if (this.echoFound) return null; const N = this.bridges.find(q => q.b.nest); return N?.nook ?? null; }
   placeStone(s, id) { for (const [x, z] of [[s.x, s.z], [s.x + 1, s.z], [s.x, s.z + 1], [s.x + 1, s.z + 1]]) this.set(x, TOP, z, id); }
   // can the creature you are echo now (the big button's word)
   canEcho(abilities) { return (abilities || []).includes('sense') && (!this.echo || this.t - this.echo.t >= ECHO.cool); }
@@ -230,10 +267,10 @@ export class SneakSenseRun {
     return true;
   }
   // how bright a hidden thing at (x, y, z) is now (0 = unseen .. 1): the ring reaches it, it glows `show` s, the last `fade` s fading
-  lit(x, y, z) {
+  lit(x, y, z, B0 = null) {
     const e = this.echo;
     if (!e) return 0;
-    const d = Math.hypot(x - e.x, y - e.y, z - e.z), s = this.t - e.t;
+    const d = Math.hypot(x - e.x, y - e.y, z - e.z), s = (this.t - e.t) * this.rateOf(B0); // (B3 step E: a slower clock shows them longer)
     if (d > ECHO.r || s < d / ECHO.r * ECHO.ring || s > ECHO.show) return 0;
     return Math.min(1, (ECHO.show - s) / ECHO.fade);
   }
@@ -242,7 +279,7 @@ export class SneakSenseRun {
     const out = [];
     for (const B0 of this.bridges) for (const s of B0.stones) {
       if (B0.dropT.has(s.k)) continue;
-      const v = this.lit(s.x + 1, TOP + 0.5, s.z + 1);
+      const v = this.lit(s.x + 1, TOP + 0.5, s.z + 1, B0);
       if (v > 0) out.push({ b: B0.b.id, s, lit: v });
     }
     return out;
@@ -259,6 +296,7 @@ export class SneakSenseRun {
     if (this.seat) { if (this.seat.advance(dt)) ev.push({ kind: 'landing', id: this.seat?.L?.id }); }
     else if (!p.carry && p.onGround && this.t - this.offT > 0.6) {
       for (const B0 of this.bridges) {
+        if (B0.b.nest) continue; // (B3: a branch has no lift)
         const [lx, lz] = B0.b.lift;
         if (Math.hypot(pos.x - (lx + 0.5), pos.z - (lz + 0.5)) < 0.75 && Math.abs(pos.y - (B0.b.g + 1)) < 0.6) {
           this.seat = new LiftSeat(this, B0.b, p); p.carry = this.seat; p.vel.set(0, 0, 0); p.climbing = false;
@@ -274,15 +312,20 @@ export class SneakSenseRun {
       const s = this.stoneUnder(B0, p);
       if (s) {
         B0.armed = true;
-        const was = B0.on.get(s.k) ?? 0, now = was + dt;
+        const was = B0.on.get(s.k) ?? 0, now = was + dt * this.rateOf(B0); // (B3 step E)
         B0.on.set(s.k, now);
         if (was < HUSH.shake && now >= HUSH.shake) ev.push({ kind: 'shake', id: B0.b.id, k: s.k });
         if (now >= HUSH.drop) { B0.dropT.set(s.k, this.t); this.placeStone(s, B.AIR); ev.push({ kind: 'drop', id: B0.b.id, k: s.k, x: s.x + 1, y: TOP, z: s.z + 1 }); }
-      } else if (p.onGround && pos.y >= TOP + 0.9 && (inRect(B0.b.landing, pos) || inRect(B0.b.islet, pos))) B0.armed = false; // (on the landing or the islet: a step off there is just a way down)
+      } else if (p.onGround && pos.y >= TOP + 0.9 && (inRect(B0.b.landing, pos) || inRect(B0.b.islet ?? B0.nook, pos))) { // (on the landing or the islet: a step off there is just a way down)
+        if (B0.armed && B0.b.deep && inRect(B0.b.islet, pos)) this.help.won('echopath'); // (B3 step E: across)
+        B0.armed = false;
+        if (B0.b.nest && !this.echoFound && B0.nook && inRect({ x0: B0.nook.x0 + 0.3, x1: B0.nook.x1 - 0.3, z0: B0.nook.z0 + 0.3, z1: B0.nook.z1 - 0.3 }, pos)) { this.echoFound = true; this.help.won('echopath'); ev.push({ kind: 'found', id: B0.b.nest, x: B0.nook.x + 1, z: B0.nook.z + 1 }); } // (B3: the lost Echobat)
+      }
       if (B0.armed && pos.y < TOP + HUSH.fall && !p.carry) { // fell off the stones: back up to the landing, the stones drift to new places
         const Lg = B0.b.landing;
         pos.set(Lg.x0 + 1.5, TOP + 1, Lg.z0 + 1.5); p.vel.set(0, 0, 0); p.yaw = -Math.PI / 2; p.climbing = false;
         this.lay(B0, B0.seed + 1);
+        if (B0.b.deep || B0.b.nest) this.help.miss('echopath'); // (B3 step E: a fall on the Echo Path)
         ev.push({ kind: 'puffed', id: B0.b.id, seed: B0.seed });
       }
     }
@@ -301,7 +344,7 @@ export class SneakSenseRun {
     ev.push({ kind: 'spotted', id });
   }
   // Snoozle's clock: his rounds start when the live part does
-  snoozle() { return snoozleAt(this.t - this.walkT0); }
+  snoozle() { return snoozleAt(this.help.clock('lanternwalk', this.t) - this.walkT0); } // (B3 step E: on Normal with no misses = this.t)
   applyWalk(p) {
     const K = this.walk, W = WALK, s = this.snoozle(), away = s.kind === 'nap' || s.kind === 'gone';
     K.watcher.x = s.x; K.watcher.z = s.z; K.watcher.heading = s.heading; K.watcher.range = s.range || 0.01; K.watcher.stopped = s.kind === 'nap' || s.kind === 'gone';
@@ -314,7 +357,8 @@ export class SneakSenseRun {
     });
     const r = K.W.room, inside = !!p && p.pos.x > r.x0 - 0.3 && p.pos.x < r.x1 + 1.3 && p.pos.z > r.z0 - 0.3 && p.pos.z < r.z1 + 1.3 && p.pos.y < K.W.g + 3;
     const inDoor = !!p && K.W.door.some(([x, y, z]) => p.overlapsBlock?.(x, y, z));
-    const door = inside || inDoor; // the room's back door opens only from inside (and never shuts on you)
+    const P = this.prisoner, palIn = P.state === 'follow' && P.at && P.at.x < W.door[0] + 1.4; // (B3: and while the Hushcoon you lead is still inside)
+    const door = inside || inDoor || palIn; // the room's back door opens only from inside (and never shuts on you)
     if (door !== K.door) { K.door = door; for (const [x, y, z] of K.W.door) this.set(x, y, z, door ? B.AIR : PROP); }
     K.inRoom = inside;
     return s;
@@ -343,11 +387,47 @@ export class SneakSenseRun {
         K.kind = s.kind;
       }
       const how = calm || !inWalk ? null : this.seen(K.watcher, p, sneaky);
-      if (how === 'seen') { K.saw = this.t; this.spotted(p, [WALK.start[0], K.W.g + 1, WALK.start[1], WALK.start[2]], WALK.id, ev); this.applyWalk(p); }
+      if (how === 'seen') { K.saw = this.t; this.help.miss('lanternwalk'); this.cage(); this.spotted(p, [WALK.start[0], K.W.g + 1, WALK.start[1], WALK.start[2]], WALK.id, ev); this.applyWalk(p); }
       if ((how === 'squint') !== K.squint) { K.squint = how === 'squint'; if (K.squint) ev.push({ kind: 'squint', id: WALK.id }); }
-      if (K.inRoom && !K.wasIn) ev.push({ kind: 'through', id: WALK.id });
+      if (K.inRoom && !K.wasIn) { ev.push({ kind: 'through', id: WALK.id }); if (this.walkFreed) this.help.won('lanternwalk'); }
       K.wasIn = K.inRoom;
+      if (!this.walkFreed && K.W.cage) this.stepPrisoner(p, dt, s, ev);
     }
+  }
+  // B3: the prisoner back in its cage (caught, or you went away)
+  cage() {
+    const P = this.prisoner;
+    if (this.walkFreed || P.state === 'caged') { P.pick = 0; return; }
+    P.state = 'caged'; P.pick = 0; P.trail = []; P.at = null;
+    for (const [x, y, z] of this.walk.W.cage.cells) this.set(x, y, z, PROP);
+  }
+  // B3: the Lantern Walk's ending. Keep still by the cage while Snoozle naps: its lock comes undone; then it follows you; out of the back
+  // door = free; his nap over with it still inside = caught
+  stepPrisoner(p, dt, s, ev) {
+    const P = this.prisoner, C = this.walk.W.cage, pos = p.pos, W = WALK, nap = s.kind === 'nap';
+    if (P.state === 'caged') {
+      const by = Math.hypot(pos.x - C.x, pos.z - C.z) < 1.45 && Math.abs(pos.y - (this.walk.W.g + 1)) < 0.6;
+      if (by && nap && this.speed < 0.6) {
+        const was = P.pick; P.pick += dt * this.help.rate('lanternwalk');
+        if (was === 0) ev.push({ kind: 'picking', id: W.id });
+        if (P.pick >= W.pick) {
+          P.state = 'follow'; P.trail = [{ t: this.t, x: C.x, z: C.z }]; P.at = { x: C.x, z: C.z };
+          for (const [x, y, z] of C.cells) this.set(x, y, z, B.AIR);
+          ev.push({ kind: 'uncaged', id: W.id });
+        }
+      } else if (P.pick > 0) { if (by && nap) ev.push({ kind: 'fidget', id: W.id }); P.pick = 0; }
+      return;
+    }
+    if (P.state !== 'follow') return;
+    P.trail.push({ t: this.t, x: pos.x, z: pos.z });
+    while (P.trail.length > 2 && P.trail[1].t <= this.t - W.trail) P.trail.shift();
+    const a = P.trail[0]; P.at = { x: a.x, z: a.z };
+    if (P.at.x > W.door[0] + 1.3) { this.walkFreed = true; P.state = 'free'; this.help.won('lanternwalk'); ev.push({ kind: 'freed', id: W.id, x: P.at.x, z: P.at.z }); return; }
+    const inWalk = pos.x > W.x0 - 3 && pos.x < W.x1 + 4 && pos.z > W.yard[0] - 2 && pos.z < W.room[1] + 3;
+    if (s.kind === 'gone') { // his nap is over and it is still in his room: caught
+      this.help.miss('lanternwalk'); this.cage(); ev.push({ kind: 'woke', id: W.id });
+      if (inWalk) this.spotted(p, [W.start[0], this.walk.W.g + 1, W.start[1], W.start[2]], W.id, ev);
+    } else if (!inWalk) this.cage(); // (you went off without it)
   }
   step(p, dt) {
     this.t += dt;
@@ -365,6 +445,7 @@ export class SneakSenseRun {
       snoozle: s ? { z: +s.z.toFixed(2), kind: s.kind, heading: +s.heading.toFixed(2), gates: this.walk.open.map(Boolean), door: !!this.walk.door, squint: this.walk.squint } : null,
       speed: +this.speed.toFixed(2), echo: this.echo ? +(this.t - this.echo.t).toFixed(2) : null, ready: !this.echo || this.t - this.echo.t >= ECHO.cool,
       bridges: Object.fromEntries(this.bridges.map(B0 => [B0.b.id, { seed: B0.seed, stones: B0.stones.length, dropped: B0.dropT.size }])), lit: this.shown().length, lift: this.seat ? this.seat.L.id : null,
+      prisoner: { state: this.prisoner.state, pick: +this.prisoner.pick.toFixed(2) }, walkFreed: this.walkFreed, echoFound: this.echoFound, nook: this.nook() ? [this.nook().x, this.nook().z] : null, help: this.help.info(),
     };
   }
 }

@@ -58,7 +58,7 @@
 //   late too, and healing only at the last moment); healing only at the start, walking straight on, dawdling 1 s at each row never; non-healers (flier, sprinter...) never.
 //   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,marsh, WAYS_ROWS=..., GIANT_ROWS=..., MARSH_ROWS=...)
 import { wobbleEnv } from './wobblenode.mjs';
-import { hutBrain, walkBrain, hushBrain } from './sneaksensebrains.mjs'; // (Sneak and Sense: shared with the spec, which plays them in the page)
+import { hutBrain, walkBrain, hushBrain, prisonerBrain, nestBrain } from './sneaksensebrains.mjs'; // (Sneak and Sense: shared with the spec, which plays them in the page)
 import { shiftOf } from '../src/practicebook.js';
 // overnight 2026-12-05: the places moved into the Practice Book; a bot's own points (written for the old spots) move with their place
 const SL = shiftOf('sluice', [124, 82]), SK = shiftOf('sky', [154, 31]);
@@ -1373,13 +1373,32 @@ export async function runSneak({ fps = [60, 20], tries = 3 } = {}) {
     if (want === 'always' && wins < tries) problems.push(`the Lantern Walk: ${name} at ${f} fps got in only ${wins}/${tries}`);
     if (want === 'never' && wins) problems.push(`the Lantern Walk: ${name} at ${f} fps got in ${wins}/${tries}`);
   }
+  // B3, the ending: Snoozle's prisoner (the Hushcoon) out of the back door before his nap is over
+  const keepIt = { keep: s => (looking(s) ? back : close) };
+  const prows = { skilled: [B.camo, 'skilled', 'always'], ninja: [B.ninja, 'skilled', 'always'], tiny: [B.tiny, 'skilled', 'always'], kid: [B.camo, 'kid', 'always'], chest: [B.camo, 'chest', 'any'],
+    dawdle: [B.camo, 'dawdle', 'never'], fidget: [B.camo, 'fidget', 'never'], wait: [B.camo, 'wait', 'never'], alone: [B.camo, 'alone', 'never'], mind: [B.mind, 'skilled', 'never'], onFoot: [null, 'skilled', 'never'] };
+  for (const [name, [body, kind, want]] of Object.entries(prows)) for (const f of fps) {
+    let wins = 0; const times = [];
+    for (let i = 0; i < tries; i++) {
+      const brain = prisonerBrain({ ...keepIt, late: kind === 'kid' ? 0.35 : 0 }, kind);
+      const res = play(E, { body, start: [W.start[0] - 0.3 * i, Sw.walk.g + 1, W.start[1] + 2 + 0.4 * i], yaw: Math.PI, phase: 0, fps: f, secs: 50, brain: (E2, tr, t, st) => { if (!st.n) { st.n = 1; tr.sneaksense.walkT0 = -11.3 * i; } return brain(E2, tr, t, st); }, won: (E2, tr) => tr.sneaksense.walkFreed, lost: (E2, tr) => (tr.sneaksense.counts.woke ?? 0) > 0 });
+      if (res.won) { wins++; times.push(res.t); }
+    }
+    out[`prisoner.${name}@${f}`] = { wins, of: tries, times: times.join(' ') };
+    if (want === 'always' && wins < tries) problems.push(`the Lantern Walk's prisoner: ${name} at ${f} fps freed it only ${wins}/${tries}`);
+    if (want === 'never' && wins) problems.push(`the Lantern Walk's prisoner: ${name} at ${f} fps freed it ${wins}/${tries}`);
+  }
+  { const tr = new E.W.Trials(E.w); tr.sneaksense.setWalkFreed(true); tr.cells?.flush?.();
+    const ok = Sw.walk.cage.cells.every(([x, y, z]) => !E.w.get(x, y, z)) && tr.sneaksense.prisoner.state === 'free';
+    out['prisoner.saved'] = ok; if (!ok) problems.push('the Lantern Walk: a run with the saved key still has the cage shut');
+    tr.sneaksense.setWalkFreed(false); tr.cells?.flush?.(); }
   return { problems, out };
 }
 
 export async function runSense({ fps = [60, 20], tries = 4 } = {}) {
   const E = await sneakSetup(), problems = [], out = {}, B = E.B, Sw = E.w.sneaksense, TOP = E.SS.TOP;
   const without = { camo: B.camo, flier: B.flier, climber: B.climber, sprinter: B.sprinter, digger: B.digger, pusher: B.pusher, burner: B.burner, squeezer: B.squeezer, passer: B.passer, zapper: B.zapper, grower: B.grower, onFoot: null };
-  for (const Bdef of Sw.bridges) {
+  for (const Bdef of Sw.bridges.filter(q => !q.nest)) { // (B3: the lost one's branch has its own rows below)
     const I = Bdef.islet, chest = [I.x0 + 2, TOP + 1, (I.z0 + I.z1 + 1) >> 1];
     const rows = {
       skilled: [B.mind, 'skilled', 'always'], sound: [B.sound, 'skilled', 'always'], kid: [B.mind, 'kid', 'any'],
@@ -1399,6 +1418,22 @@ export async function runSense({ fps = [60, 20], tries = 4 } = {}) {
       if (want === 'never' && wins) problems.push(`${Bdef.id}: ${name} at ${f} fps got across ${wins}/${tries}`);
     }
   }
+  // B3, the ending: the lost Echobat on its hidden nook past the Echo Path's islet (from the islet)
+  const N = Sw.bridges.find(q => q.nest), I = N.landing;
+  const nrows = { skilled: [B.mind, 'skilled', 'always'], sound: [B.sound, 'skilled', 'always'], kid: [B.mind, 'kid', 'always'], seeOnly: [B.mind, 'seeOnly', 'never'], straight: [B.mind, 'straight', 'never'], guess: [B.mind, 'guess', 'never'], camo: [B.camo, 'skilled', 'never'] };
+  for (const [name, [body, kind, want]] of Object.entries(nrows)) for (const f of fps) {
+    let wins = 0, falls = 0; const times = [];
+    for (let i = 0; i < tries * 2; i++) {
+      const res = play(E, { body, start: [I.x1 + 0.4, TOP + 1, I.z0 + 1.5 + (i % 4) * 2], yaw: -Math.PI / 2, phase: 0, fps: f, secs: 40,
+        brain: (E2, tr, t, st) => { if (st.s0 == null) { st.s0 = 1; const B0 = tr.sneaksense.bridges.find(q => q.b.nest); tr.sneaksense.lay(B0, i * 7 + 1); } return nestBrain(kind, i)(E2, tr, t, st); },
+        won: (E2, tr) => { falls += 0; return tr.sneaksense.echoFound; } });
+      if (res.won) { wins++; times.push(res.t); }
+    }
+    out[`lost.${name}@${f}`] = { wins, of: tries * 2, times: times.join(' ') };
+    if (want === 'always' && wins < tries * 2) problems.push(`the Echo Path's lost one: ${name} at ${f} fps found it only ${wins}/${tries * 2}`);
+    if (want === 'never' && wins) problems.push(`the Echo Path's lost one: ${name} at ${f} fps found it ${wins}/${tries * 2}`);
+  }
+  { const tr = new E.W.Trials(E.w); tr.sneaksense.setEchoFound(true); const ok = tr.sneaksense.nook() === null; out['lost.saved'] = ok; if (!ok) problems.push('the Echo Path: a run with the saved key still has its lost one'); }
   return { problems, out };
 }
 
@@ -1607,9 +1642,14 @@ export function grumpBrain({ ids, stand = 2.2, after, kind = 'skilled' }, i = 0)
     const Q = ids.map(id => R.grumps.find(q => q.g.id === id)).find(q => q.state === 'block');
     if (!Q) { st.i2 ??= 0; while (st.i2 < after.length - 1 && Math.hypot(after[st.i2][0] - p.pos.x, after[st.i2][1] - p.pos.z) < 0.35) st.i2++; return walkTo(p, after[st.i2][0], after[st.i2][1], 0.2) ?? {}; }
     const g = Q.g, fx = -Math.sin(g.yaw), fz = -Math.cos(g.yaw), sx = g.x + fx * stand, sz = g.z + fz * stand;
-    const k = walkTo(p, sx, sz, 0.3);
+    const k = walkTo(p, sx, sz, kind === 'fidget' && g.lamb ? 0.9 : 0.3);
     if (k) return k;
     p.lookAt({ x: g.x, y: CH.headY(g), z: g.z });
+    if (kind === 'fidget' && g.lamb) { // (B3: charms like the skilled one, but shuffles about while it waits: the shy lamb never peeks)
+      const on = R.onYou(Q); if (on) st.onSince ??= R.t; else st.onSince = null;
+      if (on && !Q.charmed && R.t - st.onSince >= 0.15) tr.charm.use(p, p.be?.abilities ?? []);
+      return Math.floor(t / 0.4) % 2 ? { KeyA: true } : { KeyD: true };
+    }
     const press = () => tr.charm.use(p, p.be?.abilities ?? []) || tr.charm.why(p.eyePos, p.forward, p.be?.abilities ?? []);
     const on = R.onYou(Q), ph = Q.ph;
     if (on) st.onSince ??= R.t; else st.onSince = null;
@@ -1673,6 +1713,26 @@ export async function runCharm({ fps = [60, 20], tries = 6 } = {}) {
     if (want === 'always' && wins < tries) problems.push(`the Goat Lane: ${name} at ${f} fps got through only ${wins}/${tries}`);
     if (want === 'never' && wins) problems.push(`the Goat Lane: ${name} at ${f} fps got through ${wins}/${tries}`);
   }
+  // B3, the ending: the shy lamb behind the Scribble's gate (the lane's 4th). Freed = the gate open for good; a fidget (charms on time but
+  // shuffles while it waits) never; a new run with the saved key has it gone and the gate open; far away it never comes back
+  for (const f of fps) {
+    let freed = 0, fid = 0;
+    for (let i = 0; i < tries; i++) {
+      const r1 = play(E, { body: B.cozy, start: [E.CH.LANE.x1 + 4.5, L.g + 1, E.CH.LANE.z + 0.5], yaw: Math.PI / 2, phase: 0, fps: f, secs: 150, brain: grumpBrain({ ids, after, kind: 'skilled' }, i), won: (E2, tr) => tr.charm.freed });
+      if (r1.won) freed++;
+      const r2 = play(E, { body: B.cozy, start: [E.CH.LANE.x1 + 4.5, L.g + 1, E.CH.LANE.z + 0.5], yaw: Math.PI / 2, phase: 0, fps: f, secs: 150, brain: grumpBrain({ ids, after, kind: 'fidget' }, i), won: (E2, tr) => tr.charm.freed });
+      if (r2.won) fid++;
+    }
+    out[`lamb.skilled@${f}`] = `${freed}/${tries}`; out[`lamb.fidget@${f}`] = `${fid}/${tries}`;
+    if (freed < tries) problems.push(`the Goat Lane's lamb: skilled at ${f} fps freed it only ${freed}/${tries}`);
+    if (fid) problems.push(`the Goat Lane's lamb: a fidget at ${f} fps freed it ${fid}/${tries}`);
+  }
+  { const tr = new E.W.Trials(E.w); tr.charm.setFreed(true); const lamb = tr.charm.grumps.find(q => q.g.lamb), p = E.player; tr.cells?.flush?.();
+    const gateOpen = () => lamb.g.cells.every(([x, y, z]) => !E.w.get(x, y, z));
+    p.pos.set(E.CH.LANE.x1 + 40, L.g + 1, E.CH.LANE.z); for (let k = 0; k < 120; k++) tr.step(p, 1 / 60);
+    const ok = lamb.state === 'free' && gateOpen() && !tr.charm.aimedRay({ x: lamb.g.x + 2, y: L.g + 2, z: lamb.g.z }, { x: -1, y: 0, z: 0 }, ['charm']);
+    out['lamb.saved'] = ok; if (!ok) problems.push('the Goat Lane\'s lamb: a run with the saved key still has it caged');
+    tr.charm.setFreed(false); E.w.charm && lamb.g.cells.forEach(([x, y, z]) => E.w.setLive(x, y, z, E.CH.PROP)); }
   return { problems, out };
 }
 
