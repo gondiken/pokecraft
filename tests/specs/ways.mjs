@@ -130,10 +130,14 @@
 //           blows the fire out), the model player's Burn! through each gap frees it (saved at once), it rides Mossback's shell, the ferry
 //           to the Marsh Landing, a reload (still well), the landing's glow home (mossback-*.png in plans/chapter3/heal/)
 //   giantendipad: the same on an emulated iPad with taps (why, Swap, the round button through the gaps; mossback-ipad.png)
-//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|heal|healipad|burrow|burrowipad|burrowend|burrowendipad|giant|marsh|healipad2|giantend|giantendipad|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
+//   healend: (B4, overnight 2026-12-05/06) the Sunflower Steps' ending with real keys: mashing E at Budling = flicked off; from its side of the
+//           swaying last head, E while its ball glows = free (saved at once, celebrated, not in the team), the sunflowers bloom for good
+//           (Blazehound rides one up), a reload: still bloomed, Budling at Inkpot Camp (sunend-*.png in plans/chapter3/grow-heal/)
+//   healendipad: the same on an emulated iPad, a tap on the round button while the ball glows (sunend-ipad*.png)
+//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|heal|healipad|healend|healendipad|burrow|burrowipad|burrowend|burrowendipad|giant|marsh|healipad2|giantend|giantendipad|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
 import path from 'node:path';
 import { devices } from 'playwright';
-import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
+import { ROOT, openGame, newGame, waitFor, continueGame } from '../helpers.mjs'; // (continueGame: B4's healend reload)
 import { intoWobble } from './wobble.mjs';
 import { shiftOf } from '../../src/practicebook.js';
 // overnight 2026-12-05: the ability places moved into the Practice Book; a spot written for a place's old position moves with it
@@ -1192,6 +1196,124 @@ export default async function ({ browser, base, t }) {
       await page.keyboard.press('Digit2'); await frames(page, 3);
     }
     t.ok(!page.errors.length, `${tag}heal: no page errors (${page.errors.join('; ')})`);
+    await page.context().close();
+  }
+
+  // B4 (overnight 2026-12-05/06): the Sunflower Steps' ending. Budling caught in the Scribble's thorns over the last sunflower; the last head
+  // sways at its top; Heal! from Budling's side of the head while it glows, keeping still = free (saved at once, a celebration), the
+  // sunflowers bloom for good (anyone rides them up), Budling waits at Inkpot Camp after a reload. healend: real keys (E, W, Space through the
+  // game's loop); healendipad: an emulated iPad, the round action button tapped as the ball glows.
+  if (want('healend') || want('healendipad')) for (const dev of [want('healend') && null, want('healendipad') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
+    const ipad = !!dev, tag = ipad ? 'iPad: ' : '';
+    const fs = await import('node:fs'), DIR = path.join(ROOT, 'plans', 'chapter3', 'grow-heal'); fs.mkdirSync(DIR, { recursive: true });
+    let page = null;
+    const snap = async name => { await page.screenshot({ path: path.join(DIR, name), timeout: 180000 }); console.log(`    screenshot plans/chapter3/grow-heal/${name}`); };
+    page = await openGame(browser, base, { query: '?preview', ...(dev ? { contextOptions: devices[dev] } : {}) });
+    await newGame(page, 0);
+    await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = [S.makeCreature('scalewing', 30), S.makeCreature('blazehound', 30), S.makeCreature('snugbun', 30)]; });
+    await intoWobble(page, { creature: true });
+    await page.evaluate(() => { window.__yay = []; const u = window.pokecraft.ui, c0 = u.celebrate.bind(u); u.celebrate = (a, b, ...x) => { window.__yay.push(a + ' / ' + b); return c0(a, b, ...x); }; });
+    const as = async sp => { for (let k = 0; k < 3 && (await be(page)).species !== sp; k++) await page.keyboard.press(['Digit1', 'Digit2', 'Digit3'][['scalewing', 'blazehound', 'snugbun'].indexOf(sp)]).then(() => frames(page, 3)); };
+    await as('snugbun');
+    const n0 = await page.evaluate(() => window.pokecraft.party.length + (window.pokecraft.box?.length ?? 0));
+    // up the steps with real keys (heal each next head while it glows, hop across), onto the last head, then to Budling's side of it
+    // (W); then `mode`: 'mash' (E every frame from boarding the last head), 'glow' (E when the ball glows, the button saying Heal!), 'side' (stop there: the iPad taps)
+    const climb = mode => page.evaluate(async ([mode]) => {
+      const g = window.pokecraft, p = g.player, R = g.world.trials.growheal, St = R.w.growheal.steps, cz = St.z + 0.5;
+      const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+      const tap = code => { key(code, true); key(code, false); };
+      R.reset(); p.pos.set(R.flowers[0].x + 0.5, St.g + 1, cz); p.vel.set(0, 0, 0);
+      let aimed = false, hop = null, rode = false, flicked = false, pressedGlow = null, drawn = 0, wasLit = true; const flick0 = R.counts.flick ?? 0;
+      return await new Promise(res => {
+        const t0 = performance.now();
+        const go = () => {
+          const seat = R.seat, me = seat?.f.k, L = R.last;
+          for (const c of ['KeyW', 'Space']) if (p.keys[c]) key(c, false);
+          const done = r => { for (const c of ['KeyW', 'Space']) key(c, false); res({ ...r, flicked, pressedGlow, drawn, rode }); };
+          if (R.bloomed) return done({ freed: true });
+          if ((R.counts.flick ?? 0) > flick0) flicked = true;
+          if (performance.now() - t0 > 500000) return done({ timeout: true });
+          if (me == null) {
+            if (hop && R.t - hop.t < 0.9) { p.yaw = Math.atan2(-(hop.x - p.pos.x), 0); key('KeyW', true); }
+            else if (rode) { if (p.onGround && p.pos.y < St.g + 2) return done({ fell: true }); }
+            else { p.lookAt({ x: R.flowers[0].x + 0.5, y: R.flowers[0].low - 0.4, z: cz + 0.6 }); if (aimed && g.touch?.cur?.().act.label === 'Heal!') tap('KeyE'); aimed = true; }
+            return requestAnimationFrame(go);
+          }
+          rode = Math.max(rode || 0, me + 1);
+          const mine = R.flowers[me], next = R.flowers[me + 1], h = R.headOf(mine);
+          if (!next) { // the last head: Budling
+            const ball = { x: L.x + 0.5, y: L.high + 1.25, z: cz + 2.5 };
+            if (mode === 'mash') { p.lookAt(ball); if (g.touch?.cur?.().act.label === 'Heal!') tap('KeyE'); return requestAnimationFrame(go); }
+            if (Math.hypot(seat.off[0], seat.off[1] - 1.0) > 0.15 && !R.cast) { const w = seat.where(); p.yaw = Math.atan2(seat.off[0], seat.off[1] - 1.0); p.pitch = 0; void w; key('KeyW', true); return requestAnimationFrame(go); }
+            p.lookAt(ball);
+            if (g.gymLive.of('part:wobble').info().thornsDrawn > 0) drawn++;
+            if (mode === 'side') { const lit = !R.cast && R.budGlow(), label = g.touch?.cur?.().act.label; if (lit && !wasLit && label === 'Heal!') return done({ side: true, label }); wasLit = lit; return requestAnimationFrame(go); } // (the iPad taps as the glow starts: a tap takes a few slow frames to arrive)
+            if (!R.cast && R.budGlow() && g.touch?.cur?.().act.label === 'Heal!') { pressedGlow = true; tap('KeyE'); }
+            return requestAnimationFrame(go);
+          }
+          if (R.flowerState(next) === 'wilted') {
+            if (R.healGlow(next)) { p.lookAt({ x: next.x + 0.5, y: next.low - 0.4, z: cz }); if (aimed && g.touch?.cur?.().act.label === 'Heal!') tap('KeyE'); aimed = true; }
+            return requestAnimationFrame(go);
+          }
+          aimed = false;
+          p.yaw = Math.atan2(-(next.x + 0.5 - p.pos.x), 0); p.pitch = -0.15;
+          const dh = R.headOf(next) - h;
+          if (dh < 0.8 && dh > -2.5) { key('KeyW', true); key('Space', true); hop = { t: R.t, x: next.x + 0.5 }; }
+          requestAnimationFrame(go);
+        };
+        go();
+      });
+    }, [mode]);
+    if (!ipad) {
+      // mashing E on the last head (from the moment it says Heal!): the thorns flick Snugbun off, it falls; Budling still caught
+      const m = await climb('mash');
+      const mt = await toasts(page), mi = await page.evaluate(() => window.pokecraft.gymLive.of('part:wobble').info().growheal);
+      t.ok(m.flicked && m.fell && !mi.bloomed, `the Sunflower Steps' ending: mashing E at Budling as the last head rises: the thorns flick Snugbun off and it falls (${JSON.stringify(m)}; "${mt}")`);
+      // pictures: Budling grey in its ball of thorns over the last head (from its side), then ringed with gold while a heal now lands
+      await climb('side');
+      await page.evaluate(() => { const p = window.pokecraft.player; p.pitch = 0.1; }); await frames(page, 3); await snap('sunend-ball.png');
+      await poll(page, 'g.world.trials.growheal.budGlow()'); await frames(page, 1); await snap('sunend-glow.png');
+      // the skilled way: to Budling's side of the head, E only while the ball glows, keep still: free
+      const s = await climb('glow');
+      await frames(page, 6);
+      await snap('sunend-free.png');
+      const r = await page.evaluate(() => {
+        const g = window.pokecraft, R = g.world.trials.growheal, saved = JSON.parse(localStorage.getItem('pokecraft-save-v2') || '{}');
+        return { bloomed: R.bloomed, key: g.beaten.includes('pw:wobble:budling'), saved: (saved.beaten || []).includes('pw:wobble:budling'), yay: window.__yay.join(' | '), n: g.party.length + (g.box?.length ?? 0), place: g.world.needPlaces.some(q => q.id === 'sunsteps') };
+      });
+      t.ok(s.freed && s.pressedGlow && s.drawn > 0 && r.bloomed && r.key && r.saved && /Budling is free/.test(r.yay) && r.n === n0 && !r.place, `Budling: from its side of the swaying head, E while its ball glows, keeping still: free (${JSON.stringify(s)}), saved at once (${r.saved}), "${r.yay}", it does not join the team (${r.n} creatures), the need place gone (${!r.place})`);
+    } else {
+      const s = await climb('side');
+      const glow = s.side, a = s.label;
+      await page.tap('#btn-act', { force: true });
+      const freed = await poll(page, 'g.world.trials.growheal.bloomed || !g.world.trials.growheal.seat && "off the flower"');
+      await frames(page, 4); await snap('sunend-ipad.png');
+      const yay = await page.evaluate(() => window.pokecraft.ui.celebrate && window.__yay.join(' | '));
+      t.ok(s.side && glow && a === 'Heal!' && freed === true && /Budling is free/.test(yay), `${tag}on Budling's side of the last head the round button says "${a}"; a tap while the ball glows frees it (${freed}; "${yay}"; ${JSON.stringify(s)}; "${await toasts(page)}")`);
+    }
+    // the lasting change: the sunflowers bloom for good: no wilted head, each goes up and down by itself; Blazehound (no Heal) rides one up
+    await as('blazehound');
+    const bl = await page.evaluate(async () => {
+      const g = window.pokecraft, p = g.player, R = g.world.trials.growheal, St = R.w.growheal.steps, cz = St.z + 0.5, f = R.flowers[0], B = await import('/src/growheal.js');
+      p.carry = null; R.seat = null; R.bloomOff = R.ct - (B.bloomPeriod(f) - 0.8); // (the first head resting at the bottom, about to rise)
+      p.pos.set(f.x + 0.5, St.g + 1, cz); p.vel.set(0, 0, 0); p.yaw = Math.PI / 2; p.pitch = -0.3;
+      return await new Promise(res => { const t0 = R.t; const go = () => { if (R.seat && R.headOf(f) > f.high - 0.5) return res({ riding: true, y: +p.pos.y.toFixed(1), states: R.flowers.map(q => R.flowerState(q)) }); if (R.t - t0 > 12) return res({ riding: !!R.seat, y: p.pos.y, states: R.flowers.map(q => R.flowerState(q)) }); requestAnimationFrame(go); }; go(); });
+    });
+    await page.evaluate(() => { const p = window.pokecraft.player; p.pitch = -0.25; p.yaw = -Math.PI / 2; }); await frames(page, 3);
+    await snap(ipad ? 'sunend-ipad-bloom.png' : 'sunend-bloom.png');
+    t.ok(bl.riding && bl.y >= 24 && !bl.states.includes('wilted'), `${tag}the sunflowers bloom for good: none wilted (${bl.states}); Blazehound, without Heal, rides the first head up to ${bl.y}`);
+    // a reload: still bloomed; Budling waits at Inkpot Camp and says its line
+    await page.evaluate(() => { const g = window.pokecraft; g.player.carry = null; g.world.trials.growheal.seat = null; g.save(true); });
+    await page.reload();
+    await waitFor(page, () => !!window.pokecraft, null, 60000);
+    await continueGame(page);
+    const back = await poll(page, 'g.place === "wobble" && g.world.trials?.growheal?.bloomed');
+    await page.evaluate(async () => { const g = window.pokecraft, { CAMP } = await import('/src/wobbleland.js'); window.__toasts = []; const t0 = g.ui.toast.bind(g.ui); g.ui.toast = (m, ...x) => { window.__toasts.push(String(m)); return t0(m, ...x); }; g.player.pos.set(CAMP.x - 11.5, 11.2, CAMP.z - 3.5); g.player.yaw = 0; g.player.pitch = -0.25; });
+    const camp = await poll(page, '(g.gymLive.of("part:wobble").info().campFriends || []).includes("sunflower") && window.__toasts.some(m => /Budling:/.test(m))');
+    await page.evaluate(async () => { const g = window.pokecraft, { CAMP } = await import('/src/wobbleland.js'); g.player.pos.set(CAMP.x - 11, 11.5, CAMP.z - 6.5); g.player.yaw = 0; g.player.pitch = -0.3; });
+    await frames(page, 4); await snap(ipad ? 'sunend-ipad-camp.png' : 'sunend-camp.png');
+    t.ok(back && camp, `${tag}after a reload the sunflowers still bloom (${!!back}); Budling waits at Inkpot Camp and says its line (${!!camp})`);
+    t.ok(!page.errors.length, `${tag}healend: no page errors (${page.errors.join('; ')})`);
     await page.context().close();
   }
 
