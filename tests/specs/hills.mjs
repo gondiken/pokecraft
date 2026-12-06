@@ -96,6 +96,9 @@ export default async function ({ browser, base, t }) {
       await page.evaluate(() => window.pokecraft.being.setMe(false));
     }
     if (want('real')) {
+      // (the look part's views stand in valley A and on the plateau, which really does those steps: start the journey fresh)
+      await page.evaluate(() => { const g = window.pokecraft; g.beaten = g.beaten.filter(k => !k.startsWith('pw:wobble:hills:')); g.world.hills.run.keys(g.beaten); window.__toasts = []; });
+      await frames(page, 3);
       const look = (x, y, z) => page.evaluate(([x, y, z]) => window.pokecraft.player.lookAt({ x, y, z }), [x, y, z]);
       const run = () => page.evaluate(() => window.pokecraft.world.hills.run.info());
       const keys = () => page.evaluate(() => window.pokecraft.beaten.filter(k => k.startsWith('pw:wobble:hills:')).sort());

@@ -81,8 +81,8 @@ export default async function ({ browser, base, t }) {
       const g = window.pokecraft, L = await import('/src/wobbleland.js'), w = g.world, G = L.GATES.find(q => q.id === 'camp'), gy = w.ground[G.x + G.z * w.W];
       window.__toasts = []; const t0 = g.ui.toast.bind(g.ui); g.ui.toast = (m, ...a) => { window.__toasts.push(String(m)); return t0(m, ...a); };
       let fence = 0; for (let x = G.x - 22; x <= G.x + 22; x++) if (Math.abs(x - G.x) > G.half) fence += w.get(x, w.ground[x + G.z * w.W] + 1, G.z) ? 1 : 0;
-      return { W: w.W, D: w.D, paper: w.get(300, L.BASE, 290) === (await import('/src/blocks.js')).B.DO_PAPER, gateOpen: [-2, -1, 0, 1, 2].every(k => !w.get(G.x + k, gy + 1, G.z) && !w.get(G.x + k, gy + 2, G.z)), arch: !!w.get(G.x, gy + 7, G.z), fence,
-        lab: g.wobbleLook.colourAt(100, 260), downs: g.wobbleLook.colourAt(100, 60), blank: g.wobbleLook.colourAt(300, 290), nav: g.nav.rows().some(r => r.dest.id === 'wobbleLab'), zone: w.realm.zoneNames.wobbleLab };
+      return { W: w.W, D: w.D, paper: w.get(300, L.BASE, 60) === (await import('/src/blocks.js')).B.DO_PAPER, gateOpen: [-2, -1, 0, 1, 2].every(k => !w.get(G.x + k, gy + 1, G.z) && !w.get(G.x + k, gy + 2, G.z)), arch: !!w.get(G.x, gy + 7, G.z), fence,
+        lab: g.wobbleLook.colourAt(100, 260), downs: g.wobbleLook.colourAt(100, 60), blank: g.wobbleLook.colourAt(300, 60), nav: g.nav.rows().some(r => r.dest.id === 'wobbleLab'), zone: w.realm.zoneNames.wobbleLab };
     });
     const res = await page.evaluate(async () => { const { Resolution } = await import('/src/resolution.js'); const r = new Resolution(); r.setHeavy(true, true); const a = r.ratio(2, true); for (let i = 0; i < 120; i++) r.tick(1 / 20, 2, true); const b = r.ratio(2, true); for (let i = 0; i < 2000; i++) r.tick(1 / 60, 2, true); return { game: window.pokecraft.resolution.info(), start: a, slow: b, fast: r.ratio(2, true) }; });
     t.ok(res.game.heavy && res.game.full && res.start === 1.5 && res.slow < 1.5 && res.fast === 1.5, `Wobbleland's pixels: the old ratio on an iPad (1.5), fewer only while it is slow, back when fast (${JSON.stringify(res)})`);
@@ -122,15 +122,15 @@ export default async function ({ browser, base, t }) {
     const tag = dev ? 'iPad: ' : '';
     // every region is open from the start (owner 2026-11-11): the lake's tangles are in "Where to go" before any meadow patch is won,
     // and nothing stands between the meadow and the lake
-    const open0 = await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'); let wall = 0; for (let y = L.BASE + 2; y < 30; y++) for (const x of [60, 61]) if (g.world.get(x, y, 180) !== 0) wall++; return { rows: g.nav.rows().filter(x => x.dest.id.startsWith('wobble:')).map(x => x.dest.id), wall }; });
+    const open0 = await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'); let wall = 0; for (let y = L.BASE + 2; y < 30; y++) for (const x of [60, 61]) if (g.world.get(x, y, 180) !== 0) wall++; return { rows: g.nav.rows().filter(x => x.dest.id.startsWith('wobble:') && +x.dest.id.slice(7) < 21).map(x => x.dest.id), wall }; });
     t.ok(open0.rows.includes('wobble:7') && open0.rows.includes('wobble:1') && !open0.rows.includes('wobble:11') && !open0.wall, `${tag}Slippy Lake is open from the start: its patches are listed with the meadow's, no wall between them (${JSON.stringify(open0)})`);
     await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'); for (const id of [1, 2, 3, 4, 5, 6, 14, 15, 16, 17, 18, 19, 20]) g.beaten.push(L.patchKey(id)); }); // (the meadow's and Glowcap Caves': only the lake is left)
     // on the lake's shore: the meter is the lake's, the arrow and the rows lead to its patches, the far ones are drawn
     await page.evaluate(() => { const g = window.pokecraft; g.player.pos.set(58.5, 11, 100.5); g.player.vel.set(0, 0, 0); g.player.yaw = Math.PI / 2; g.player.pitch = -0.12; });
     await frames(page, 6);
     await waitFor(page, () => /Slippy Lake/.test(document.getElementById('score-chip')?.textContent || '') && /Tangle/.test(document.querySelector('#guide')?.textContent || ''), null, 30000).catch(() => {});
-    await waitFor(page, () => window.pokecraft.scribble.farInfo().length === 5 && window.pokecraft.scribble.info().patch >= 7, null, 60000).catch(() => {});
-    const loop = await page.evaluate(() => ({ chip: document.getElementById('score-chip')?.textContent, guide: document.querySelector('#guide')?.textContent, rows: window.pokecraft.nav.rows().filter(x => x.dest.id.startsWith('wobble:')).map(x => x.dest.id).join(), live: window.pokecraft.scribble.info().patch, far: window.pokecraft.scribble.farInfo().join() }));
+    await waitFor(page, () => window.pokecraft.scribble.farInfo().filter(id => id < 21).length === 5 && window.pokecraft.scribble.info().patch >= 7, null, 60000).catch(() => {});
+    const loop = await page.evaluate(() => ({ chip: document.getElementById('score-chip')?.textContent, guide: document.querySelector('#guide')?.textContent, rows: window.pokecraft.nav.rows().filter(x => x.dest.id.startsWith('wobble:') && +x.dest.id.slice(7) < 21).map(x => x.dest.id).join(), live: window.pokecraft.scribble.info().patch, far: window.pokecraft.scribble.farInfo().filter(id => id < 21).join() }));
     t.ok(/Slippy Lake 0 \/ 7/.test(loop.chip) && /Tangle/.test(loop.guide) && loop.rows === 'wobble:7,wobble:8,wobble:9,wobble:10,wobble:12,wobble:13' && loop.far.split(',').length === 5, `${tag}on the shore: the chip is the lake's, the arrow points at a lake patch, "Where to go" lists its six tangles (the knot last), the five not live are drawn from afar (${JSON.stringify(loop)})`);
     if (!dev) await shot(page, 'wobble-lake.png');
     // walk onto the ice and let go: you glide on, leaving skid marks
@@ -196,7 +196,7 @@ export default async function ({ browser, base, t }) {
     await page.evaluate(() => [...document.querySelectorAll('#title-buttons button')].find(b => /Continue/.test(b.textContent))?.click());
     await placeIs(page, 'wobble');
     await frames(page, 8);
-    const re = await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'); return { rows: g.nav.rows().filter(x => x.dest.id.startsWith('wobble:')).map(x => x.dest.id).join() }; });
+    const re = await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'); return { rows: g.nav.rows().filter(x => x.dest.id.startsWith('wobble:') && +x.dest.id.slice(7) < 21).map(x => x.dest.id).join() }; });
     t.ok(re.rows === 'wobble:8,wobble:9,wobble:10,wobble:12,wobble:13', `after a reload lake patch 7 stays clear (${JSON.stringify(re)})`);
     // the lake's knot: Blizzbear, an Ice Grumble; clearing it colours the whole lake
     await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'); for (const id of [8, 9, 10, 12, 13]) g.beaten.push(L.patchKey(id)); const q = L.patchOf(11); g.player.pos.set(q.x + 0.5, L.LAKE.y + 1, q.z + 9.5); g.player.vel.set(0, 0, 0); g.player.yaw = 0; g.player.pitch = -0.1; });
@@ -212,7 +212,7 @@ export default async function ({ browser, base, t }) {
     await page.evaluate(() => { const F = window.pokecraft.scribble.fightOf(); for (const x of F.foes) { x.openT = 1; F.hit(F.you, x, 99999, 'normal'); } });
     await waitFor(page, () => window.pokecraft.beaten.includes('pw:wobble:patch11') && !window.pokecraft.scribble.fighting, null, 90000).catch(() => {});
     await waitFor(page, () => !window.pokecraft.wobbleLook.info().floods, null, 30000).catch(() => {});
-    const done = await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'), w = g.world; return { lake: g.wobbleLook.colourAt(20, 160), north: g.wobbleLook.colourAt(20, 90), rows: g.nav.rows().filter(x => x.dest.id.startsWith('wobble:')).length, chip: document.getElementById('score-chip')?.textContent }; });
+    const done = await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'), w = g.world; return { lake: g.wobbleLook.colourAt(20, 160), north: g.wobbleLook.colourAt(20, 90), rows: g.nav.rows().filter(x => x.dest.id.startsWith('wobble:') && +x.dest.id.slice(7) < 21).length, chip: document.getElementById('score-chip')?.textContent }; });
     t.ok(done.lake === 1 && done.north === 1 && !done.rows && /Slippy Lake 7 \/ 7/.test(done.chip), `the lake's knot cleared: the whole lake in colour, nothing left to fight (${JSON.stringify(done)})`);
     await page.evaluate(() => { const g = window.pokecraft; g.player.pos.set(30.5, 26, 222.5); g.player.vel.set(0, 0, 0); g.player.yaw = 0; g.player.pitch = -0.35; g.player.flyHold = true; });
     await frames(page, 3);
@@ -245,7 +245,7 @@ export default async function ({ browser, base, t }) {
     await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = [S.makeCreature('owlucid', 30), S.makeCreature('tidalord', 30), S.makeCreature('blazehound', 30)]; });
     await intoWobble(page);
     const tag = dev ? 'iPad: ' : '';
-    const rows0 = await page.evaluate(() => window.pokecraft.nav.rows().filter(x => x.dest.id.startsWith('wobble:')).map(x => x.dest.id));
+    const rows0 = await page.evaluate(() => window.pokecraft.nav.rows().filter(x => x.dest.id.startsWith('wobble:') && +x.dest.id.slice(7) < 21).map(x => x.dest.id));
     t.ok(rows0.includes('wobble:14') && rows0.includes('wobble:19') && !rows0.includes('wobble:20'), `${tag}Glowcap Caves is open from the start: its tangles are in "Where to go", its knot not yet (${rows0.join()})`);
     // walk east from the meadow through a cave mouth (real keys / the joystick): into the cave it gets dark round you
     await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'); for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) g.beaten.push(L.patchKey(id)); g.player.pos.set(158.5, 11, 183.5); g.player.vel.set(0, 0, 0); g.player.yaw = -Math.PI / 2; g.player.pitch = -0.05; });
@@ -338,7 +338,7 @@ export default async function ({ browser, base, t }) {
     await page.evaluate(() => [...document.querySelectorAll('#title-buttons button')].find(b => /Continue/.test(b.textContent))?.click());
     await placeIs(page, 'wobble');
     await frames(page, 8);
-    const re = await page.evaluate(() => window.pokecraft.nav.rows().filter(x => x.dest.id.startsWith('wobble:')).map(x => x.dest.id).join());
+    const re = await page.evaluate(() => window.pokecraft.nav.rows().filter(x => x.dest.id.startsWith('wobble:') && +x.dest.id.slice(7) < 21).map(x => x.dest.id).join());
     t.ok(re === 'wobble:15,wobble:16,wobble:17,wobble:18,wobble:19', `after a reload patch 14 stays clear (${re})`);
     // the knot: Duskmare, a Ghost Grumble in the dark; clearing it colours the whole cave
     await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'); for (const id of [15, 16, 17, 18, 19]) g.beaten.push(L.patchKey(id)); const q = L.patchOf(20); g.player.pos.set(q.x + 0.5, L.heightAt(q.x, q.z + 9) + 1, q.z + 9.5); g.player.vel.set(0, 0, 0); g.player.yaw = 0; g.player.pitch = -0.1; });
@@ -353,7 +353,7 @@ export default async function ({ browser, base, t }) {
     await page.evaluate(() => { const F = window.pokecraft.scribble.fightOf(); for (const x of F.foes) { x.openT = 1; F.hit(F.you, x, 99999, 'fire'); } });
     await waitFor(page, () => window.pokecraft.beaten.includes('pw:wobble:patch20') && !window.pokecraft.scribble.fighting, null, 90000).catch(() => {});
     await waitFor(page, () => !window.pokecraft.wobbleLook.info().floods, null, 30000).catch(() => {});
-    const done = await page.evaluate(() => ({ cave: window.pokecraft.wobbleLook.colourAt(200, 150), rows: window.pokecraft.nav.rows().filter(x => x.dest.id.startsWith('wobble:')).length, chip: document.getElementById('score-chip')?.textContent }));
+    const done = await page.evaluate(() => ({ cave: window.pokecraft.wobbleLook.colourAt(200, 150), rows: window.pokecraft.nav.rows().filter(x => x.dest.id.startsWith('wobble:') && +x.dest.id.slice(7) < 21).length, chip: document.getElementById('score-chip')?.textContent }));
     t.ok(done.cave === 1 && !done.rows && /Glowcap Caves 7 \/ 7/.test(done.chip), `Glowcap Caves' knot cleared: the whole cave in colour (still dark inside the cave), nothing left to fight (${JSON.stringify(done)})`);
     await page.evaluate(() => { const g = window.pokecraft; g.player.pos.set(188.5, 3, 160.5); g.player.vel.set(0, 0, 0); g.player.yaw = 0; g.player.pitch = 0.05; });
     await frames(page, 6);
@@ -605,11 +605,11 @@ export default async function ({ browser, base, t }) {
       const g = window.pokecraft, L = await import('/src/wobbleland.js');
       const ctx = () => g.creatures.context?.() ?? { after: id => false };
       const names = () => g.creatures.table('wobble').filter(e => !e[3] || ctx().after?.(e[3])).map(e => e[0]);
-      const before = { chip: document.getElementById('score-chip')?.textContent, rows: g.nav.rows().filter(x => x.dest.id.startsWith('wobble:')).map(x => x.dest.id), guide: document.querySelector('#guide')?.textContent || '',
+      const before = { chip: document.getElementById('score-chip')?.textContent, rows: g.nav.rows().filter(x => x.dest.id.startsWith('wobble:') && +x.dest.id.slice(7) < 21).map(x => x.dest.id), guide: document.querySelector('#guide')?.textContent || '',
         people: g.npcs.list.filter(n => n.kind === 'healer' || /Wizard/.test(n.name)).map(n => n.name), freed: names() };
       for (const id of [1, 2, 3, 4, 5]) g.beaten.push(L.patchKey(id));
       await new Promise(res => setTimeout(res, 1500));
-      const after = { chip: document.getElementById('score-chip')?.textContent, rows: g.nav.rows().filter(x => x.dest.id.startsWith('wobble:')).map(x => x.dest.id), freed: names(), line: L.wizardLine(1, 6) };
+      const after = { chip: document.getElementById('score-chip')?.textContent, rows: g.nav.rows().filter(x => x.dest.id.startsWith('wobble:') && +x.dest.id.slice(7) < 21).map(x => x.dest.id), freed: names(), line: L.wizardLine(1, 6) };
       return { before, after };
     });
     t.ok(/Puddle Meadow 0 \/ 6/.test(r.before.chip) && /Puddle Meadow 5 \/ 6/.test(r.after.chip), `the meter chip counts the region's patches (${r.before.chip} -> ${r.after.chip})`);
@@ -678,7 +678,7 @@ export default async function ({ browser, base, t }) {
     await waitFor(page, () => window.pokecraft.scribble.info().phase === 'off' || (!window.pokecraft.scribble.fighting && window.pokecraft.scribble.info().phase !== 'exit'), null, 90000).catch(() => {});
     await waitFor(page, () => !window.pokecraft.wobbleLook.info().floods, null, 30000).catch(() => {});
     await frames(page, 6);
-    const done = await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'), w = g.world; return { key: g.beaten.includes(L.patchKey(6)), chip: document.getElementById('score-chip')?.textContent, far: g.wobbleLook.colourAt(156, 216), lake: g.wobbleLook.colourAt(20, 160), rows: g.nav.rows().filter(x => x.dest.id.startsWith('wobble:')).map(x => x.dest.id).join() }; });
+    const done = await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'), w = g.world; return { key: g.beaten.includes(L.patchKey(6)), chip: document.getElementById('score-chip')?.textContent, far: g.wobbleLook.colourAt(156, 216), lake: g.wobbleLook.colourAt(20, 160), rows: g.nav.rows().filter(x => x.dest.id.startsWith('wobble:') && +x.dest.id.slice(7) < 21).map(x => x.dest.id).join() }; });
     t.ok(done.key && /6 \/ 6/.test(done.chip) && done.far === 1 && done.lake === 0 && !/wobble:[1-6]\b/.test(done.rows), `the knot cleared: the whole meadow is in colour, the lake still grey, only the lake's patches are left (${JSON.stringify(done)})`);
     await page.evaluate(() => { const g = window.pokecraft; g.player.pos.set(112.5, 18, 160.5); g.player.yaw = 0; g.player.pitch = -0.15; });
     await frames(page, 8);
