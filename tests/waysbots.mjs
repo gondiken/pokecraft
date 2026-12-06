@@ -1481,6 +1481,37 @@ export async function runLift({ fps = [60, 20], tries = 4 } = {}) {
       if (want === 'never' && wins) problems.push(`the Glass Maze: ${name} at ${f} fps got there ${wins}/${tries}`);
     }
   }
+  // B2: Puzzlet's bubble (the ending): from under the cap in the gold cup's cell all the way DOWN the maze to the start cup, waiting at each
+  // shutter (the same players as the stone's: straight / cut / noWait / kid; a bubble that is dropped or bonks floats back up)
+  { const M = L.maze, Sb = L.stones.find(q => q.bubble), cells = [...M.path].reverse(), pts = [[Sb.home.x, Sb.home.y, Sb.home.z], ...cells.map(([i, j]) => { const c = LR.cellMid(i, j, M.g); return [c.x, c.y, c.z]; })];
+    const pair = (a, b, sh) => (a[0] === sh.a[0] && a[1] === sh.a[1] && b[0] === sh.b[0] && b[1] === sh.b[1]) || (a[0] === sh.b[0] && a[1] === sh.b[1] && b[0] === sh.a[0] && b[1] === sh.a[1]);
+    const waits = M.shutters.map((sh, k) => ({ at: 1 + cells.findIndex((c, n) => n > 0 && pair(cells[n - 1], c, sh)), go: (T, wide) => { for (let s = wide ? -0.1 : 0.1; s <= (wide ? 1.0 : 0.85); s += 0.05) if (LR.shutterOpen(k, T + s) < 1) return false; return true; } }));
+    const stand = [Sb.home.x - 1.5, M.z + 6.5]; // (close under it: the bubble is high up; from there the whole maze is within reach)
+    const rows = {
+      skilled: [B.lifter, 'skilled', 'always'], alien: [B.alien, 'skilled', 'always'], kid: [B.lifter, 'kid', 'mostly'],
+      straight: [B.lifter, 'straight', 'never'], cut: [B.lifter, 'cut', 'never'], noWait: [B.lifter, 'noWait', 'any'],
+      timer: [B.timer, 'skilled', 'never'], flier: [B.flier, 'skilled', 'never'], climber: [B.climber, 'skilled', 'never'], onFoot: [null, 'skilled', 'never'],
+    };
+    for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
+      let wins = 0, times = [], bonks = 0;
+      for (let i = 0; i < tries; i++) {
+        const res = play(E, { body, start: [stand[0], M.g + 1, stand[1] + 1], yaw: 0, phase: 0, fps: f, secs: 60,
+          brain: (E2, tr, t, st) => { if (!st.t0) { st.t0 = 1; tr.liftrewind.t = i * 0.93; } return stoneBrain({ id: Sb.id, stand, pts, kind, waits })(E2, tr, t, st); },
+          won: (E2, tr) => { bonks = Math.max(bonks, tr.liftrewind.counts.bonk ?? 0); return tr.liftrewind.isFreed('glassmaze'); } });
+        if (res.won) { wins++; times.push(res.t); }
+      }
+      out[`bubble.${name}@${f}`] = { wins, of: tries, times: times.join(' '), bonks };
+      if (want === 'always' && wins < tries) problems.push(`Puzzlet's bubble: ${name} at ${f} fps freed it only ${wins}/${tries}`);
+      if (want === 'mostly' && wins * 2 <= tries) problems.push(`Puzzlet's bubble: ${name} at ${f} fps freed it only ${wins}/${tries}`);
+      if (want === 'never' && wins) problems.push(`Puzzlet's bubble: ${name} at ${f} fps freed it ${wins}/${tries}`);
+    }
+    // saved over a reload: a run told it was freed (from the save) has no bubble to lift, and keeps it so after a reset
+    const tr = new E.W.Trials(E.w), Rr = tr.liftrewind;
+    Rr.setFreed('glassmaze', true); Rr.reset();
+    const S2 = Rr.stones.find(q => q.s.bubble), eye = { x: S2.s.home.x, y: S2.s.home.y - 2, z: S2.s.home.z + 4 }, d = { x: 0, y: 2, z: -4 }, Ld = Math.hypot(2, 4); d.y /= Ld; d.z /= Ld;
+    const ok = S2.state === 'free' && Rr.aimedRay(eye, d, ['lift'])?.kind !== 'lift';
+    out['bubble.reload'] = ok; if (!ok) problems.push('Puzzlet: a freed bubble (from the save) can still be lifted');
+  }
   return { problems, out };
 }
 
@@ -1541,6 +1572,31 @@ export async function runRewind({ fps = [60, 20], tries = 6 } = {}) {
     if (want === 'always' && wins < tries) problems.push(`the Clock Bridge: ${name} at ${f} fps got across only ${wins}/${tries}`);
     if (want === 'never' && wins) problems.push(`the Clock Bridge: ${name} at ${f} fps got across ${wins}/${tries}`);
   }
+  // B2: Ringaling (the ending): turned back from the last plank, the plank holding for it
+  const ringRows = {
+    ring: [B.timer, 'ring', 'always'], ring2: [B.time2, 'ring', 'always'], ringkid: [B.timer, 'ringkid', 'any'], // (as the bridge's own kid row: each try 0.04 s later, so 0.35-0.43 s late wins, later falls on the bridge itself)
+    rush: [B.timer, 'rush', 'any'], islet: [B.timer, 'islet', 'never'], walk: [B.timer, 'walk', 'never'], careless: [B.timer, 'careless', 'never'],
+    lifter: [B.lifter, 'ring', 'never'], sprinter: [B.sprinter, 'sprint', 'never'], onFoot: [null, 'ring', 'never'],
+  };
+  for (const [name, [body, kind, want]] of Object.entries(ringRows)) for (const f of fps) {
+    let wins = 0, times = [], falls = 0;
+    for (let i = 0; i < tries; i++) {
+      const res = play(E, { body, start: [R.back[0], TOP + 1, R.back[1] + 0.3], yaw: 0, phase: 0, fps: f, secs: 45, brain: bridgeBrain(kind, i),
+        won: (E2, tr) => tr.liftrewind.ring?.state === 'free', lost: (E2, tr) => { falls = Math.max(falls, tr.liftrewind.counts.puffed ?? 0); return (tr.liftrewind.counts.puffed ?? 0) >= 5; } });
+      if (res.won) { wins++; times.push(res.t); }
+    }
+    out[`ring.${name}@${f}`] = { wins, of: tries, times: times.join(' '), falls };
+    if (want === 'always' && wins < tries) problems.push(`Ringaling: ${name} at ${f} fps freed it only ${wins}/${tries}`);
+    if (want === 'mostly' && wins * 2 <= tries) problems.push(`Ringaling: ${name} at ${f} fps freed it only ${wins}/${tries}`);
+    if (want === 'never' && wins) problems.push(`Ringaling: ${name} at ${f} fps freed it ${wins}/${tries}`);
+  }
+  // saved over a reload: a run told it was freed (from the save) offers nothing at Ringaling, and a new run on the same world keeps it free
+  { const tr = new E.W.Trials(E.w), Rr = tr.liftrewind;
+    Rr.setFreed('clockbridge', true); Rr.reset();
+    const g = Rr.ring, eye = { x: g.x, y: g.y + 2, z: g.z - 1.2 }, d = { x: 0, y: -2, z: 1.2 }, L = Math.hypot(d.y, d.z); d.y /= L; d.z /= L;
+    const ok = g.state === 'free' && !Rr.aimedRay(eye, d, ['rewind']);
+    out['ring.reload'] = ok; if (!ok) problems.push('Ringaling: a freed one (from the save) is still offered');
+  }
   return { problems, out };
 }
 // The Clock Bridge's players. skilled: from the landing turn back every plank the moment it falls (the oldest first), and step onto the
@@ -1548,7 +1604,11 @@ export async function runRewind({ fps = [60, 20], tries = 6 } = {}) {
 // about to go). kid: the same, but it sees a fall 0.35 s late, presses at most every 0.3 s and wants a bigger margin. walk: never rewinds.
 // near: turns back only the plank in front of it and walks on whenever that one is up. burst: rewinds every fall for the first 3.5 s, then
 // just walks. careless: rewinds every fall all the time but walks on without looking at the hands. sprint: runs straight across.
-export function bridgeBrain(kind, i) {
+// B2 (Ringaling, the ending): ring: the skilled player, but it stops on the last plank by Ringaling and turns it back (Rewind! 1.2 s) only
+// when that plank holds for it and the step off; ringkid: the same as a kid (0.35 s late, a bigger margin); rush: turns Ringaling back the
+// moment it is by it, however long the plank holds; islet: crosses like the skilled player, then presses at Ringaling from the islet.
+export function bridgeBrain(kind0, i) {
+  const ringKind = ['ring', 'ringkid', 'rush', 'islet'].includes(kind0), kind = kind0 === 'ringkid' ? 'kid' : ringKind ? 'skilled' : kind0;
   return (E, tr, t, st) => {
     const p = E.player, R = tr.liftrewind, LR = E.LR, BR = LR.BRIDGE, G = R.groups.find(g => g.g.id === BR.id), planks = G.things, cz = (BR.z0 + BR.z1 + 1) / 2;
     const RT = R.bridgeT, RR = R.help.rate(BR.id); // (B2: the bridge's own clock, wayshelp.js; RR: its rate, to turn its seconds into real ones)
@@ -1558,6 +1618,9 @@ export function bridgeBrain(kind, i) {
     st.t0 ??= R.t;
     const since = R.t - st.t0, react = (kind === 'kid' ? 0.35 : 0.1) + 0.04 * i, cool = kind === 'kid' ? 0.3 : 0.15; // (each try a bit slower to react)
     if (kind === 'sprint') { steer(p, BR.islet.x0 + 2, cz); return { KeyW: true, ShiftLeft: true, Space: x > BR.x0 - 0.5 && x < BR.x0 }; }
+    const ring = R.ring, ringOn = ringKind && kind0 !== 'islet' && ring && ring.state !== 'free', last = BR.planks - 1, ringX = (ring?.x ?? 0) + 0.8, ringZ = BR.z1 + 0.68;
+    if (ringKind && ring?.state === 'winding') { p.lookAt(ring); return {}; } // (keep still while it turns back)
+    if (kind0 === 'islet' && x >= BR.islet.x0 && ring?.state === 'frozen') { p.lookAt(ring); if (st.n % 3 === 0) pressLR(E, tr); return {}; }
     // presses
     const doRewind = kind !== 'walk' && !(kind === 'burst' && since > 3.5);
     if (doRewind && R.t - (st.pressed ?? -9) >= cool) {
@@ -1575,6 +1638,19 @@ export function bridgeBrain(kind, i) {
     const offMine = mine ? (BR.x0 + (m + 1) * BR.len + 0.4 - x) / speed : 0;
     const toNext = next >= BR.planks ? 0 : (next === BR.planks - 1 ? BR.x0 + BR.planks * BR.len + 0.5 - x : edge(next) - x) / speed;
     const mineOk = !mine || left(mine) > offMine + margin;
+    const ringNeed = (spot) => (Math.abs(spot - x) + 0.1) / speed + LR.RING.cast + (BR.islet.x0 - 0.2 - ringX) / speed; // (B2: to the spot by Ringaling, turn it back, step back onto the islet)
+    if (ringOn && x >= BR.islet.x0 - 0.2) { // (B2: across without it: wait on the islet, turn the last plank back, step back onto it when it holds)
+      const L4 = planks[last];
+      if (L4.state === 'down' && R.canRewind(L4) && (RT - L4.last) / RR >= react && R.t - (st.pressed ?? -9) >= cool) { p.lookAt(clockMid(L4)); if (pressLR(E, tr)) st.pressed = R.t; return {}; }
+      if (L4.state === 'up' && (kind0 === 'rush' || left(L4) > ringNeed(x) + margin)) { steer(p, ringX, ringZ); return { KeyW: true }; }
+      p.lookAt(clockMid(L4)); return {};
+    }
+    if (ringOn && m === last) { // (B2: on the last plank by Ringaling)
+      if (R.nearRing(p.pos) && Math.abs(x - ringX) < 0.3) {
+        p.lookAt(ring);
+        if (kind0 === 'rush' || left(mine) > ringNeed(x) - (Math.abs(ringX - x) + 0.1) / speed + margin) { pressLR(E, tr); return {}; }
+      } else if (kind0 === 'rush' || left(mine) > ringNeed(x) + margin) { steer(p, ringX, ringZ); return { KeyW: true }; }
+    }
     const nextOk = next >= BR.planks || left(N) > toNext + margin + (next === BR.planks - 1 ? 0 : 0.3);
     if (mineOk && nextOk) { steer(p, next >= BR.planks ? BR.islet.x0 + 2 : edge(next), cz); return { KeyW: true }; }
     const readyIn = next >= BR.planks ? 0 : N.state === 'up' ? 0 : N.state === 'replay' ? (N.end - RT) / RR : N.state === 'down' && R.canRewind(N) ? react + cool + REPLAY : 99; // (when the next one will be there)

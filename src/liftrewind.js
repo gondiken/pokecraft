@@ -57,8 +57,8 @@ export const REWIND = { back: 3, replay: 0.35, reach: 18, near: 6, away: 16 };
 //     `cast` seconds of a golden swirl while you stay there; the last plank must hold that long (its hand keeps running!). Then Ringaling
 //     flies back up onto the islet: free. From the islet or the landing it is too far ("Too far!").
 // Both go to Inkpot Camp (campfriends.js) and wait there by the Wizard; neither joins your team (the Camp fills up; Rubbit already joins).
-export const BUBBLE = { id: 'puzzlet', r: 0.35, out: 0.45 }; // its id among the stones, radius (= a stone's: the same steering), how close to the start cup's middle it pops
-export const RING = { near: 1.6, cast: 1.2, r: 0.55, dx: 2, dz: 1.9, dy: -1.2 }; // reach (2D, at the bridge's height), how long the turning back takes, its aim ball; where: from the last plank's west edge (x), the bridge's south edge (z), the bridge (y)
+export const BUBBLE = { id: 'puzzlet', r: 0.35, out: 0.45, reach: 16 }; // its id among the stones, radius (= a stone's: the same steering), how close to the start cup's middle it pops
+export const RING = { near: 1.6, cast: 1.2, r: 0.55, dx: 1.5, dz: 0.9, dy: -1.2 }; // reach (2D, at the bridge's height), how long the turning back takes, its aim ball; where: from the last plank's west edge (x), the bridge's south edge (z), the bridge (y)
 export const LR_FRIENDS = Object.freeze({ glassmaze: 'pw:wobble:puzzlet', clockbridge: 'pw:wobble:ringaling' });
 addCampFriend({ id: 'glassmaze', key: LR_FRIENDS.glassmaze, species: 'puzzlet', name: 'Puzzlet', spot: [10, 4], line: 'I fit right in here! Thank you for bringing me down.', thanks: 'Out of the maze at last! It waits for you at Inkpot Camp.' });
 addCampFriend({ id: 'clockbridge', key: LR_FRIENDS.clockbridge, species: 'ringaling', name: 'Ringaling', spot: [11, -1], line: 'Ring ring! Time is ticking again. Thank you!', thanks: 'Time ticks again! It waits for you at Inkpot Camp.' });
@@ -327,7 +327,7 @@ export class LiftRewindRun {
     const hits = [];
     for (const S of this.stones) { // (owner 2026-12-05: a float stone is small: aimed at with the aim rule's slack, aimrule.js)
       if (S.state === 'free') continue; // (B2: a popped bubble)
-      const h = aimBall(eye, dir, S.pos, FLOAT.r + 0.15, reach ?? FLOAT.reach);
+      const h = aimBall(eye, dir, S.pos, FLOAT.r + 0.15, reach ?? (S.s.bubble ? BUBBLE.reach : FLOAT.reach)); // (B2: the bubble is high up: a longer reach)
       if (h) hits.push({ kind: 'stone', target: S, t: h.t, off: h.off });
     }
     for (const C of this.clocks) {
@@ -439,7 +439,7 @@ export class LiftRewindRun {
       const dx = S.pos.x - eye.x, dy = S.pos.y - eye.y, dz = S.pos.z - eye.z, d = Math.hypot(dx, dy, dz) || 1;
       const ang = Math.acos(Math.max(-1, Math.min(1, (dx * f.x + dy * f.y + dz * f.z) / d)));
       let tx, ty, tz;
-      if (this.t - S.liftT < FLOAT.upT) { tx = S.pos.x; tz = S.pos.z; ty = S.from + FLOAT.up; } // (it floats up first)
+      if (this.t - S.liftT < FLOAT.upT) { tx = S.pos.x; tz = S.pos.z; ty = S.from + (S.s.bubble ? -FLOAT.up : FLOAT.up); } // (it floats up first; B2: a bubble stuck under the cap comes down off it)
       else {
         const fa = f[S.axis], s = Math.abs(fa) < 1e-6 ? -1 : (S.plane - eye[S.axis]) / fa;
         if (s < 0.5 || s > FLOAT.far) { this.drop('far'); return this.stepStones(p, h, ev); }
