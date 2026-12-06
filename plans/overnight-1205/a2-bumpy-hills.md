@@ -40,14 +40,7 @@ Bumpy Hills is on Wobbleland's new land, south-east of Glowcap Caves (x 224..351
       |          +=========|  |=======================+  z232   [] = the stone    |
       |          |  (22)  CROSSING x290-291    (23)   |                           |
       |          +====== VALLEY A (pit to y 11) ======+  z262                     |
-      |                                  |:| `node tests/hillscheck.mjs`: **ok**. It walks the standing cells (one block up, any drop) as built and again after each step:
-- as built, only the outside can be reached (8,918 cells);
-- after Dig, valley A too (10,829);
-- after Push, valley B (12,810);
-- after Climb, the plateau (22,221);
-- after Zap, the summit (22,830).
-
-Above y 21 the only grippable faces are the Stone Fall's seven columns. Both tops sit over the cloud ceiling, and the massif keeps away from the page's edges.SLIDE tunnel x300 (pockets o)    |
+      |                                  |:| LANDSLIDE tunnel x300 (pockets o)    |
  z279 +----------------------------------|:|---------------------------------------+
       |                         (21)      mouth  (start 300.5, 282.5)            |
  z303 +------------------------------ blank page ----------------------------------+
@@ -109,7 +102,14 @@ The skilled rows win with every team that has the ability (e.g. `skilledRock` di
 
 ## The land (tests/hillscheck.mjs)
 
-LAND
+`node tests/hillscheck.mjs`: **ok**. It walks the standing cells (one block up, any drop) as built and again after each step:
+- as built, only the outside can be reached (8,918 cells);
+- after Dig, valley A too (10,829);
+- after Push, valley B (12,810);
+- after Climb, the plateau (22,221);
+- after Zap, the summit (22,830).
+
+Above y 21 the only grippable faces are the Stone Fall's seven columns. Both tops sit over the cloud ceiling, and the massif keeps away from the page's edges.
 
 ## Perf (`node tests/perf.mjs 1 --realm=wobble`)
 
