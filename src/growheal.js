@@ -40,12 +40,12 @@ export const STEPS = placed('sunsteps', [44, 52], { id: 'sunsteps', z: 52, flowe
 // gardener (the flower on its head opens on sunny days), hangs in a ball of the Scribble's thorny scribble high over the last sunflower:
 // that is why the flowers wilted. While Budling is caught the last head stays up longer at the top (`swings` sways) and sways in the high
 // wind along z, toward Budling's ball and back (`sway` blocks, one sway `period` s). Heal! (only riding the last head, looking at it) takes
-// `cast` s of keeping still, and it lands only if Budling stays within `close` (feet to the ball's middle, across) the WHOLE time: start it
-// as the sway carries you toward it. The ball glows gold exactly while a heal now would land (`budGlow`). Started at any other moment the
+// `cast` s of keeping still, and it lands only if Budling stays within `close` (along the sway, your feet to the ball) the WHOLE time:
+// stand on Budling's side of the head (from its middle it never reaches) and start it as the sway carries you toward it. The ball glows gold exactly while a heal now would land (`budGlow`). Started at any other moment the
 // thorns flick you off the flower (you fall: back to the foot); moving or hopping stops it quietly. Freed = Budling goes to Inkpot Camp
 // (campfriends.js 'sunflower', saved at once) and THE SUNFLOWERS BLOOM FOR GOOD (`setBloomed`): no flower wilts again, each head goes up and
 // down by itself (`BLOOM`), one after the other, so anyone (a non-healer, a friend) rides them up to the pillar.
-export const BUD = { id: 'sunflower', key: 'pw:wobble:budling', species: 'budling', sway: 1.2, period: 3.6, swings: 2, d: 1.9, close: 1.3, cast: 0.7, up: 1.25, flick: [0, 3.5, -4.5] };
+export const BUD = { id: 'sunflower', key: 'pw:wobble:budling', species: 'budling', sway: 1.2, period: 3.6, swings: 2, d: 2.5, close: 1.0, cast: 0.7, up: 1.25, flick: [0, 3.5, -4.5] };
 // the bloomed field: each head goes up (at SUN.rise), stays up `hold`, comes down, rests `rest` at the bottom; the next one `lag` s later
 // (it comes up level with the last one's top about a second into its hold: hop across)
 export const BLOOM = { hold: 3.5, rest: 2.5, lag: 4 };
@@ -203,8 +203,8 @@ export class GrowHealRun {
     if (!S || S.f !== L || this.bloomed || L.healed == null) return 0;
     const ball = budBall(L, STEPS.z), c0 = this.ct - L.healed, r = this.help.rate('sunsteps');
     for (let s = 0; s <= BUD.cast + 1e-9; s += 0.02) {
-      const q = c0 + s * r, y = headAt(L, q), z = STEPS.z + 0.5 + swayAt(L, q) + S.off[1], x = L.x + 0.5 + S.off[0];
-      if (y < L.high - 0.3 || Math.hypot(x - ball.x, z - ball.z) > BUD.close) return s;
+      const q = c0 + s * r, y = headAt(L, q), z = STEPS.z + 0.5 + swayAt(L, q) + S.off[1];
+      if (y < L.high - 0.3 || Math.abs(z - ball.z) > BUD.close) return s; // (along the sway only: from the head's middle it never reaches, go to Budling's side)
     }
     return null;
   }

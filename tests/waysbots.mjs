@@ -929,6 +929,7 @@ export async function runHeal({ fps = [60, 20], tries = 6 } = {}) {
     }
     st.rode = true;
     const mine = R.flowers[me], next = R.flowers[me + 1], h = R.headOf(mine);
+    if (!next && kind.startsWith('bud') && !R.bloomed) return budBrain(kind, i)(E2, tr, t, st); // (B4: Budling's ending)
     if (!next) { st.to = [P.x0 + 1.5, cz]; steer(p, ...st.to); const go = R.flowerState(mine) === 'top' && R.seat.off[0] > 0.9; if (go) { st.hop = t; st.toK = null; } return { KeyW: go || R.seat.off[0] < 0.9, Space: go }; } // the last: to its edge, hop onto the pillar
     const nst = R.flowerState(next);
     if (nst === 'wilted') {
@@ -944,21 +945,92 @@ export async function runHeal({ fps = [60, 20], tries = 6 } = {}) {
     if (fly && h + p.eye >= 26 ? true : dh < 0.8 && dh > -2.5) { st.hop = t; st.to = [next.x + 0.5, cz]; st.toK = next.k; return { KeyW: true, Space: true }; } // hop across
     return {};
   };
+  // B4: Budling's ending, riding the last head. Every kind but budMiddle / budMash / budEager first walks to Budling's side of the head
+  // (off z 0.95). kinds: budGlow (keeps still, Heal! when the ball glows), budMiddle (stays where it landed, as budGlow),
+  // budKid (0.35 s after the glow starts), budMash (presses every
+  // frame on the last head), budEager (presses as soon as it is offered), budTop (presses as the head reaches its top), budFidget (presses
+  // at the glow but keeps walking toward Budling), budPillar (hops to the pillar and mashes from there), budLate (0.7 s after the glow)
+  const budBrain = (kind, i) => (E2, tr, t, st) => {
+    const p = E2.player, R = tr.growheal, L = R.last, ball = GH.budBall(L, S.z), S2 = R.seat;
+    const press = () => { p.lookAt(ball); return pressGH(E2, tr); };
+    st.bud ??= { t0: t };
+    const b = st.bud;
+    if (kind === 'budPillar') { st.to = [P.x0 + 1.5, cz]; steer(p, ...st.to); const go = R.flowerState(L) === 'top' && S2.off[0] > 0.9; if (go) { st.hop = t; st.toK = null; } return { KeyW: go || S2.off[0] < 0.9, Space: go }; }
+    if (!['budMiddle', 'budMash', 'budEager'].includes(kind) && !b.edge) { const w = S2.where(); if (Math.hypot(S2.off[0], S2.off[1] - 1.0) > 0.15) { steer(p, w.x - S2.off[0], w.z - S2.off[1] + 1.0); return { KeyW: true }; } b.edge = true; } // (to Budling's side of the head)
+    p.lookAt(ball);
+    if (kind === 'budMash') { press(); return {}; }
+    if (kind === 'budEager') { if (!b.did) b.did = press(); return {}; }
+    if (kind === 'budTop') { if (!b.did && R.flowerState(L) === 'top') b.did = press(); return {}; }
+    const g = R.budGlow();
+    if (g && b.g0 == null) b.g0 = t;
+    if (!g && !R.cast) b.g0 = null;
+    const lag = kind === 'budKid' ? 0.35 : kind === 'budLate' ? 0.7 : 0;
+    if (!R.cast && b.g0 != null && t - b.g0 >= lag - 1e-9) press();
+    if (kind === 'budFidget' && R.cast) { steer(p, L.x + 0.5, cz + 5); return { KeyW: true }; }
+    return {};
+  };
+  // B4: the bloomed field: anyone rides up (walks onto the first head at the bottom, hops onto the next as it comes up level, onto the pillar)
+  const bloomBrain = () => (E2, tr, t, st) => {
+    const p = E2.player, R = tr.growheal;
+    if (!st.bl) { st.bl = true; R.setBloomed(true); }
+    const me = R.seat?.f.k ?? null;
+    if (me == null) {
+      if (st.hop != null && t - st.hop < 0.9) { steer(p, st.to[0], st.to[1]); const n2 = st.toK != null && R.flowers[st.toK]; return { KeyW: true, Space: !!(p.ride?.kind === 'sky' && n2 && p.pos.y < R.headOf(n2) + 0.25) }; } // (a flier flies up to it)
+      if (st.rodeB) return {};
+      return walkTo(p, fl[0].x + 0.5, cz, 0.25) ?? {};
+    }
+    st.rodeB = true;
+    const mine = R.flowers[me], next = R.flowers[me + 1], h = R.headOf(mine);
+    if (!next) { st.to = [P.x0 + 1.5, cz]; steer(p, ...st.to); const go = R.flowerState(mine) === 'top' && R.seat.off[0] > 0.9; if (go) st.hop = t; return { KeyW: go || R.seat.off[0] < 0.9, Space: go }; }
+    const dh = R.headOf(next) - h, sky = p.ride?.kind === 'sky' && h + p.eye >= 26; steer(p, next.x + 0.5, cz);
+    if (R.seat.off[0] < 0.9) return { KeyW: true }; // (to the edge first)
+    if (R.flowerState(mine) === 'top' && (sky ? dh < -1.9 && dh > -4.1 : dh < 0.5 && dh > -0.6)) { st.hop = t; st.to = [next.x + 0.5, cz]; st.toK = next.k; return { KeyW: true, Space: true }; } // (a flier over the clouds sinks: it goes while the next is a bit below)
+    return {};
+  };
   const rows = {
     skilled: [B.healer, 'skilled', 'always'], food: [B.food, 'skilled', 'always'], pixie: [B.pixie, 'skilled', 'always'], late: [B.healer, 'late', 'any'],
     eager: [B.healer, 'eager', 'never'], top: [B.healer, 'top', 'never'], pixieEager: [B.pixie, 'eager', 'never'],
     glow: [B.healer, 'glow', 'always'], glowLast: [B.healer, 'glowLast', 'always'], glowFood: [B.food, 'glow', 'always'], glowPixie: [B.pixie, 'glow', 'always'], glowPixieLast: [B.pixie, 'glowLast', 'always'],
-    grass: [B.grower, 'skilled', 'always'], climber: [B.parkour, 'nonHealer', 'never'], flier: [B.flier, 'nonHealer', 'never'], sprinter: [B.sprinter, 'nonHealer', 'never'], onFoot: [null, 'nonHealer', 'never'],
+    grass: [B.grower, 'skilled', 'always'], climber: [B.parkour, 'nonHealer', 'never'],
+    // B4: Budling (won = freed)
+    budGlow: [B.healer, 'budGlow', 'always', 'bud'], budGlowFood: [B.food, 'budGlow', 'always', 'bud'], budGlowPixie: [B.pixie, 'budGlow', 'always', 'bud'], budGlowGrass: [B.grower, 'budGlow', 'always', 'bud'],
+    budMiddle: [B.healer, 'budMiddle', 'never', 'bud'], budKid: [B.healer, 'budKid', 'mostly', 'bud'], budLate: [B.healer, 'budLate', 'any', 'bud'],
+    budMash: [B.healer, 'budMash', 'never', 'bud'], budEager: [B.healer, 'budEager', 'never', 'bud'], budTop: [B.healer, 'budTop', 'never', 'bud'],
+    budFidget: [B.healer, 'budFidget', 'never', 'bud'], budPillar: [B.healer, 'budPillar', 'never', 'bud'],
+    // B4: the bloomed field: anyone rides up to the pillar
+    bloomOnFoot: [null, 'bloom', 'always'], bloomFlier: [B.flier, 'bloom', 'always'], bloomClimber: [B.parkour, 'bloom', 'always'], bloomHealer: [B.healer, 'bloom', 'always'], flier: [B.flier, 'nonHealer', 'never'], sprinter: [B.sprinter, 'nonHealer', 'never'], onFoot: [null, 'nonHealer', 'never'],
   };
-  for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
+  const only = process.env.HEAL_ROWS?.split(',');
+  for (const [name, [body, kind, want, goal]] of Object.entries(rows)) for (const f of fps) {
+    if (only && !only.includes(name)) continue;
     let wins = 0, times = [], far = 0;
     for (let i = 0; i < tries; i++) {
-      const res = play(E, { body, start: [fl[0].x + 0.5 - 3, S.g + 1, cz], yaw: -Math.PI / 2, phase: 0, fps: f, secs: 25, brain: stepsBrain(kind, i), won: (E2, tr) => { far = Math.max(far, tr.growheal.seat?.f.k ?? 0); return onPillar(E2); } });
+      const brain = kind === 'bloom' ? bloomBrain() : stepsBrain(kind, i);
+      const res = play(E, { body, start: [fl[0].x + 0.5 - 3, S.g + 1, cz], yaw: -Math.PI / 2, phase: kind === 'bloom' ? i * 2.3 : 0, fps: f, secs: kind === 'bloom' ? 45 : goal ? 30 : 25, brain, won: (E2, tr) => { far = Math.max(far, tr.growheal.seat?.f.k ?? 0); return goal ? tr.growheal.bloomed : onPillar(E2); } });
       if (res.won) { wins++; times.push(res.t); }
     }
     out[`steps.${name}@${f}`] = { wins, of: tries, times: times.join(' '), far };
-    if (want === 'always' && wins < tries) problems.push(`the Sunflower Steps: ${name} at ${f} fps got up only ${wins}/${tries}`);
-    if (want === 'never' && wins) problems.push(`the Sunflower Steps: ${name} at ${f} fps got up ${wins}/${tries}`);
+    if (want === 'always' && wins < tries) problems.push(`the Sunflower Steps: ${name} at ${f} fps ${goal ? 'freed Budling' : 'got up'} only ${wins}/${tries}`);
+    if (want === 'mostly' && wins * 2 < tries) problems.push(`the Sunflower Steps: ${name} at ${f} fps ${goal ? 'freed Budling' : 'got up'} only ${wins}/${tries}`);
+    if (want === 'never' && wins) problems.push(`the Sunflower Steps: ${name} at ${f} fps ${goal ? 'freed Budling' : 'got up'} ${wins}/${tries}`);
+  }
+  { // B4: a reload (the key kept: setBloomed(true)) and "Start this world over" (setBloomed(false)); a flick off is a miss (wayshelp.js)
+    const tr = new E.W.Trials(E.w), R = tr.growheal, P2 = E.w.needPlaces, p = E.player;
+    const had = P2.includes(G.place); R.setBloomed(true);
+    p.carry = null; p.be = { ...B.healer }; p.pos.set(fl[1].x + 0.5, S.g + 1, cz + 3); p.lookAt({ x: fl[1].x + 0.5, y: fl[1].low, z: cz });
+    let wilts = 0; for (let t = 0; t < 30; t += 1 / 60) for (const e of tr.step(p, 1 / 60)) if (e.kind === 'wilted' || e.kind === 'droop') wilts++;
+    const bloomOk = had && !P2.includes(G.place) && !wilts && R.flowers.every(f => R.flowerState(f) !== 'wilted') && !R.aimed(p, ['heal']);
+    R.setBloomed(false);
+    const backOk = P2.includes(G.place) && R.flowers.every(f => R.flowerState(f) === 'wilted') && R.last.swaying;
+    out['steps.bloomReload'] = bloomOk; out['steps.startOver'] = backOk;
+    if (!bloomOk) problems.push(`the Sunflower Steps: bloomed for good went wrong (place ${had}/${P2.includes(G.place)}, ${wilts} wilts)`);
+    if (!backOk) problems.push('the Sunflower Steps: "Start this world over" did not put the wilted flowers and the need place back');
+    const { WAYS_HELP } = await import('../src/wayshelp.js'), was = WAYS_HELP.misses; WAYS_HELP.misses = true;
+    let misses = null;
+    play(E, { body: B.healer, start: [fl[0].x + 0.5 - 3, S.g + 1, cz], yaw: -Math.PI / 2, phase: 0, fps: 60, secs: 30, brain: stepsBrain('budMash', 0), won: (E2, tr2) => { misses = tr2.growheal.help.misses('sunsteps') - WAYS_HELP.start; return misses > 0 && E2.player.onGround; } });
+    WAYS_HELP.misses = was;
+    out['steps.flickMiss'] = misses;
+    if (misses !== 1) problems.push(`the Sunflower Steps: a flick off and the fall should be one miss (${misses})`);
   }
   { // the glow agrees with "a heal now gets you across": every winning heal glowed, every naive one did not
     const bad = glowAt.filter(([k, g]) => (['skilled', 'late', 'glow', 'glowLast'].includes(k) ? !g : ['eager', 'top'].includes(k) ? g : false));
