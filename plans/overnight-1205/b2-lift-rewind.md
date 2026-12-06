@@ -98,6 +98,15 @@ in `step`), and the bots' `bubble.reload` check now steps the run 2 s before che
 Screenshots in `plans/chapter3/lift-rewind/`: `liftend-bubble.png`, `liftend-steer.png`, `liftend-free.png`, `rewindend-stopped.png`,
 `rewindend-free.png`, `liftrewind-end-camp.png`, and the iPad's `ipad-*end-*.png`.
 
+## Final runs (after the last change)
+
+- `liftrewindipad` 238 s: 6/6 PASS (both endings with taps, both at the Camp after a reload).
+- `rewindend` 60 s: 4/4 PASS. `liftend` 87 s: 4/4 PASS (run after the freed-bubble fix; the later change touched only the bridge).
+- Re-runs of the old parts: `lift` 7/7, `rewind` 4/4, `liftipad` 6/6 PASS.
+- Node: `WAYS_PLACES=lift` and `WAYS_PLACES=rewind` bots exit 0 (rows as in the tables); `node tests/campfriends.mjs` passes;
+  spec `difficulty` (`DIFFICULTY_ONLY=node`) passes.
+- Not run: the whole `ways` spec and the other ability places' parts (shared machine; B1 / B3 / B4 own them).
+
 ## Questions for the owner
 
 1. Should Puzzlet and Ringaling **join your team** (like Rubbit) or keep waiting at the Camp? (Now: the Camp.)
