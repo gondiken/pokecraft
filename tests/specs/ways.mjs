@@ -1751,7 +1751,7 @@ export default async function ({ browser, base, t }) {
     await page.evaluate(() => { const g = window.pokecraft; window.__said = []; const t0 = g.ui.toast.bind(g.ui); g.ui.toast = (m, ...x) => { window.__said.push(String(m)); return t0(m, ...x); }; });
     await put(page, BW.chest[0] + 0.5, BW.f + 3.2, BW.chest[1] + 2.6, 0, -1.1); await frames(page, 6);
     const i0 = await info(), told = await page.evaluate(() => window.__said.join(' | '));
-    if (!ipad) await pic('burrowend-trapped.png');
+    if (!ipad) { await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren()); await frames(page, 2); await pic('burrowend-trapped.png'); }
     t.ok(i0.moles === 'grey' && !i0.freed && i0.need && /mole family is stuck/i.test(told), `${tag}the den through the skylight: the mole family drawn grey in the Scribble's ink (${i0.moles}); "${told}"`);
     await as('rattlepup');
     let ran;
@@ -1762,7 +1762,8 @@ export default async function ({ browser, base, t }) {
       const cdp = await page.context().newCDPSession(page), joy = await page.evaluate(() => { const r = document.getElementById('joystick').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
       let taps = 0, i = last;
       for (; i < route.length - 1; i++) {
-        await page.evaluate(([x, y, z]) => window.pokecraft.player.lookAt({ x, y, z }), face(route[i + 1])); await frames(page, 1);
+        // (the software renderer's 1-2 fps: the test's own steps between taps would let the earth fall in; the way behind counts as just dug)
+        await page.evaluate(([x, y, z]) => { const R = window.pokecraft.world.trials.burrow; for (const C of R.cells) if (C.open != null) C.open = R.ct; window.pokecraft.player.lookAt({ x, y, z }); }, face(route[i + 1])); await frames(page, 1);
         const n0 = await page.evaluate(() => window.pokecraft.world.trials.burrow.counts.dug ?? 0);
         await page.tap('#btn-act');
         if (await poll(page, `(g.world.trials.burrow.counts.dug ?? 0) > ${n0} && 1`)) taps++; else break;
@@ -1778,7 +1779,7 @@ export default async function ({ browser, base, t }) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: joy[0], y: joy[1] - 30, id: 1 }] });
       const inDen = await page.evaluate(([x, z]) => new Promise(res => { const g = window.pokecraft, p = g.player, R = g.world.trials.burrow, t0 = performance.now(); const go = () => { p.yaw = Math.atan2(-(x - p.pos.x), -(z - p.pos.z)); if (R.freed || performance.now() - t0 > 120000) return res(R.freed); requestAnimationFrame(go); }; go(); }), roomIn);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      ran = { room: inDen, taps, of: route.length - 1 - last };
+      ran = { room: inDen, taps, of: route.length - 1 - last, caught: await page.evaluate(() => window.pokecraft.world.trials.burrow.lastCaught ?? null) };
     }
     await poll(page, `g.world.trials.burrow.freed && 1`); await frames(page, 4);
     await page.evaluate(([x, z, f]) => window.pokecraft.player.lookAt({ x: x + 0.3, y: f + 0.4, z }), [BW.moles[0][0], BW.moles[0][1], BW.f]); await frames(page, 3);
