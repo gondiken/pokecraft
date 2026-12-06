@@ -616,26 +616,32 @@ const crossesLab = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax,
 // one block up or down, two free blocks over it), so the arrow goes round the places' buildings, never into a wall.
 function labFlow(world) {
   if (world.labFlow) return world.labFlow;
-  const W = world.W, D = world.D, N = W * D, dist = new Int32Array(N).fill(-1), ys = new Int16Array(N), todo = [];
+  const W = world.W, D = world.D, N = W * D, dist = new Int32Array(N).fill(-1), ys = new Int16Array(N), best = new Int32Array(N).fill(1 << 30), buckets = [[]];
   const get = (x, y, z) => (x < 0 || z < 0 || x >= world.W || z >= world.D || y < 0 ? B.STONE : world.get(x, y, z));
   const solid = (x, y, z) => { const b = get(x, y, z); return b !== B.AIR && b !== B.WATER; };
   const stand = (x, z, near) => { for (let y = near + 1; y >= near - 1; y--) { if (get(x, y - 1, z) === B.AIR) continue; return solid(x, y, z) || solid(x, y + 1, z) ? null : y; } return null; };
+  // (overnight 2026-12-05: cheapest, not shortest: a step up or down or a wet cell costs LAB_STEP, so the arrow keeps to the book's flat
+  // grass between the places instead of leading through a place's pool or over its steps)
+  const push = (i, c, y) => { if (c >= best[i]) return; best[i] = c; ys[i] = y; (buckets[c] ??= []).push(i); };
   for (const G of GATES) for (let d = -(G.half ?? 1); d <= (G.half ?? 1); d++) {
-    const x = G.x + (G.out[0] ? 0 : d), z = G.z + (G.out[1] ? 0 : d), i = x + z * W;
-    if (x < W && z < D && dist[i] < 0) { dist[i] = 0; ys[i] = world.ground[x + z * world.W] + 1; todo.push(i); }
+    const x = G.x + (G.out[0] ? 0 : d), z = G.z + (G.out[1] ? 0 : d);
+    if (x < W && z < D) push(x + z * W, 0, world.ground[x + z * world.W] + 1);
   }
-  for (let h = 0; h < todo.length; h++) {
-    const i = todo[h], x = i % W, z = (i - x) / W;
+  for (let c = 0; c < buckets.length; c++) for (const i of buckets[c] ?? []) {
+    if (dist[i] >= 0 || best[i] !== c) continue;
+    dist[i] = c;
+    const x = i % W, z = (i - x) / W;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, nz = z + dz, j = nx + nz * W;
       if (nx < 0 || nz < 0 || nx >= W || nz >= D || dist[j] >= 0 || !inLab(nx, nz)) continue;
       const y = stand(nx, nz, ys[i]);
       if (y == null) continue;
-      dist[j] = dist[i] + 1; ys[j] = y; todo.push(j);
+      push(j, c + (y !== ys[i] || get(nx, y - 1, nz) === B.WATER || get(nx, y, nz) === B.WATER ? LAB_STEP : 1), y);
     }
   }
   return (world.labFlow = { dist, W, D });
 }
+const LAB_STEP = 8;
 export function aroundLab(p, x, z, world = null) {
   if (inLab(Math.floor(x), Math.floor(z))) return { x, z };
   if (inLab(Math.floor(p.x), Math.floor(p.z))) {

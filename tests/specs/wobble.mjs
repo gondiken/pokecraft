@@ -783,10 +783,9 @@ export default async function ({ browser, base, t }) {
       const g = window.pokecraft, L = await import('/src/wobbleland.js');
       window.__steer = on; window.__passed ??= [];
       if (!on) return;
-      const signs = g.gymLive.of('part:wobble').info().signs;
       const f = () => {
         if (!window.__steer) return;
-        const p = g.player, aim = L.wobbleAim(g.world, p.pos, g);
+        const p = g.player, aim = L.wobbleAim(g.world, p.pos, g), signs = g.gymLive.of('part:wobble')?.info?.().signs ?? [];
         if (aim) { p.yaw = Math.atan2(-(aim.x - p.pos.x), -(aim.z - p.pos.z)); p.pitch = -0.1; }
         for (const q of signs) if (Math.hypot(q.x - p.pos.x, q.z - p.pos.z) < 6 && !window.__passed.includes(q.id)) window.__passed.push(q.id);
         requestAnimationFrame(f);
@@ -800,13 +799,24 @@ export default async function ({ browser, base, t }) {
       if (on) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: joy[0], y: joy[1], id: 1 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: joy[0], y: joy[1] - 60, id: 1 }] }); }
       else await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
-    await steer(true); await walk(true);
-    await waitFor(page, () => window.pokecraft.player.pos.x > 72, null, 400000).catch(() => {});
-    await walk(false); await steer(false); await frames(page, 3);
+    // a leg of the walk: until `done` (in the page), at most `limit` ms; a child who stops moving jumps (Space / the Jump button)
+    const leg = async (done, limit = 400000) => {
+      await steer(true); await walk(true);
+      const t0 = Date.now(); let last = null, jumps = 0;
+      while (Date.now() - t0 < limit && !(await page.evaluate(done))) {
+        await page.waitForTimeout(2500);
+        const q = await page.evaluate(() => [window.pokecraft.player.pos.x, window.pokecraft.player.pos.z]);
+        if (last && Math.hypot(q[0] - last[0], q[1] - last[1]) < 0.3) { jumps++; if (ipad) await page.tap('#btn-jump'); else await page.keyboard.press('Space'); }
+        last = q;
+      }
+      await walk(false); await steer(false); await frames(page, 3);
+      return jumps;
+    };
+    const j1 = await leg(() => window.pokecraft.player.pos.x > 72);
     const mid = await where(), passed1 = await page.evaluate(() => window.__passed.slice());
     await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = Math.PI / 2; p.pitch = -0.15; }); await frames(page, 4);
     await shot(page, `${pre}stations.png`);
-    t.ok(mid.x > 72 && mid.region === 'lab' && passed1.length >= 2, `${tag}walking along the arrow (${ipad ? 'the joystick' : 'W'}) past the stations (${passed1.join(', ')}) to x ${mid.x}, still in the book`);
+    t.ok(mid.x > 72 && mid.region === 'lab' && passed1.length >= 2, `${tag}walking along the arrow (${ipad ? 'the joystick' : 'W'}) past the stations (${passed1.join(', ')}) to x ${mid.x}, still in the book (stuck jumps: ${j1})`);
     // a reload in the middle: back in the book where you were, not done yet
     await page.evaluate(() => window.pokecraft.save?.(true));
     await page.reload();
@@ -819,16 +829,17 @@ export default async function ({ browser, base, t }) {
     t.ok(back.region === 'lab' && Math.hypot(back.x - mid.x, back.z - mid.z) < 2 && !back.practiced, `${tag}a reload in the middle: back in the Practice Book where you were (${back.x}, ${back.z}), not done yet`);
     // on along the arrow and out through the big gate north
     await page.evaluate(() => { window.__passed = []; });
-    await steer(true); await walk(true);
-    await waitFor(page, () => window.pokecraft.player.pos.z < 221, null, 400000).catch(() => {});
-    await walk(false); await steer(false); await frames(page, 6);
+    const j2 = await leg(() => window.pokecraft.player.pos.z < 221); await frames(page, 3);
     const out = await where(), saved = await page.evaluate(async () => { const P = await import('/src/practicebook.js'), raw = Object.keys(localStorage).filter(k => /pokecraft-save/.test(k)).map(k => localStorage.getItem(k)).join(); return raw.includes(P.PRACTICED); });
-    t.ok(out.z < 221 && out.region === 'meadow' && out.practiced && saved && out.toasts.some(m => /Off you go/.test(m)), `${tag}out through the big gate (z ${out.z}, ${out.region}): "${out.toasts.at(-1)}", PRACTICED saved at once (${saved})`);
+    t.ok(out.z < 221 && out.region === 'meadow' && out.practiced && saved && out.toasts.some(m => /Off you go/.test(m)), `${tag}out through the big gate (z ${out.z}, ${out.region}; stuck jumps: ${j2}): "${out.toasts.at(-1)}", PRACTICED saved at once (${saved})`);
     await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = Math.PI; p.pitch = -0.05; }); await frames(page, 4);
     await shot(page, `${pre}gate.png`);
     // up the Paper Door and down again: now you arrive at Inkpot Camp
     await page.evaluate(() => { const g = window.pokecraft; g.realms.leave(); });
+    await waitFor(page, () => window.pokecraft.place !== 'wobble' && !window.pokecraft.realms.busy, null, 120000);
+    if (await page.evaluate(() => window.pokecraft.place) !== 'swirl') await intoSwirl(page); // (after a reload the way up may be home)
     await placeIs(page, 'swirl');
+    await page.evaluate(() => { const g = window.pokecraft; g.studio.won = true; g.studio.ally = true; }); // (intoSwirl's made-up Ally has no guardian design, so the reload's save cleaned it away)
     await waitFor(page, () => window.pokecraft.portal.info?.()?.paper, null, 30000).catch(() => {});
     await page.evaluate(async () => { const g = window.pokecraft, { paperDoor } = await import('/src/wobbleland.js'), c = paperDoor(g.world).cells[4]; g.portal.use({ x: c[0], y: c[1], z: c[2], id: g.world.get(...c) }); });
     await placeIs(page, 'wobble'); await frames(page, 4);

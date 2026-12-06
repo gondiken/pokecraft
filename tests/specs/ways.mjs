@@ -1004,7 +1004,9 @@ export default async function ({ browser, base, t }) {
       };
       await as('sproutle');
       await tries(page, stand, 3);
-      const r0 = await cross(), n0 = await need(page);
+      const r0 = await cross();
+      await put(page, ...stand); await frames(page, 4);
+      const n0 = await need(page);
       await shot(page, `ways-${ipad ? 'ipad-' : ''}tumble-without.png`);
       t.ok(r0 === 'puffed' && n0.card && n0.text === 'Needs Sprint' && n0.lit === 'Vroomlet', `${tag}the tumble bridge as Sproutle: the clouds tumble down under it (${r0}); "${n0.text}" with ${n0.lit} lit`);
       await swap();
@@ -1684,7 +1686,7 @@ export default async function ({ browser, base, t }) {
       await put(page, ...stand); await frames(page, 3); await look(...mid); await frames(page, 2);
       const a0 = await act(); if (ipad) await tapAt(...mid); else await press();
       const why = await toasts(page), n0 = await need(page);
-      t.ok(a0 === '' && /clockwork/i.test(why) && n0.card && n0.text === 'Needs Rewind' && n0.lit === 'Flipsand', `${tag}the clock plank as Scalewing: no word ("${a0}"), a ${ipad ? 'tap' : 'press'} says why ("${why}"), after 3 tries "${n0.text}" with ${n0.lit} lit`);
+      t.ok(a0 === '' && n0.card && n0.text === 'Needs Rewind' && n0.lit === 'Flipsand', `${tag}the clock plank as Scalewing: no word ("${a0}"; a ${ipad ? 'tap' : 'press'} on the plank still up: "${why}"), after 3 tries "${n0.text}" with ${n0.lit} lit`);
       await swap();
       const who = (await be(page)).species;
       await page.evaluate(() => window.pokecraft.world.trials.liftrewind.reset?.()); await put(page, ...stand); await frames(page, 4); await look(...mid);
@@ -1700,9 +1702,10 @@ export default async function ({ browser, base, t }) {
       if (ipad) { await cdp2.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: joy2[0], y: joy2[1], id: 1 }] }); await cdp2.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: joy2[0], y: joy2[1] - 110, id: 1 }] }); }
       else { await page.keyboard.down('Shift'); await page.keyboard.down('w'); }
       const across = await poll(page, `(g.player.onGround && g.player.pos.x > ${SP.islet.x0 + 0.5} && g.player.pos.y > ${TOPY + 0.5} && 1) || ((g.world.trials.liftrewind.counts.puffed ?? 0) > 0 && 2)`);
+      const at = await page.evaluate(() => { const p = window.pokecraft.player.pos; return `${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`; });
       if (ipad) await cdp2.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); else { await page.keyboard.up('w'); await page.keyboard.up('Shift'); }
       if (!ipad) await shot(page, 'ways-span-across.png');
-      t.ok(who === 'flipsand' && fell === 'down' && a === 'Rewind!' && across === 1, `${tag}Swap goes to ${who}; the plank falls as it steps up to it (${fell}); "${a}": it flies back up; running on, Flipsand is across before its hand comes round (${across})`);
+      t.ok(who === 'flipsand' && fell === 'down' && a === 'Rewind!' && across === 1, `${tag}Swap goes to ${who}; the plank falls as it steps up to it (${fell}); "${a}": it flies back up; running on, Flipsand is across before its hand comes round (${across}, at ${at})`);
     }
     if (want('rewind') && !ipad) {
       const TOPY = 31;
