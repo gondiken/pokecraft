@@ -17,6 +17,7 @@
 import { B } from './blocks.js';
 import { aimAt, thingAt } from './things.js';
 import { aimBall, aimRod, bestAim } from './aimrule.js'; // owner 2026-12-05: aim at the thing you see
+import { placed } from './practicebook.js'; // (overnight 2026-12-05: the places are in the Practice Book; each keeps its layout round its own anchor)
 
 export const PROP = B.HOUSE_PROP; // (solid, never drawn: a model shows a bud, a curtain)
 export const HEAL = { bloom: 12, reach: 6 };               // a healed door stays open `bloom` s (never shut on you); `reach`: the big button's
@@ -29,21 +30,11 @@ export const GLOW = { lo: -0.9, hi: 2.6, flyLo: 1.3 };
 export const glowsAt = (lvl, flier = false) => lvl >= (flier ? GLOW.flyLo : GLOW.lo) && lvl <= GLOW.hi;
 
 // The places (x, z: their corner; y from the ground there)
-export const BUDS = [{ id: 'bud1', x: 151, z: 117 }, { id: 'bud2', x: 198, z: 12 }];      // plank cottages 5 x 5, a bud door south
-export const TREE = { id: 'hollowtree', x: 138, z: 125 };                                 // a hollow tree trunk 5 x 5, a flower curtain door east
+export const BUDS = [placed('bud1', [151, 117], { id: 'bud1', x: 151, z: 117 })];      // plank cottages 5 x 5, a bud door south (overnight 2026-12-05: bud2 went with the old Practice Pages)
+export const TREE = null; // (was { id: 'hollowtree', x: 138, z: 125 }: a hollow tree trunk 5 x 5, a flower curtain door east; overnight 2026-12-05: one natural spot per ability, the bud hut)
 // the Sunflower Steps: the flowers' middles (x, z), their wilted heads' heights (`low`: where you stand on it), how high they rise (`high`);
 // the ice pillar with the chest beside the last
-export const STEPS = { id: 'sunsteps', z: 52, flowers: [{ x: 44, low: 11, high: 25 }, { x: 48, low: 20, high: 34 }, { x: 52, low: 29, high: 43 }], pillar: { x0: 55, x1: 57, z0: 51, z1: 53, top: 41 }, area: { x0: 38, x1: 60, z0: 46, z1: 58 } };
-// The flat ground under the places (wayland.js areaFlat)
-// owner 2026-12-05: the geodes', the grotto's and Root Shield's flat ground is kept (they are gone), so the land round them stays as it was
-const OLD_FLATS = [{ x0: 103, x1: 111, z0: 33, z1: 41 }, { x0: 203, x1: 211, z0: 59, z1: 67 }, { x0: 17, x1: 29, z0: 1, z1: 10 }, { x0: 75, x1: 99, z0: 54, z1: 70 }];
-export const FLATS5 = [
-  ...OLD_FLATS,
-  ...BUDS.map(q => ({ x0: q.x - 2, x1: q.x + 6, z0: q.z - 2, z1: q.z + 8 })),
-  { x0: TREE.x - 2, x1: TREE.x + 9, z0: TREE.z - 2, z1: TREE.z + 6 },
-  STEPS.area,
-];
-
+export const STEPS = placed('sunsteps', [44, 52], { id: 'sunsteps', z: 52, flowers: [{ x: 44, low: 11, high: 25 }, { x: 48, low: 20, high: 34 }, { x: 52, low: 29, high: 43 }], pillar: { x0: 55, x1: 57, z0: 51, z1: 53, top: 41 }, area: { x0: 38, x1: 60, z0: 46, z1: 58 } });
 const at = (w, x, y, z) => w.index(x, y, z);
 
 // A ray (eye, dir: unit) against a ball (c, r): the distance along the ray to it, or Infinity
@@ -95,7 +86,7 @@ export function growHealLand(world, put, heightAt) {
     places.push({ id: q.id, needs: 'heal', box: { x0: q.x - 1, x1: q.x + 5, y0: g - 1, y1: g + 5, z0: q.z - 1, z1: q.z + 7 } });
   }
   // the hollow tree: a trunk of logs 5 x 5, 7 tall, a crown of leaves, hollow inside; the flower curtain door (1 wide, 2 tall) east
-  { const q = TREE, g = heightAt(q.x + 2.5, q.z + 2.5), cells = [];
+  if (TREE) { const q = TREE, g = heightAt(q.x + 2.5, q.z + 2.5), cells = [];
     for (let x = q.x - 1; x <= q.x + 8; x++) for (let z = q.z - 1; z <= q.z + 5; z++) { put(x, g, z, B.GRASS); for (let y = g + 1; y <= g + 9; y++) put(x, y, z, 0); }
     for (let x = q.x; x < q.x + 5; x++) for (let z = q.z; z < q.z + 5; z++) for (let y = g + 1; y <= g + 7; y++) {
       const wall = x === q.x || x === q.x + 4 || z === q.z || z === q.z + 4, corner = (x === q.x || x === q.x + 4) && (z === q.z || z === q.z + 4);
@@ -107,10 +98,6 @@ export function growHealLand(world, put, heightAt) {
     G.doors.push({ id: q.id, kind: 'curtain', cells, x: q.x + 4.5, y: g + 1, z: q.z + 2.5, face: [1, 0], room: { x0: q.x + 1, x1: q.x + 3, z0: q.z + 1, z1: q.z + 3 }, g });
     spots.push([q.x + 2.5, q.z + 2.5, 6]);
     places.push({ id: q.id, needs: 'heal', box: { x0: q.x - 1, x1: q.x + 8, y0: g - 1, y1: g + 8, z0: q.z - 1, z1: q.z + 5 } });
-  }
-  // Root Shield's old ground (owner 2026-12-05: Root Shield is gone; its ground stays clear grass, as it was)
-  { const g = heightAt(86.5, 61);
-    for (let x = 76; x <= 98; x++) for (let z = 54; z <= 68; z++) { put(x, g, z, B.GRASS); for (let y = g + 1; y <= 40; y++) put(x, y, z, 0); }
   }
   // the Sunflower Steps: flat grass, the ice pillar with the chest on top (the flowers are drawn: nothing solid)
   { const S = STEPS, g = heightAt(S.flowers[0].x + 0.5, S.z + 0.5);

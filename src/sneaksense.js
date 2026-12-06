@@ -24,6 +24,7 @@
 import { B } from './blocks.js';
 import { Watcher } from './sneak.js';
 
+import { placed } from './practicebook.js'; // (overnight 2026-12-05: the places are in the Practice Book; each keeps its layout round its own anchor)
 export const PROP = B.HOUSE_PROP; // (solid, never drawn: a hush stone, a hut's sign)
 export const TOP = 31;            // the hush stones' block: you stand at 32, over the wings' cloud ceiling (FLY_CEILING 26) and its puffs
 // Sneak: a sneaker within `near` of a watcher is seen in its light; running = faster than `run` blocks a second (eased over `ease` s)
@@ -36,29 +37,23 @@ export const HUSH = { drop: 1.2, shake: 0.5, back: 5, fall: 0.5 };
 export const LIFT = { speed: 6, slide: 0.45 }; // the cloud lift: blocks a second up, then it slides you onto the landing
 
 // The watch huts: stone 7 x 9 (x, z = the north-west corner), the door in the south wall's middle, the watcher at the back looking at it
-export const HUTS = [{ id: 'hut1', x: 184, z: 46 }, { id: 'hut2', x: 160, z: 0 }];
+export const HUTS = [placed('hut1', [184, 46], { id: 'hut1', x: 184, z: 46 })]; // (overnight 2026-12-05: hut2 went with the old Practice Pages)
 export const HUT = { w: 7, d: 9, range: 8 };
 // The Lantern Walk: a yard (where you wait), a hedge tunnel one block wide (x = lane) with gates (z), Snoozle's room. He walks `v` blocks
 // a second; a gate opens when he is `open` before it and shuts when he is `shut` past it; he looks back at the `looks` (z); naps `nap` s
-export const WALK = {
+export const WALK = placed('lanternwalk', [214, 38], {
   id: 'lanternwalk', x0: 214, x1: 220, lane: 217, yard: [38, 44], gates: [45, 51, 57, 64], room: [64, 70], looks: [49.5, 55.5, 62],
   v: 2, open: 1.0, shut: 1.8, ahead: 2.5, range: 7, look: { stop: 0.5, turn: 0.7, hold: 1.2, back: 0.4 }, nap: 6, gone: 3,
   appear: [217.5, 39.5], bed: 67.5, start: [215.5, 40.5, Math.PI], door: [220, 67], chest: [215, 69],
-};
+}, { xs: ['lane'], zs: ['yard', 'gates', 'room', 'looks', 'bed'], xz: ['appear', 'start', 'door', 'chest'] });
 // The hush bridges: `lift` = the cloud lift's pad on the ground (x, z); the landing 3 x 3 east of it; `cols` columns of stones (2 x 2 each)
-// going east; `lane` = the rows they may wander over (z); the cloud islet with the chest after the last column (it spans the lane)
+// going east; `lane` = the rows they may wander over (z); the cloud islet with the chest after the last column (it spans the lane).
+// `seedX`: the lift's x where the stones were first laid out (overnight 2026-12-05: the places moved; the same stones as before).
+const ECHO_SPEC = { xz: ['lift'], zs: ['lane'] };
 export const ECHOES = [
-  { id: 'echo1', lift: [67, 5], cols: 6, lane: [0, 9], turns: 3 },
-  { id: 'echopath', lift: [108, 5], cols: 18, lane: [0, 9], turns: 10, deep: true },
-  { id: 'echo2', lift: [1, 6], cols: 6, lane: [1, 10], turns: 3 },
-];
-// The flat ground under the places on the ground (wayland.js areaFlat), with a short edge (other places are near)
-export const FLATS6 = [
-  ...HUTS.map(h => ({ x0: h.x - 2, x1: h.x + HUT.w + 1, z0: h.z - 2, z1: h.z + HUT.d + 4, edge: 3 })),
-  { x0: WALK.x0 - 1, x1: WALK.x1 + 1, z0: WALK.yard[0] - 2, z1: WALK.room[1] + 1, edge: 3 },
-  ...ECHOES.map(e => ({ x0: e.lift[0] - 2, x1: e.lift[0] + 2, z0: e.lift[1] - 2, z1: e.lift[1] + 2, edge: 3 })),
-];
-
+  placed('echo1', [67, 5], { id: 'echo1', lift: [67, 5], cols: 6, lane: [0, 9], turns: 3, seedX: 67 }, ECHO_SPEC),
+  placed('echopath', [108, 5], { id: 'echopath', lift: [108, 5], cols: 18, lane: [0, 9], turns: 10, deep: true, seedX: 108 }, ECHO_SPEC),
+]; // (echo2 went with the old Practice Pages)
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const rand = seed => { let a = seed | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
@@ -74,7 +69,7 @@ export function hushPlan(e, seed) {
   for (let v = 0; ; v++) { const out = hushTry(e, seed * 64 + v); if (v >= 63 || out.turns >= (e.turns ?? 0)) return out.stones; }
 }
 function hushTry(e, seed) {
-  const r = rand((seed + 1) * 7919 + e.cols * 104729 + e.lift[0] * 31), rows = [];
+  const r = rand((seed + 1) * 7919 + e.cols * 104729 + (e.seedX ?? e.lift[0]) * 31), rows = [];
   let turns = 0;
   for (let z = e.lift[1] - 1 - 2 * Math.floor((e.lift[1] - 1 - e.lane[0]) / 2); z + 1 <= e.lane[1]; z += 2) rows.push(z);
   let row = rows.indexOf(e.lift[1] - 1), dir = 0;

@@ -32,6 +32,7 @@
 import { B, WOOL, isSolid } from './blocks.js';
 import { caseCells } from './earthworks.js';
 import { TOP } from './zapsprint.js';
+import { placed, shiftOf, moveBy } from './practicebook.js'; // (overnight 2026-12-05: the places are in the Practice Book; each keeps its layout round its own anchor)
 import { aimBall, angleOf } from './aimrule.js'; // owner 2026-12-05: small stones are aimed at with a little slack
 
 export const PROP = B.HOUSE_PROP;
@@ -44,19 +45,20 @@ export const FLOAT = { reach: 12, r: 0.35, speed: 3.2, lose: 1.1, far: 20, g: 16
 export const REWIND = { back: 3, replay: 0.35, reach: 18, near: 6, away: 16 };
 
 // The places (x, z: as noted; y from the ground there)
-export const PENS = [{ id: 'pen1', x: 66, z: 88 }, { id: 'pen2', x: 114, z: 43 }];   // the pen's middle cell (3 x 3 inside glass 3 high); the bowl 5 east, the case 8 east
-export const SHELF = { id: 'iceshelf', x: 106, z: 53, h: 7, bowl: [111, 53], case: { x: 115, z: 53 } }; // a 1 x 1 ice pillar h tall, the bowl east of it, the case east of the bowl
-export const HUTS = [{ id: 'clockhut1', x: 120, z: 51, door: 's' }, { id: 'clockhut2', x: 4, z: 18, door: 's' }]; // 5 x 5 plank huts, the clock door in one wall
+export const PENS = [placed('pen1', [66, 88], { id: 'pen1', x: 66, z: 88 })];   // (overnight 2026-12-05: pen2 went with the old Practice Pages) the pen's middle cell (3 x 3 inside glass 3 high); the bowl 5 east, the case 8 east
+export const SHELF = null; // (was { id: 'iceshelf', x: 106, z: 53, h: 7, bowl: [111, 53], case: { x: 115, z: 53 } }: a 1 x 1 ice pillar h tall, the bowl east of it, the case east of the bowl; overnight 2026-12-05: one natural spot per ability, the pen)
+export const HUTS = []; // (was clockhut1 { x: 120, z: 51, door: 's' } and clockhut2: 5 x 5 plank huts, the clock door in one wall; overnight 2026-12-05: Rewind's natural spot is the clock plank on the Cloud Stairs)
 // the clock plank: off the Cloud Stairs' top (zapsprint.js SKY.plat, x 175..179), east over a 14 gap to a little cloud islet
-export const SPAN = { id: 'clockspan', x0: 180, x1: 193, z0: 31, z1: 33, islet: { x0: 194, x1: 197, z0: 30, z1: 34 }, back: [177.5, 32.5, -Math.PI / 2], plat: { x0: 175, x1: 179, z0: 30, z1: 34 } };
+const SKY_AT = shiftOf('sky', [154, 31]); // (the Cloud Stairs' group moves as one: zapsprint.js SKY)
+export const SPAN = moveBy({ id: 'clockspan', x0: 180, x1: 193, z0: 31, z1: 33, islet: { x0: 194, x1: 197, z0: 30, z1: 34 }, back: [177.5, 32.5, -Math.PI / 2], plat: { x0: 175, x1: 179, z0: 30, z1: 34 } }, SKY_AT[0], SKY_AT[1], { xz: ['back'] });
 // the Clock Bridge: 21 stairs east from (stairs.x, z0) up to the landing (TOP), four planks `len` long, far end first `sp` apart, the islet
 // (east of the Sluice Gate: the stairs rise north, the bridge runs east over the cave hill's slope; far from Zap's ice cliff, so no long jump
 // reaches it)
 // `leads`: how long after you step onto the landing each plank falls (plank 0 the nearest: it falls at once, then the far end and the rest
 // in a jumble; found by a search with the bots, tests/waysbots.mjs runRewind: a mixed order makes you read each plank's hand)
-export const BRIDGE = { id: 'clockbridge', stairs: { x0: 152, z: 114 }, z0: 91, z1: 93, landing: { x0: 152, x1: 154 }, x0: 155, planks: 5, len: 4, leads: [0, 1.5, 2.5, 1, 0.5], islet: { x0: 175, x1: 179, z0: 90, z1: 94 }, back: [153.5, 94.5, 0] };
+export const BRIDGE = placed('clockbridge', [152, 91], { id: 'clockbridge', stairs: { x0: 152, z: 114 }, z0: 91, z1: 93, landing: { x0: 152, x1: 154 }, x0: 155, planks: 5, len: 4, leads: [0, 1.5, 2.5, 1, 0.5], islet: { x0: 175, x1: 179, z0: 90, z1: 94 }, back: [153.5, 94.5, 0] }, { xz: ['back'] });
 // the Glass Maze: x0 its west edge, z its slot (glass at z + 1, the back at z - 1), 5 x 4 cells of 2 x 2 with walls of 1 between
-export const MAZE = {
+export const MAZE = placed('glassmaze', [64, 100], {
   id: 'glassmaze', x0: 64, z: 100, cols: 5, rows: 4,
   path: [[0, 0], [1, 0], [2, 0], [2, 1], [1, 1], [0, 1], [0, 2], [0, 3], [1, 3], [2, 3], [2, 2], [3, 2], [3, 3], [4, 3]], // (the gold cup's cell is entered from the side: it has a floor)
   dead: [[[2, 0], [3, 0]], [[3, 0], [4, 0]], [[4, 0], [4, 1]], [[4, 1], [3, 1]], [[0, 2], [1, 2]], [[3, 2], [4, 2]]], // (dead ends off the way)
@@ -64,17 +66,8 @@ export const MAZE = {
   shutters: [{ a: [2, 0], b: [2, 1], phase: 3.0 }, { a: [3, 3], b: [4, 3], phase: 0.2 }], // (phases on the maze's clock: a stone rushed through meets both shut)
   open: 1.2, move: 0.3, shut: 1.6,
   case: { x: 82, z: 104 }, stand: [72, 108],
-};
+}, { xz: ['stand'] });
 export const SHUTTER_PERIOD = MAZE.open + MAZE.shut + 2 * MAZE.move;
-// The flat ground under the places (wayland.js areaFlat)
-export const FLATS7 = [
-  { x0: 63, x1: 84, z0: 85, z1: 107, edge: 4 },              // the pen and the Glass Maze (the hills' strip west of the test area)
-  { x0: 110, x1: 126, z0: 40, z1: 48, edge: 4 },              // the second pen
-  { x0: 102, x1: 127, z0: 49, z1: 63, edge: 4 },              // the ice shelf and a clock hut (north, between the geode and the fan)
-  { x0: 1, x1: 12, z0: 15, z1: 28, edge: 4 },                 // the other clock hut (far north-west)
-  { x0: 151, x1: 163, z0: 88, z1: 116, edge: 4 },             // the Clock Bridge's stairs (east of the Sluice Gate)
-];
-
 const hash = (a, b = 0) => { let h = (Math.imul(a + 0x9e37, 2654435761) ^ Math.imul(b + 0x51ed, 2246822519)) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return h >>> 0; };
 void hash;
 
@@ -157,7 +150,7 @@ export function liftRewindLand(world, put, heightAt) {
     places.push({ id: q.id, needs: 'lift', box: { x0: q.x - 3, x1: q.x + 10, y0: g - 1, y1: g + 7, z0: q.z - 3, z1: q.z + 6 } });
   }
   // the ice shelf: a 1 x 1 ice pillar (nobody grips ice), the stone on top; the bowl on a post south of it; the case south of the bowl
-  { const S = SHELF, g = heightAt(S.x + 0.5, S.z + 0.5);
+  if (SHELF) { const S = SHELF, g = heightAt(S.x + 0.5, S.z + 0.5);
     clear(S.x - 3, S.case.x + 2, S.z - 3, S.z + 6, g, S.h + 4);
     for (let y = g + 1; y <= g + S.h; y++) put(S.x, y, S.z, B.ICE);
     put(S.bowl[0], g + 1, S.bowl[1], B.STONE_BRICKS);

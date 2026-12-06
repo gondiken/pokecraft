@@ -20,15 +20,16 @@
 //   door that opens only from inside.
 import { B } from './blocks.js';
 import { aimAt, thingAt } from './things.js';
+import { placed } from './practicebook.js'; // (overnight 2026-12-05: in the Practice Book; the layout below is relative to the hill's corner)
 
 // x0..x1, z0..z1: the hill (its way on a lattice of nodes 2 apart from (lx, lz), node (i, j) at x lx + 2i, z lz + 2j; the cells are one wide
 // and two tall at the floor, ground + 1); crumble: how long a dig takes; fill: a dug block fills in again this long after it opened (it
 // trickles in the last `warn` s); spoil: a scribble's cave-in; the chest room x 65..71, z 45..47 (2 tall, a glass skylight over its middle),
 // its back door (north wall), where you start (and are puffed back to); reach: how far the big button digs
-export const BURROW = {
+export const BURROW = placed('burrowrun', [61, 44], {
   id: 'burrowrun', x0: 61, x1: 75, z0: 44, z1: 68, lx: 62, lz: 49, crumble: 0.3, fill: 2.6, warn: 0.9, spoil: 0.6, reach: 6,
   room: { x0: 65, x1: 71, z0: 45, z1: 47 }, chest: [68, 46], door: [68, 44], start: [68.5, 70.5],
-};
+}, { xs: ['lx'], zs: ['lz'], xz: ['chest', 'door', 'start'] });
 export const EARTH = B.DIRT; // (the way's soft earth; the hill round it is stone)
 // The way on as lattice nodes (from the node behind the entrance, (3, 9), to the node in front of the chest room, (3, 0)) and the dead ends:
 // one block of earth beside a fork node, toward `to` (a scribble curls out of it). Forks: (3, 8) three ways (straight on and right: dead),
@@ -87,6 +88,9 @@ export function faceOf(cells, f, k) {
 
 const at = (w, x, y, z) => w.index(x, y, z);
 // The blocks (wayland.js waysLand, after the other places). Registers world.things (the way's earth), world.burrow; returns the place.
+// (overnight 2026-12-05: the Practice Book packs places close; the levelling stops under the sky places that hang over its box, the
+// Echo Bridge's islet among them)
+const CLEAR_TOP = 28;
 export function burrowLand(world, put, heightAt) {
   const R = BURROW, g = heightAt(R.start[0], R.start[1]), f = g + 1, cells = burrowCells();
   const things = world.things ??= new Map(), spots = world.colourSpots ??= [];
@@ -95,7 +99,7 @@ export function burrowLand(world, put, heightAt) {
   const top = (x, z) => { const d = Math.min(x - R.x0, R.x1 - x, z - R.z0, R.z1 - z); return f + 2 + Math.min(3, d); };
   for (let x = R.x0; x <= R.x1; x++) for (let z = R.z0 - 2; z <= R.z1 + 3; z++) {
     const hill = z >= R.z0 && z <= R.z1, h = hill ? top(x, z) : g;
-    for (let y = g - 2; y <= 40; y++) put(x, y, z, y > h ? 0 : y === h ? B.GRASS : y >= f - 1 && hill ? B.STONE : y === g ? B.GRASS : B.DIRT);
+    for (let y = g - 2; y <= CLEAR_TOP; y++) put(x, y, z, y > h ? 0 : y === h ? B.GRASS : y >= f - 1 && hill ? B.STONE : y === g ? B.GRASS : B.DIRT);
     if (world.ground) world.ground[x + z * W] = h;
   }
   // the way: soft earth (two high), registered as this place's earth
@@ -105,7 +109,7 @@ export function burrowLand(world, put, heightAt) {
   const Rm = R.room;
   for (let x = Rm.x0; x <= Rm.x1; x++) for (let z = Rm.z0; z <= Rm.z1; z++) {
     for (let y = f; y <= f + 1; y++) put(x, y, z, 0);
-    if (Math.abs(x - R.chest[0]) <= 1) { put(x, f + 2, z, B.GLASS); for (let y = f + 3; y <= 40; y++) put(x, y, z, 0); if (world.ground) world.ground[x + z * W] = f + 2; }
+    if (Math.abs(x - R.chest[0]) <= 1) { put(x, f + 2, z, B.GLASS); for (let y = f + 3; y <= CLEAR_TOP; y++) put(x, y, z, 0); if (world.ground) world.ground[x + z * W] = f + 2; }
   }
   const doorCells = [[R.door[0], f, R.door[1]], [R.door[0], f + 1, R.door[1]]];
   for (const [x, y, z] of doorCells) put(x, y, z, B.PLANKS);

@@ -15,22 +15,15 @@
 //     straight in when it arrives leaves you behind in the ink.
 import { B } from './blocks.js';
 import { WaysHelp } from './wayshelp.js';
+import { placed } from './practicebook.js'; // (overnight 2026-12-05: the places are in the Practice Book; each keeps its layout round its own anchor)
 
 export const PROP = B.HOUSE_PROP;
-export const CRACKED = [{ id: 'cracked1', x: 74, z: 12 }, { id: 'cracked2', x: 176, z: 62 }, { id: 'cracked3', x: 30, z: 20 }]; // rock lumps 6 x 6 x 4, the crack in the south face
-export const PENCIL = [{ id: 'pencil1', x: 120, z: 4 }, { id: 'pencil2', x: 150, z: 200 }, { id: 'pencil3', x: 12, z: 64 }];   // houses 5 x 5, the faded wall the east one
+export const CRACKED = [placed('cracked1', [74, 12], { id: 'cracked1', x: 74, z: 12 })]; // rock lumps 6 x 6 x 4, the crack in the south face
+export const PENCIL = [placed('pencil1', [120, 4], { id: 'pencil1', x: 120, z: 4 }), { id: 'pencil2', x: 150, z: 200 } /* (in Puddle Meadow: unchanged) */];   // houses 5 x 5, the faded wall the east one
 export const SQUASH = { h: 0.8, eye: 0.55, crawl: 0.45 };   // a squashed body: its height, its eye, its speed x
 export const FADE = { wade: 0.3 };                        // inside a faded wall you move this much as fast
-export const RUN = { x: 212, z0: 4, z1: 34, nooks: [9, 15, 21, 27], period: 3.2, speed: 7, first: 1.2 }; // the corridor (x, from z0 at the top to z1 at the bottom); cracks at those z (west side); boulders every `period` s at `speed`
-export const SMUDGE = { x0: 108, x1: 120, z0: 98, walls: [102, 110, 118], thick: 5, w: 4, speeds: [1.0, 1.3, 1.6], room: 125 }; // the hall (x0..x1, from z0); inked walls `thick` deep starting at those z; a smudge `w` wide sliding at those speeds; the chest room from `room`
-// The flat ground under the places (wayland.js areaFlat)
-export const FLATS3 = [
-  ...CRACKED.map(c => ({ x0: c.x - 3, x1: c.x + 8, z0: c.z - 3, z1: c.z + 10 })),
-  ...PENCIL.map(c => ({ x0: c.x - 3, x1: c.x + 9, z0: c.z - 3, z1: c.z + 8 })),
-  { x0: RUN.x - 5, x1: RUN.x + 5, z0: RUN.z0 - 3, z1: RUN.z1 + 6 },
-  { x0: SMUDGE.x0 - 4, x1: SMUDGE.x1 + 4, z0: SMUDGE.z0 - 4, z1: SMUDGE.room + 7 },
-];
-
+export const RUN = placed('run', [212, 4], { x: 212, z0: 4, z1: 34, nooks: [9, 15, 21, 27], period: 3.2, speed: 7, first: 1.2 }, { zs: ['nooks'] }); // the corridor (x, from z0 at the top to z1 at the bottom); cracks at those z (west side); boulders every `period` s at `speed`
+export const SMUDGE = placed('smudge', [108, 98], { x0: 108, x1: 120, z0: 98, walls: [102, 110, 118], thick: 5, w: 4, speeds: [1.0, 1.3, 1.6], room: 125 }, { zs: ['walls', 'room'] }); // the hall (x0..x1, from z0); inked walls `thick` deep starting at those z; a smudge `w` wide sliding at those speeds; the chest room from `room`
 const at = (w, x, y, z) => w.index(x, y, z);
 // where a wall's smudge is (its west edge, along x) at time t: back and forth across the hall (a closed form: the same at every frame rate)
 export function smudgeAt(k, t) {

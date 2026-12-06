@@ -24,7 +24,8 @@ import { bubbleLand, bubbleAim, SIZE as BUBBLE_SIZE } from './bubbleland.js'; //
 import { mirrorLand, mirrorAim, SIZE as MIRROR_SIZE, ARRIVAL as MIRROR_ARRIVAL } from './mirrorland.js'; // wave 18, the Mirror Palace
 import { BUBBLE_SPAWNS } from './species.js'; // the Bubble Well
 import { wizardLand, wizardAim } from './wizardland.js'; // wave 19, the Wizard's Tower
-import { wobbleLand, wobbleAim, PAGE as WOBBLE_PAGE, CAMP as WOBBLE_CAMP, FREED_SPAWNS, freedSpawns } from './wobbleland.js'; // chapter 3, Wobbleland
+import { wobbleLand, wobbleAim, PAGE as WOBBLE_PAGE, CAMP as WOBBLE_CAMP, FREED_SPAWNS, freedSpawns, inOldPlaces } from './wobbleland.js'; // chapter 3, Wobbleland
+import { BOOK, PRACTICED } from './practicebook.js'; // overnight 2026-12-05: the Practice Book (a first-timer arrives there)
 
 export const MAIN = 'main';
 export const REALMS = {
@@ -227,9 +228,14 @@ if (worldOpen('wizard')) REALMS.wizard = pictureRealm({ id: 'wizard', name: "Wiz
 // under his tower. Its Paper Door (portal.js) is drawn only for the Wizard's Ally. The whole page is a
 // keep (nothing can be built: no realm edits). A lost fight rests you at Inkpot Camp (`lose: 'stay'`, world.rests).
 REALMS.wobble = pictureRealm({ id: 'wobble', locked: false /* chapter 3: its own keep rules */, name: 'Wobbleland', liveAim: 'part:wobble', team: 3 /* owner 2026-12-05: three creatures come along (teamsize.js) */, seedSalt: 0x30bb1e, size: [WOBBLE_PAGE.W, WOBBLE_PAGE.D], terrain: 'wobbleLand',
-  version: 2, convert: { 1: [224, 224] }, // owner 2026-12-05: the page grew east and south (an opened chest's edit moves with its cell; nothing old moved)
-  arrive: [WOBBLE_CAMP.x, WOBBLE_CAMP.z + 2], arriveYaw: 0, biome: 'wobble', entrance: 'paper', spawns: { wobble: FREED_SPAWNS, wobbleHills: freedSpawns('hills') /* A2 */, wobbleLab: [], wobbleBlank: [], wobbleLake: freedSpawns('lake'), wobbleCave: freedSpawns('cave'), cave: [] }, wild: { max: 8, every: 1.5 }, // (owner 2026-11-11: more creatures)
-  walk: [B.GRASS, B.SNOW, B.ICE, B.GRAVEL], crewAim: false, be: true /* chapter 3: be your creature here (being.js) */, zoneNames: { wobble: 'Wobbleland · Puddle Meadow', wobbleHills: 'Wobbleland · Bumpy Hills', wobbleLab: 'Wobbleland · Practice Pages', wobbleBlank: 'Wobbleland · Blank Page', wobbleLake: 'Wobbleland · Slippy Lake', wobbleCave: 'Wobbleland · Glowcap Caves' }, // B (owner 2026-11-11): riding and flying allowed
+  version: 3, convert: { 1: [224, 224], 2: [WOBBLE_PAGE.W, WOBBLE_PAGE.D] }, // owner 2026-12-05: the page grew east and south (an opened chest's edit moves with its cell; nothing old moved)
+  // overnight 2026-12-05 (version 3): the ability places moved into the Practice Book. An older save keeps its edits but where the old
+  // places stood (`keepEdit`: their opened chests are gone with them) and its spot unless it was there (`keepPos`: you arrive at the Camp).
+  keepEdit: (x, y, z) => !inOldPlaces(x, y, z), keepPos: p => !inOldPlaces(Math.floor(p[0]), Math.floor(p[1]), Math.floor(p[2])),
+  // a first-timer (who never walked out of the Practice Book) arrives at its entrance; then at the Camp as before
+  arrival: game => (game.beaten?.includes(PRACTICED) ? null : BOOK.entry),
+  arrive: [WOBBLE_CAMP.x, WOBBLE_CAMP.z + 2], arriveYaw: 0, biome: 'wobble', entrance: 'paper', spawns: { wobble: FREED_SPAWNS, wobbleHills: freedSpawns('hills') /* A2 */, wobbleLab: [], wobbleDowns: [], wobbleBlank: [], wobbleLake: freedSpawns('lake'), wobbleCave: freedSpawns('cave'), cave: [] }, wild: { max: 8, every: 1.5 }, // (owner 2026-11-11: more creatures)
+  walk: [B.GRASS, B.SNOW, B.ICE, B.GRAVEL], crewAim: false, be: true /* chapter 3: be your creature here (being.js) */, zoneNames: { wobble: 'Wobbleland · Puddle Meadow', wobbleHills: 'Wobbleland · Bumpy Hills', wobbleLab: 'Wobbleland · Practice Book', wobbleDowns: 'Wobbleland · Doodle Downs', wobbleBlank: 'Wobbleland · Blank Page', wobbleLake: 'Wobbleland · Slippy Lake', wobbleCave: 'Wobbleland · Glowcap Caves' }, // B (owner 2026-11-11): riding and flying allowed
   look: { sky: 0xfff3c4, fog: [60, 190], time: null, weather: false, light: 1, still: true, stars: false, wobble: true },
   clock: '🖍️ Wobbleland', travelText: 'Down the paper stairs...', travelIcon: '🖍️', enterText: "Welcome to Wobbleland, the Wizard's very first drawing!",
   arriveHint: 'Grey means the Scribble. Win, and the colour comes back!', doorName: 'Way back', doorVerb: 'go back up to the Wizard', doorAction: 'Up!',
@@ -583,7 +589,7 @@ export function createRealms(game, { createWorld, save, size }) {
         game.place = id;
         game.player.pos.copy(game.spawnPoint);
         game.player.yaw = def.arriveYaw ?? -Math.PI / 2; game.player.pitch = 0; // facing the Wake Stone (T38a: or the realm's own way)
-        const at = game.world.arrivals?.[arrive ?? stash.up?.via]; // T40: a Picture World's arrival spot, in front of its way back
+        const at = def.arrival?.(game) ?? game.world.arrivals?.[arrive ?? stash.up?.via]; // T40: a Picture World's arrival spot, in front of its way back (overnight 2026-12-05: or the realm def's own `arrival`)
         if (Array.isArray(at)) { game.player.pos.set(at[0], at[1], at[2]); game.player.yaw = at[3] ?? game.player.yaw; }
         const sp = follow?.spot, np = game.player;
         if (Array.isArray(sp) && sp.slice(0, 3).every(Number.isFinite)) { // beside the host
@@ -730,7 +736,8 @@ export function createRealms(game, { createWorld, save, size }) {
       if (def.parent) stash.up = { id: def.parent, ret: cleanRet(saved.realmUp?.ret), via: cleanVia(saved.realmUp?.via, def.id), edits: null }; // T40
       createWorld(realmSeed(w.seed, def.seedSalt), game.realmEdits[def.id], def.size, { realm: def });
       game.place = def.id;
-      const sv = saved.realmVersions?.[def.id] ?? 1, rp = sv === (def.version ?? 1) || def.convert?.[sv] || def.sameCells?.includes(sv) ? saved.realmPos : null; // T41: a converted version keeps its spot (nothing moved); T42: sameCells = an older version whose cells did not move // T35: another version of the realm: arrive at the start
+      const sv = saved.realmVersions?.[def.id] ?? 1, rp0 = sv === (def.version ?? 1) || def.convert?.[sv] || def.sameCells?.includes(sv) ? saved.realmPos : null;
+      const rp = sv !== (def.version ?? 1) && def.keepPos && Array.isArray(rp0) && rp0.slice(0, 3).every(Number.isFinite) && !def.keepPos(rp0) ? null : rp0; // (overnight 2026-12-05: a converted spot where a place moved away) // T41: a converted version keeps its spot (nothing moved); T42: sameCells = an older version whose cells did not move // T35: another version of the realm: arrive at the start
       const np = game.player;
       if (Array.isArray(rp) && rp.slice(0, 3).every(Number.isFinite)) { np.pos.set(rp[0], rp[1], rp[2]); np.yaw = rp[3] || 0; np.pitch = rp[4] || 0; }
       if (Array.isArray(rp) && rp.slice(0, 3).every(Number.isFinite)) np.setFrame?.(rp[5]); // Cube Planets: the 6th value is the frame (0-23; missing = upright); only a world with gravityAt reads it
@@ -817,6 +824,7 @@ export function cleanRealmEdits(saved, versions) {
       const from = def.convert?.[v];
       if (!from) continue;
       edits = convertRealmEdits(list, from, def.size);
+      if (def.keepEdit) { const [W, D] = def.size; edits = edits.filter(e => !Array.isArray(e) || !Number.isInteger(e[0]) || def.keepEdit(e[0] % W, Math.floor(e[0] / (W * D)), Math.floor(e[0] / W) % D)); } // (overnight 2026-12-05: cells whose place moved away)
     }
     const max = def.size[0] * def.size[1] * 48;
     out[id] = edits.filter(e => Array.isArray(e) && Number.isInteger(e[0]) && Number.isInteger(e[1]) && e[0] >= 0 && e[0] < max && e[1] >= 0 && e[1] < 256);

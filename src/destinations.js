@@ -307,15 +307,15 @@ addDestination({
       madeText: 'A scribbled patch! Step in to colour it back in.' }));
   },
 });
-// Owner 2026-12-05: the Practice Pages (the ability places, wobbleland.js GATES): a row to the nearest gate (just outside it).
+// Owner 2026-12-05: the Practice Book (the ability places, wobbleland.js GATES = practicebook.js BOOK_GATES): a row to the nearest gate (just outside it).
 addDestination({
   id: 'wobbleLab',
   rows: game => {
     if (!game.world?.wobble) return [];
     const near = () => { const p = game.player.pos; return WOBBLE_GATES.slice().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; };
-    return [new SpotDestination({ id: 'wobbleLab', group: 'now', icon: '📓', label: 'Practice Pages', radius: 4,
+    return [new SpotDestination({ id: 'wobbleLab', group: 'now', icon: '📓', label: 'Practice Book', radius: 4,
       where: () => { const g = near(); return [g.x + 0.5 + g.out[0] * 2, g.z + 0.5 + g.out[1] * 2]; },
-      madeText: "The Practice Pages! Try your creatures' abilities here." })];
+      madeText: "The Practice Book! Try your creatures' abilities here." })];
   },
 });
 /* ==== end of chapter 3 scribble ==== */

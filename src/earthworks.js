@@ -17,31 +17,24 @@
 // own chests, +3 Capture Cubes each).
 import { B } from './blocks.js';
 import { thingAt } from './things.js';
+import { placed } from './practicebook.js'; // (overnight 2026-12-05: the places are in the Practice Book; each keeps its layout round its own anchor)
 
 export const PROP = B.HOUSE_PROP; // (solid, never drawn: a model shows the boulder or ball; wobblelive.js Earthworks)
 export const SOFT = B.MUD;        // soft earth's block
 export const MOUNDS = [ // { x, z }: the middle of a 3 x 3 hump of soft earth with a cross on top; a chest one under its middle
-  { id: 'mound1', x: 12, z: 10 }, { id: 'mound2', x: 100, z: 6 }, { id: 'mound3', x: 210, z: 52 },
-  { id: 'mound4', x: 44, z: 66 }, { id: 'mound5', x: 96, z: 168 }, { id: 'mound6', x: 152, z: 141 },
+  placed('mound1', [12, 10], { id: 'mound1', x: 12, z: 10 }), // (overnight 2026-12-05: in the Practice Book; mounds 2-4 went with the old Practice Pages)
+  { id: 'mound5', x: 96, z: 168 }, { id: 'mound6', x: 152, z: 141 }, // (in Puddle Meadow: unchanged)
 ];
 export const CAVES = [ // rock lumps (w x d x h) with a room inside, the mouth (2 wide, 2 tall) in the south face, a boulder in it
-  { id: 'cave1', x: 26, z: 52, w: 8, d: 9, h: 5 }, { id: 'cave2', x: 168, z: 50, w: 8, d: 9, h: 5 }, { id: 'cave3', x: 182, z: 4, w: 8, d: 9, h: 5 },
+  placed('cave1', [26, 52], { id: 'cave1', x: 26, z: 52, w: 8, d: 9, h: 5 }), // (overnight 2026-12-05: caves 2-3 went with the old Practice Pages)
 ];
-export const DIG_PATCH = { x0: 132, z0: 40, n: 7, digs: 5, case: { x: 135, z: 36 } }; // 7 x 7 squares (every one in reach from outside its rim), two deep; 5 wrong holes and it rumbles shut; the case north of it
-export const GARDEN = { // the grid is n x n (gx 0..8, gz 0..8 from x0, z0) in a low wall; the case north of it
+export const DIG_PATCH = placed('digpatch', [132, 40], { x0: 132, z0: 40, n: 7, digs: 5, case: { x: 135, z: 36 } }); // 7 x 7 squares (every one in reach from outside its rim), two deep; 5 wrong holes and it rumbles shut; the case north of it
+export const GARDEN = placed('garden', [90, 40], { // the grid is n x n (gx 0..8, gz 0..8 from x0, z0) in a low wall; the case north of it
   x0: 90, z0: 40, n: 9, case: { x: 94, z: 36 },
   posts: [[8, 5], [5, 6], [1, 1], [0, 4], [3, 6], [1, 8]], holes: [[2, 5], [3, 3]], balls: [[7, 4], [3, 2]], // (found by a search: 5 pushes, the straight push fails)
-};
+});
 export const PUSH = { hold: 0.22, move: 0.3, ball: 0.1, away: 14, home: 4, leave: 1.5 }; // hold = pushing this long moves it; ball = s a cell; away / home = a boulder rolls home when you are this far for this long
 export const WARM = [0, 1, 2, 3]; // a hole's level by its distance to the key (the bigger of the two: a square ring): 1 red, 2 orange, 3 yellow, else blue
-// The flat ground under the places (wayland.js areaFlat: heightAt eases them to the plain ground)
-export const FLATS = [
-  { x0: DIG_PATCH.x0 - 6, x1: DIG_PATCH.x0 + DIG_PATCH.n + 5, z0: DIG_PATCH.case.z - 5, z1: DIG_PATCH.z0 + DIG_PATCH.n + 5 },
-  { x0: GARDEN.x0 - 6, x1: GARDEN.x0 + GARDEN.n + 5, z0: GARDEN.case.z - 5, z1: GARDEN.z0 + GARDEN.n + 6 },
-  ...CAVES.map(c => ({ x0: c.x - 4, x1: c.x + c.w + 3, z0: c.z - 3, z1: c.z + c.d + 5 })),
-  ...MOUNDS.map(m => ({ x0: m.x - 3, x1: m.x + 3, z0: m.z - 3, z1: m.z + 3 })),
-];
-
 const hash = n => { let h = (n * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return h >>> 0; };
 // the key's square in round n (the same on every device)
 export const keyOf = n => { const h = hash(n + 7); return [h % DIG_PATCH.n, Math.floor(h / DIG_PATCH.n) % DIG_PATCH.n]; };
