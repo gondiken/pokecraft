@@ -2009,7 +2009,7 @@ export default async function ({ browser, base, t }) {
           };
           go();
         });
-      }, [[g1.id, g2.id, g3.id], LN.x0]);
+      }, [[g1.id, g2.id, g3.id, ...L.grumps.slice(3).map(q => q.id)], LN.x0]); // (B3: the shy lamb behind the Scribble's gate comes before the chest)
       let r = await page.evaluate(() => window.__charmRun()), pics = [];
       for (let k = 0; k < 4 && r.pause; k++) { pics.push(r.pause); await shot(page, `charm-lane-${r.pause}.png`); r = await page.evaluate(() => window.__charmRun()); }
       await frames(page, 6);
