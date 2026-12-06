@@ -1241,6 +1241,10 @@ export default async function ({ browser, base, t }) {
       const m = await climb('mash');
       const mt = await toasts(page), mi = await page.evaluate(() => window.pokecraft.gymLive.of('part:wobble').info().growheal);
       t.ok(m.flicked && m.fell && !mi.bloomed, `the Sunflower Steps' ending: mashing E at Budling as the last head rises: the thorns flick Snugbun off and it falls (${JSON.stringify(m)}; "${mt}")`);
+      // pictures: Budling grey in its ball of thorns over the last head (from its side), then ringed with gold while a heal now lands
+      await climb('side');
+      await page.evaluate(() => { const p = window.pokecraft.player; p.pitch = 0.1; }); await frames(page, 3); await snap('sunend-ball.png');
+      await poll(page, 'g.world.trials.growheal.budGlow()'); await frames(page, 1); await snap('sunend-glow.png');
       // the skilled way: to Budling's side of the head, E only while the ball glows, keep still: free
       const s = await climb('glow');
       await frames(page, 6);
