@@ -55,6 +55,7 @@ export function createNavUi(game) {
       el('button', { class: `nav-row${auto ? ' on' : ''}`, id: 'nav-auto', onclick: () => { game.nav.clear(); game.updateGuide?.(); game.closeNav?.(); } },
         el('span', { class: 'nav-icon' }, '⭐'), el('span', { class: 'nav-text' }, el('b', {}, 'Let the arrow choose'), el('small', {}, 'It shows the next gym.')), mark(auto)),
       note,
+      ...section('Adventure', by('quest').map(row)), // owner 2026-12-06 (adventure.js)
       ...(gyms.length ? [el('h3', {}, 'Gyms'), el('div', { class: 'nav-tiles' }, ...gyms.map(tile))] : []),
       ...section('Places', [...by('places'), ...by('realm')].map(row)),
       ...section('Now', by('now').map(row)),

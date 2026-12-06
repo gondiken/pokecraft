@@ -14,8 +14,9 @@ import { MID_X, MID_Z } from './world.js';
 import { GYMS } from './gyms.js';
 import { pictureWorld, fullName } from './pictureworlds.js'; // T40
 import { openPatches, GATES as WOBBLE_GATES } from './wobbleland.js'; // chapter 3: Wobbleland's patches
-import { hillsRoute, HILL_PATCHES } from './bumpyhills.js';
-import { inBook, PLACE_NAMES } from './practicebook.js'; // owner 2026-12-06: the named places in the Practice Book // A2: Bumpy Hills' patches are reached along its journey
+import { hillsRoute, HILL_PATCHES } from './bumpyhills.js'; // A2: Bumpy Hills' patches are reached along its journey
+import { inBook, PLACE_NAMES } from './practicebook.js'; // owner 2026-12-06: the named places in the Practice Book
+import { ADVENTURE, adventureStep, adventureCount } from './adventure.js'; // owner 2026-12-06: the places as one adventure
 
 const dist2 = (p, x, z) => Math.hypot(x - p.x, z - p.z);
 
@@ -199,7 +200,7 @@ export const DESTINATIONS = [
 export function addDestination(source) { removeDestination(source.id); DESTINATIONS.push(source); }
 export function removeDestination(id) { const i = DESTINATIONS.findIndex(s => s.id === id); if (i >= 0) DESTINATIONS.splice(i, 1); }
 
-export const GROUPS = ['gyms', 'places', 'realm', 'now'];
+export const GROUPS = ['quest', 'gyms', 'places', 'realm', 'now']; // ('quest': owner 2026-12-06, Wobbleland's adventure)
 
 // The rows for the panel, in group order, for the world you are in: [{ dest, reason }].
 export function destinationsFor(game) {
@@ -359,27 +360,29 @@ class PlaceDestination extends SpotDestination {
     };
   }
 }
+// one named place's row (o: { id, group, label } to show it as something else: the adventure's "Next" row)
+export function placeDest(game, n, o = {}) {
+  const w = game.world, done = n.key && game.beaten?.includes?.(n.key) ? ' ✓' : '', label = o.label ?? (PLACE_NAMES[n.id] ?? n.label) + done;
+  const base = { id: o.id ?? `place:${n.id}`, group: o.group ?? 'places', icon: o.icon ?? n.icon, label, radius: 6, sub: o.sub ?? '' };
+  if (n.id === 'hills') {
+    const knot = HILL_PATCHES.find(q => q.size === 'knot') ?? HILL_PATCHES[HILL_PATCHES.length - 1];
+    return new JourneyDestination({ ...base, patch: knot, where: () => [knot.x + 0.5, knot.z + 0.5], madeText: 'The top of Bumpy Hills!' });
+  }
+  const b = w.placeBoxes?.get(n.id);
+  if (!b) return null;
+  const c = [(b.x0 + b.x1 + 1) / 2, (b.z0 + b.z1 + 1) / 2];
+  return new PlaceDestination({ ...base, where: () => c, madeText: `The ${PLACE_NAMES[n.id] ?? n.label}!` });
+}
 addDestination({
   id: 'wobblePlaces',
-  rows: game => {
-    const w = game.world;
-    if (!w?.wobble || !w.placeBoxes) return [];
-    const out = [];
-    for (const n of NAMED_PLACES) {
-      const done = n.key && game.beaten?.includes?.(n.key) ? ' ✓' : '';
-      if (n.id === 'hills') {
-        const knot = HILL_PATCHES.find(q => q.size === 'knot') ?? HILL_PATCHES[HILL_PATCHES.length - 1];
-        out.push(new JourneyDestination({ id: 'place:hills', group: 'places', icon: n.icon, label: n.label + done, patch: knot, radius: 6,
-          where: () => [knot.x + 0.5, knot.z + 0.5], madeText: 'The top of Bumpy Hills!' }));
-        continue;
-      }
-      const b = w.placeBoxes.get(n.id);
-      if (!b) continue;
-      const c = [(b.x0 + b.x1 + 1) / 2, (b.z0 + b.z1 + 1) / 2];
-      out.push(new PlaceDestination({ id: `place:${n.id}`, group: 'places', icon: n.icon, label: (PLACE_NAMES[n.id] ?? n.label) + done, radius: 6, where: () => c,
-        madeText: `The ${n.label}!` }));
-    }
-    return out;
-  },
+  rows: game => (game.world?.wobble && game.world.placeBoxes ? NAMED_PLACES.map(n => placeDest(game, n)).filter(Boolean) : []),
 });
+// Owner 2026-12-06 ("these missions to lead to each other ... like an adventure", adventure.js): the next step on top.
+export function adventureDest(game) {
+  if (!game.world?.wobble || !game.world.placeBoxes) return null;
+  const s = adventureStep(game.beaten), n = s && NAMED_PLACES.find(q => q.id === s.place);
+  if (!n) return null;
+  return placeDest(game, n, { id: 'adventure', group: 'quest', icon: '🗺️', label: `Adventure: ${s.label} (${adventureCount(game.beaten) + 1} / ${ADVENTURE.length})` });
+}
+addDestination({ id: 'adventure', rows: game => { const d = adventureDest(game); return d ? [d] : []; } });
 /* ==== end of chapter 3 scribble ==== */

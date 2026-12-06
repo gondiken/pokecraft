@@ -1,0 +1,36 @@
+// Owner 2026-12-06 ("I want these missions to lead to each other ... like an adventure"): Wobbleland's places as ONE trail. Pure, no imports.
+// Each step is a place (its "Where to go" row id, destinations.js NAMED_PLACES) with the key that says it is done (its friend rescued).
+// When a step is done, the friend you just rescued tells you where the next one is (`tip`), and the guide arrow goes there by itself
+// (wobblelive.js `Adventure`); "Where to go" shows the next step on top. Steps done out of order are skipped. Append-only ids.
+//   step: { id, place, label, key, tip }   tip = what the friend of the step BEFORE says when this one comes next
+export const ADVENTURE = [
+  { id: 'glassmaze', place: 'glassmaze', label: 'Glass Maze', key: 'pw:wobble:puzzlet',
+    tip: 'The Scribble has trapped creatures all over Wobbleland! Someone is stuck at the top of the Glass Maze, in the Practice Book.' },
+  { id: 'echopath', place: 'echopath', label: 'Echo Path', key: 'pw:wobble:echopath',
+    tip: 'Puzzlet: "From up there I saw a little bat lost on the Echo Path, just next door!"' },
+  { id: 'lanternwalk', place: 'lanternwalk', label: 'Lantern Walk', key: 'pw:wobble:lanternwalk',
+    tip: 'Echobat: "Peep! I hear someone crying in a cage, at the end of the Lantern Walk!"' },
+  { id: 'burrowrun', place: 'burrowrun', label: 'Burrow Run', key: 'pw:wobble:moles',
+    tip: 'Hushcoon: "Shh... I heard digging under the stone hill. A mole family is stuck in the Burrow Run!"' },
+  { id: 'clockbridge', place: 'clockbridge', label: 'Clock Bridge', key: 'pw:wobble:ringaling',
+    tip: 'The moles: "From our tunnels we heard a bell stop ringing, on the Clock Bridge!"' },
+  { id: 'goatlane', place: 'goatlane', label: 'Goat Lane', key: 'pw:wobble:goatlane',
+    tip: 'Ringaling: "Ring ring! A lamb is shut in behind the grumpy goats, down the Goat Lane!"' },
+  { id: 'sunsteps', place: 'sunsteps', label: 'Sunflower Steps', key: 'pw:wobble:budling',
+    tip: 'Flufflamb: "Baa! The sunflowers are sad. Little Budling is caught in thorns over the Sunflower Steps!"' },
+  { id: 'mossback', place: 'hurtgiant', label: 'Mossback', key: 'pw:wobble:mossback',
+    tip: 'Budling: "My big friend Mossback is hurt, by the lake on top of the cave hill. Please heal it!"' },
+  { id: 'inkmarsh', place: 'inkmarsh', label: 'Ink Marsh', key: 'pw:wobble:inkclean',
+    tip: 'Mossback can ferry you to the Marsh Landing. Someone is stuck in the ink at the end of the Ink Marsh!' },
+  { id: 'hills', place: 'hills', label: 'Bumpy Hills', key: 'pw:wobble:patch27',
+    tip: 'Rubbit: "The Scribble ran east, up into Bumpy Hills! Its biggest knot is on the top."' },
+];
+export const ADVENTURE_DONE = 'You freed everyone the Scribble trapped! Wobbleland is safe again.';
+
+// The step to do now: the first not done (null = all done). beaten = the save's beaten list.
+export function adventureStep(beaten = []) {
+  const has = new Set(beaten);
+  return ADVENTURE.find(s => !has.has(s.key)) ?? null;
+}
+// How many are done (for "3 / 10").
+export const adventureCount = (beaten = []) => { const has = new Set(beaten); return ADVENTURE.filter(s => has.has(s.key)).length; };

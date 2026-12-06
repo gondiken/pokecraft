@@ -35,7 +35,8 @@ import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
 import { nameOf, statsFor, buildModel, animateModel, disposeModel, makeCreature } from './species.js';
 import { CampFriends, rescueHere } from './campfriendslive.js'; // overnight 2026-12-05/06: rescued friends wait at the Camp
-import { signSpots, PLACE_NAMES } from './practicebook.js'; // overnight 2026-12-05: the Practice Book's station signs
+import { signSpots, PLACE_NAMES } from './practicebook.js';
+import { ADVENTURE, ADVENTURE_DONE, adventureStep, adventureCount } from './adventure.js'; // owner 2026-12-06: the places as one adventure // overnight 2026-12-05: the Practice Book's station signs
 import { SELF_PIECES } from './selfpieces.js'; // owner 2026-12-05: Hide!, Rewind! on yourself, Sense alerts (anywhere in Wobbleland)
 
 export const POT = {
@@ -2557,7 +2558,35 @@ class CloudLayer extends Piece {
   info() { return { cloudLayer: this.mesh ? this.mesh.count : 0, cloudsHidden: this.hidden?.size ?? 0 }; }
 }
 
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, BookSigns, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
+// Owner 2026-12-06 ("I want these missions to lead to each other ... like an adventure"): adventure.js' trail. When a step is done the
+// friend you just freed tells you where the next one is (a toast 2.5 s after its own thanks) and the guide arrow goes there by itself
+// ("Where to go" shows it on top as 🗺️ Adventure). Coming back into Wobbleland with no place chosen, the arrow follows it again.
+class Adventure extends Piece {
+  constructor(scene) { super(scene); this.step = undefined; this.wait = -1; this.chose = false; this.toldFirst = false; }
+  lead(tell) {
+    const g = this.game, s = adventureStep(g.beaten || []);
+    if (!s) { if (tell) g.ui?.toast?.('🎉 ' + ADVENTURE_DONE); return; }
+    if (tell) g.ui?.toast?.('🗺️ ' + s.tip);
+    if (this.quiet) { this.quiet = false; return; }
+    const r = g.nav?.rows?.().find(x => x.dest.id === 'adventure'); // (through game.nav: no import of destinations.js here)
+    if (r && !r.reason) { g.nav.choose(r.dest); g.updateGuide?.(); }
+  }
+  update(dt) {
+    const g = this.game; if (!g?.beaten) return;
+    const s = adventureStep(g.beaten), id = s?.id ?? 'done';
+    if (this.step === undefined) { // the first frame here: lead on (and tell a newcomer what the adventure is, once a session)
+      this.step = id;
+      const first = id === ADVENTURE[0].id && !g.toldOnce?.has('adventure');
+      if (first) g.toldOnce?.add('adventure');
+      if (!g.nav?.choice && (first || adventureCount(g.beaten) > 0)) { this.wait = first ? 4 : 0.5; this.tell = first; this.quiet = first; } // (a newcomer is only told: the arrow keeps to the meadow's patches until a first friend is freed)
+      return;
+    }
+    if (id !== this.step) { this.step = id; this.wait = 2.5; this.tell = true; } // a step done (its own thanks toast first)
+    if (this.wait >= 0 && (this.wait -= dt) < 0) this.lead(this.tell);
+  }
+  info() { return { adventure: this.step, adventureCount: adventureCount(this.game?.beaten || []) }; }
+}
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, BookSigns, Adventure, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
 
 export class WobbleLive {
   constructor(game, part) {
