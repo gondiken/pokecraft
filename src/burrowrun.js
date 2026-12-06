@@ -18,9 +18,19 @@
 //   fork). Digging straight on, toward the chest, at random, digging once and walking on, waiting 2 s at a fork, standing still: never.
 //   The end: the chest room (a stone room in the hill with a glass skylight: you see the chest from the hill's top) and its plank back
 //   door that opens only from inside.
+//   **The ending (overnight 2026-12-05/06, task B1; plans/chapter3-main.md section 6 "Ends with a meaning"):** the chest room is a mole
+//   family's den. The Scribble scribbled their tunnels shut and greyed them: a Magmole and her two little ones huddle there, grey and
+//   scared, seen through the skylight from the hill's top. Digging your way to them (the whole run: the worm's clue, the earth falling in
+//   behind you) and stepping into their den frees them ('freed'): their colours come back, and they dig the way through the hill open FOR
+//   GOOD (setFreed: the way on stays open, the scribbled dead ends are plain stone, the back door stays open both ways: a shortcut through
+//   the hill; the need place goes). Saved at once by the game: the key FAMILY_KEY (campfriends.js `moles`: the family waits at Inkpot
+//   Camp). The chest stays as a small extra. Step E: the earth falling in and the scribble's cave-in run on the place's own clock
+//   (wayshelp.js 'burrowrun': Easy / Hard, kind help; Normal with no misses = bit for bit as before); a puff back = a miss, the den = won.
 import { B } from './blocks.js';
 import { aimAt, thingAt } from './things.js';
-import { placed } from './practicebook.js'; // (overnight 2026-12-05: in the Practice Book; the layout below is relative to the hill's corner)
+import { placed } from './practicebook.js';
+import { WaysHelp } from './wayshelp.js'; // (B1: step E)
+import { addCampFriend } from './campfriends.js'; // (B1: the mole family waits at the Camp once freed) // (overnight 2026-12-05: in the Practice Book; the layout below is relative to the hill's corner)
 
 // x0..x1, z0..z1: the hill (its way on a lattice of nodes 2 apart from (lx, lz), node (i, j) at x lx + 2i, z lz + 2j; the cells are one wide
 // and two tall at the floor, ground + 1); crumble: how long a dig takes; fill: a dug block fills in again this long after it opened (it
@@ -29,7 +39,13 @@ import { placed } from './practicebook.js'; // (overnight 2026-12-05: in the Pra
 export const BURROW = placed('burrowrun', [61, 44], {
   id: 'burrowrun', x0: 61, x1: 75, z0: 44, z1: 68, lx: 62, lz: 49, crumble: 0.3, fill: 2.6, warn: 0.9, spoil: 0.6, reach: 6,
   room: { x0: 65, x1: 71, z0: 45, z1: 47 }, chest: [68, 46], door: [68, 44], start: [68.5, 70.5],
-}, { xs: ['lx'], zs: ['lz'], xz: ['chest', 'door', 'start'] });
+  moles: [[66.1, 46.45, 1], [65.6, 45.45, 0.6], [67.25, 45.4, 0.6]], // (B1: the mole family in its den, [x, z, size]: the mother, two little ones)
+}, { xs: ['lx'], zs: ['lz'], xz: ['chest', 'door', 'start', 'moles'] });
+// B1, the ending: the saved key (in `beaten`) and the family at Inkpot Camp (campfriends.js). Magmole: the game's only mole ("Digs tunnels").
+// It does not join your team: it is a Fire creature (Glow, Burn), so as your creature it could not even Dig (the owner's question).
+export const FAMILY_KEY = 'pw:wobble:moles';
+addCampFriend({ id: 'moles', key: FAMILY_KEY, species: 'magmole', name: 'The mole family', spot: [-10, 4],
+  line: 'Our tunnels are open for you now!', thanks: 'Their tunnels through the hill stay open for you.' });
 export const EARTH = B.DIRT; // (the way's soft earth; the hill round it is stone)
 // The way on as lattice nodes (from the node behind the entrance, (3, 9), to the node in front of the chest room, (3, 0)) and the dead ends:
 // one block of earth beside a fork node, toward `to` (a scribble curls out of it). Forks: (3, 8) three ways (straight on and right: dead),
@@ -114,9 +130,10 @@ export function burrowLand(world, put, heightAt) {
   const doorCells = [[R.door[0], f, R.door[1]], [R.door[0], f + 1, R.door[1]]];
   for (const [x, y, z] of doorCells) put(x, y, z, B.PLANKS);
   put(R.chest[0], f, R.chest[1], B.CHEST);
-  world.burrow = { ...R, g, f, cells, doorCells, top };
+  const need = { id: R.id, needs: 'dig', box: { x0: R.x0, x1: R.x1 + 1, y0: g - 1, y1: g + 8, z0: R.z0 - 1, z1: R.z1 + 3 } };
+  world.burrow = { ...R, g, f, cells, doorCells, top, need, freed: false };
   spots.push([(R.x0 + R.x1 + 1) / 2, (R.z0 + R.z1 + 1) / 2, 12]);
-  return [{ id: R.id, needs: 'dig', box: { x0: R.x0, x1: R.x1 + 1, y0: g - 1, y1: g + 8, z0: R.z0 - 1, z1: R.z1 + 3 } }];
+  return [need];
 }
 
 // The rules, one step after the player moved. set(x, y, z, id): a live block (LiveCells in the game: never solid inside you).
@@ -126,6 +143,21 @@ export class BurrowRun {
     this.w = world; this.set = set; this.t = 0; this.events = []; this.log = []; this.counts = {};
     this.R = world.burrow ?? null;
     this.cells = this.R ? this.R.cells.map(c => ({ c, open: null })) : [];
+    this.help = new WaysHelp(); // (B1 step E: the falling earth's and the cave-in's clock, wayshelp.js)
+    this.reset();
+  }
+  // B1 step E: the place's own clock (= t on Normal with no misses); a cell's `open` and `spoilAt` are on it. clockAt(s): a moment s of the
+  // run's time on it (exactly s while the clock is the run's time)
+  get ct() { return this.help.clock(BURROW.id, this.t); }
+  clockAt(s) { const c = this.ct; return c === this.t ? s : c - (this.t - s) * this.help.rate(BURROW.id); }
+  // B1, the ending: the mole family free = the way through the hill open for good (the game sets it from the saved key, the run when you
+  // step into the den). false = the Burrow Run as built ("Start this world over")
+  get freed() { return !!this.R?.freed; }
+  setFreed(v) {
+    if (!this.R || !!v === this.freed) return;
+    this.R.freed = !!v;
+    const P = this.w.needPlaces, q = this.R.need, i = P && q ? P.indexOf(q) : -1;
+    if (P && q) { if (v && i >= 0) P.splice(i, 1); else if (!v && i < 0) P.push(q); }
     this.reset();
   }
   // everything back as built (a new run on the same world: a reload of the live part, each bot try, a puff back)
@@ -134,23 +166,32 @@ export class BurrowRun {
     this.digging = null; // { k, at }: a dig under way (the block crumbles away at `at`)
     this.spoilAt = null; this.reached = false; this.doorOpen = false;
     if (this.R) for (const [x, y, z] of this.R.doorCells) this.set(x, y, z, B.PLANKS);
+    if (this.freed) { // (B1: the moles dug the way open for good: it never fills in, the scribbled dead ends are stone, the back door open)
+      for (const C of this.cells) {
+        if (C.c.dead) for (let y = this.R.f; y <= this.R.f + 1; y++) this.set(C.c.x, y, C.c.z, B.STONE);
+        else this.dugOut(C);
+      }
+      this.reached = true; this.doorOpen = true;
+      for (const [x, y, z] of this.R.doorCells) this.set(x, y, z, B.AIR);
+    }
   }
   fillIn(C) { for (let y = this.R.f; y <= this.R.f + 1; y++) this.set(C.c.x, y, C.c.z, EARTH); C.open = null; }
   dugOut(C) { for (let y = this.R.f; y <= this.R.f + 1; y++) this.set(C.c.x, y, C.c.z, B.AIR); C.open = this.t; }
   // a cell's state now: 'shut', 'digging' (k: 0..1), 'open' (k: 0..1 of its time; `falling` in its last BURROW.warn s) or 'caving' (a
   // scribble's cave-in under way)
   stateOf(k, t = this.t) {
-    const C = this.cells[k];
+    const C = this.cells[k], c = this.clockAt(t); // (B1: the falling in on the place's clock; the dig on yours)
     if (this.digging?.k === k) return { st: 'digging', k: 1 - Math.max(0, this.digging.at - t) / BURROW.crumble };
     if (C.open == null) return { st: 'shut', k: 0 };
-    if (this.spoilAt != null) return { st: 'caving', k: 1 - Math.max(0, this.spoilAt - t) / BURROW.spoil };
-    const s = t - C.open;
+    if (this.freed) return { st: 'open', k: 0, falling: false };
+    if (this.spoilAt != null) return { st: 'caving', k: 1 - Math.max(0, this.spoilAt - c) / BURROW.spoil };
+    const s = c - C.open;
     return { st: 'open', k: Math.min(1, s / BURROW.fill), falling: s > BURROW.fill - BURROW.warn };
   }
   // can a digger dig cell k now? (it is earth, the cell it opens out of is open, or it is the entrance; no other dig under way)
   diggable(k) {
     const C = this.cells[k];
-    if (!C || C.open != null || this.digging || this.spoilAt != null) return false;
+    if (!C || C.open != null || this.digging || this.spoilAt != null || this.freed) return false;
     const p = C.c.parent;
     return p == null || this.cells[p].open != null;
   }
@@ -176,7 +217,7 @@ export class BurrowRun {
   // a tap on a cell (touch) or a press at it (E): a digger digs it (when it can); anyone else is told why once
   tapped(cell, abilities) {
     const th = thingAt(this.w, cell.x, cell.y, cell.z);
-    if (th?.run !== BURROW.id) return false;
+    if (th?.run !== BURROW.id || this.freed) return false;
     if (!(abilities || []).includes('dig')) { this.events.push({ kind: 'heavy', what: 'burrow' }); return true; }
     this.act({ k: th.k });
     return true;
@@ -188,35 +229,39 @@ export class BurrowRun {
   puff(p, ev, why) {
     p.pos.set(BURROW.start[0], this.R.g + 1, BURROW.start[1]); p.vel?.set?.(0, 0, 0); p.yaw = 0; p.climbing = false;
     this.lastCaught = why; ev.push({ kind: 'caught', why }, { kind: 'puffed' });
+    this.help.miss(BURROW.id); // (B1 step E: a miss)
     this.reset();
   }
   step(p, dt) {
     this.t += dt;
     const ev = this.events; this.events = [];
     if (!this.R) return ev;
-    const t = this.t, pos = p.pos;
+    const t = this.t, pos = p.pos, ct = this.ct; // (ct: the place's clock, B1 step E)
     // a dig: the block crumbles away; a dead end shows its scribble (the cave-in starts), the last block opens the chest room
     if (this.digging && t >= this.digging.at) {
       const C = this.cells[this.digging.k], c = C.c, when = this.digging.at;
-      this.digging = null; this.dugOut(C); C.open = when;
+      this.digging = null; this.dugOut(C); C.open = this.clockAt(when);
       ev.push({ kind: 'dug', k: c.k, x: c.x + 0.5, y: this.R.f + 1, z: c.z + 0.5 });
-      if (c.leaf === 'dead') { this.spoilAt = when + BURROW.spoil; ev.push({ kind: 'scribbled', k: c.k, x: c.x + 0.5, y: this.R.f + 1, z: c.z + 0.5 }); }
+      if (c.leaf === 'dead') { this.spoilAt = C.open + BURROW.spoil; ev.push({ kind: 'scribbled', k: c.k, x: c.x + 0.5, y: this.R.f + 1, z: c.z + 0.5 }); }
       if (c.leaf === 'room') { this.reached = true; ev.push({ kind: 'reach' }); }
     }
     // a scribble's cave-in: the whole tunnel falls in (you are puffed back out if you are in it)
-    if (this.spoilAt != null && t >= this.spoilAt) {
+    if (this.spoilAt != null && ct >= this.spoilAt) {
       if (this.cells.some(C => C.open != null && this.inCell(p, C)) && !this.inRoom(pos)) { this.puff(p, ev, 'scribble'); return this.done(ev); }
       for (const C of this.cells) if (C.open != null) this.fillIn(C);
       this.spoilAt = null; ev.push({ kind: 'caved' });
     }
     // the earth falls back in: a dug block fills up again BURROW.fill after it opened
     for (const C of this.cells) {
-      if (C.open == null || this.spoilAt != null || t < C.open + BURROW.fill) continue;
+      if (C.open == null || this.spoilAt != null || this.freed || ct < C.open + BURROW.fill) continue;
       if (this.inCell(p, C)) { if (this.inRoom(pos)) continue; this.puff(p, ev, 'fill'); return this.done(ev); } // (half in the chest room: safe, it fills once you are in)
       this.fillIn(C); ev.push({ kind: 'filled', k: C.c.k });
     }
-    // the chest room's back door: open while you are inside the room (never shut on you)
+    // B1, the ending: stepping into the den (the way dug to it) frees the mole family; the way through the hill stays open for good
     const inside = this.inRoom(pos);
+    if (inside && this.reached && !this.freed) { this.help.won(BURROW.id); this.setFreed(true); ev.push({ kind: 'freed' }); }
+    // the chest room's back door: open while you are inside the room (never shut on you; open both ways once the moles are free)
+    if (this.freed) return this.done(ev);
     if (inside !== this.doorOpen) {
       const blocked = !inside && this.R.doorCells.some(([x, y, z]) => p.overlapsBlock?.(x, y, z));
       if (!blocked) { this.doorOpen = inside; for (const [x, y, z] of this.R.doorCells) this.set(x, y, z, inside ? B.AIR : B.PLANKS); ev.push({ kind: 'door', open: inside }); }
@@ -229,6 +274,6 @@ export class BurrowRun {
     return ev;
   }
   info() {
-    return { open: this.cells.filter(C => C.open != null).map(C => C.c.k), digging: this.digging?.k ?? null, faces: this.faces(), caving: this.spoilAt != null, reached: this.reached, door: this.doorOpen };
+    return { open: this.cells.filter(C => C.open != null).map(C => C.c.k), digging: this.digging?.k ?? null, faces: this.faces(), caving: this.spoilAt != null, reached: this.reached, door: this.doorOpen, freed: this.freed, help: this.help.info() };
   }
 }

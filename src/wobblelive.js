@@ -24,7 +24,7 @@ import { B } from './blocks.js';
 import { ECHO, HUSH, WALK, TOP } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense
 import { FLOAT, REWIND, shutterBox } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
 import { CHARM, KINDS } from './charm.js'; // step D (night 2026-11-29/30): Charm
-import { BURROW, faceOf } from './burrowrun.js'; // owner 2026-12-05: the Burrow Run (Dig)
+import { BURROW, faceOf, FAMILY_KEY as MOLES_KEY } from './burrowrun.js'; // owner 2026-12-05: the Burrow Run (Dig) (B1: its mole family)
 import { GIANT, SORES, soreAt, healSpot, THAW, STOPS, FAMILY_KEY, inFortAt } from './hurtgiant.js'; // owner 2026-12-05: Heal's two places: the Hurt Giant (and its ending, overnight 2026-12-05)
 import { INK, geyserAt, inMarsh } from './inkmarsh.js'; // and the Ink Marsh
 import { teamMax } from './teamsize.js'; // (Rubbit joins your team, or your box: three in Wobbleland)
@@ -34,7 +34,7 @@ import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big 
 import { abilitySvg } from './abilityicons.js';
 import { portrait } from './ui.js';
 import { nameOf, statsFor, buildModel, animateModel, disposeModel, makeCreature } from './species.js';
-import { CampFriends } from './campfriendslive.js'; // overnight 2026-12-05/06: rescued friends wait at the Camp
+import { CampFriends, rescueHere } from './campfriendslive.js'; // overnight 2026-12-05/06: rescued friends wait at the Camp
 import { signSpots } from './practicebook.js'; // overnight 2026-12-05: the Practice Book's station signs
 import { SELF_PIECES } from './selfpieces.js'; // owner 2026-12-05: Hide!, Rewind! on yourself, Sense alerts (anywhere in Wobbleland)
 
@@ -1058,6 +1058,28 @@ class BurrowLook extends Piece {
     this.dirt = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x24180c }), 260);
     for (const m of [this.clue, this.dirt]) { m.frustumCulled = false; m.count = 0; m.setColorAt(0, BW_PINK); this.group.add(m); }
     const R = this.s.world.burrow; this.mid = [(R.x0 + R.x1 + 1) / 2, (R.z0 + R.z1 + 1) / 2];
+    this.moles = null; this.freedT = -99; // (B1: the mole family's models, built when near; when they were freed)
+  }
+  // B1, the ending: the mole family in its den: grey, trembling, wound in the Scribble's ink while trapped; freed: colours back, a hop,
+  // then they dig down out of sight (off to Inkpot Camp). Their models only while near (and for 3.4 s after the freeing).
+  molesShow(on) {
+    const W = this.s.world.burrow;
+    if (on && !this.moles) {
+      const [gx, gz] = [W.cells.find(c => c.leaf === 'room').x + 0.5, W.room.z1 + 1];
+      this.moles = W.moles.map(([x, z, s]) => { const m = buildModel('magmole'); m.position.set(x, W.f, z); m.rotation.y = Math.atan2(gx - x, gz - z); m.userData.size = s * 0.9; m.scale.setScalar(s * 0.9); this.group.add(m); return m; });
+      this.molesGrey(1);
+    } else if (!on && this.moles) { for (const m of this.moles) { this.group.remove(m); disposeModel(m); } this.moles = null; }
+  }
+  molesGrey(k) { // (as MarshLook's palGrey: each colour pulled toward its grey)
+    for (const m of this.moles ?? []) m.traverse(o => {
+      if (!o.isMesh) return;
+      for (const mat of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!mat?.color) continue;
+        const c = mat.userData.moleOrig ??= mat.color.clone(), l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+        mat.color.setRGB(c.r + (l * 0.8 - c.r) * 0.85 * k, c.g + (l * 0.8 - c.g) * 0.85 * k, c.b + (l * 0.82 - c.b) * 0.85 * k);
+        if (mat.emissive) { const e = mat.userData.moleEm ??= mat.emissive.clone(); mat.emissive.setRGB(e.r * (1 - k), e.g * (1 - k), e.b * (1 - k)); }
+      }
+    });
   }
   near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
   offer(p) { return offerOf(this.run?.aimed(p, p.be?.abilities ?? [])); }
@@ -1074,12 +1096,31 @@ class BurrowLook extends Piece {
     this.clock += dt;
     const R = this.run, W = R.R, me = this.game.player?.pos, d = this.d, F = W.f, T = this.clock, cells = W.cells;
     for (const e of R.log.splice(0)) this.event(e);
+    const fam = (this.game.beaten || []).includes(MOLES_KEY); // (B1: the saved key is the truth: a load, "Start this world over")
+    if (fam !== R.freed) R.setFreed(fam);
     const on = !!me && Math.hypot(me.x - this.mid[0], me.z - this.mid[1]) < FAR;
     this.clue.visible = this.dirt.visible = on;
+    this.molesShow(on && (!R.freed || T - this.freedT < 3.4));
     if (!on) return;
+    if (!R.freed && Math.hypot(me.x - this.mid[0], me.z - this.mid[1]) < 16) whyOnce(this.game, 'burrowmoles', 'A mole family is stuck in this hill! Dig your way to them.');
     const put = (m, i, x, y, z, sx, sy, sz, c, ry = 0, rx = 0, rz = 0) => { d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, c); };
     let ci = 0, di = 0;
     const CN = 196, DN = 256;
+    if (this.moles) { // B1: the mole family: grey and trembling in the Scribble's ink; freed: colours back, a hop, then down out of sight
+      const since = T - this.freedT, k = R.freed ? Math.max(0, 1 - since / 0.8) : 1;
+      this.molesGrey(k);
+      this.moles.forEach((m, i) => {
+        const [x, z, s] = W.moles[i], sz = m.userData.size;
+        if (!R.freed) {
+          m.position.set(x + Math.sin(T * 31 + i) * 0.02, F, z); animateModel(m, T * 0.3, false);
+          for (let j = 0; j < 8 && ci < CN; j++) { const a = T * (2.4 + i * 0.3) + j * 0.8, r = 0.45 * s; put(this.clue, ci++, x + Math.cos(a) * r, F + 0.15 + (j % 4) * 0.2 * s, z + Math.sin(a) * r, 0.42 * s, 0.035, 0.035, j === 5 ? BW_RED : BW_INK, -a, 0, (j % 3 - 1) * 0.5); }
+        } else {
+          const hop = Math.max(0, Math.sin(since * 8 + i)) * 0.35 * Math.max(0, 1 - since / 2.2), down = Math.max(0, since - 2.4);
+          m.position.set(x, F + hop - down * 1.3, z); m.scale.setScalar(sz * Math.max(0.05, 1 - down)); animateModel(m, T, true);
+          if (down > 0) for (let j = 0; j < 4 && di < DN; j++) { const a = T * 6 + j * 1.6 + i; put(this.dirt, di++, x + Math.cos(a) * 0.35, F + 0.15 + Math.abs(Math.sin(a)) * 0.3, z + Math.sin(a) * 0.35, 0.12, 0.12, 0.12, BW_CRUMB, a); }
+        }
+      });
+    }
     // the clues on every face you can dig now
     for (const fc of R.faces()) {
       const f = faceOf(cells, F, fc.k), bx = -f.dx, bz = -f.dz, sx = f.dz, sz = -f.dx; // (b: out of the face toward you; s: along it)
@@ -1133,9 +1174,15 @@ class BurrowLook extends Piece {
     else if (e.kind === 'scribbled') { snd('wobble'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0x3a3a46 }); }
     else if (e.kind === 'caught') { snd('boing'); whyOnce(this.game, 'burrow' + e.why, e.why === 'scribble' ? 'Scribble! That way was a dead end. Dig where the worm is!' : 'The earth fell back in! Keep digging.'); }
     else if (e.kind === 'reach') { snd('win'); const [x, z] = this.s.world.burrow.chest; this.s.puff({ x: x + 0.5, y: this.s.world.burrow.f + 1, z: z + 0.5, colour: 0xffd84a }, 1); }
+    else if (e.kind === 'freed') { // B1: the mole family is free: saved at once (they wait at the Camp), the way through the hill opens for good
+      const W = this.s.world.burrow; this.freedT = this.clock; snd('flowerpop');
+      for (const [x, z] of W.moles) this.s.puff({ x, y: W.f + 0.6, z, colour: 0xff8a3a });
+      for (const c of W.cells.filter(q => !q.dead).filter((q, i) => i % 5 === 0)) this.s.puff({ x: c.x + 0.5, y: W.f + 1, z: c.z + 0.5, colour: 0x8a5a32 });
+      rescueHere(this.game, 'moles');
+    }
     else if (e.kind === 'heavy') whyOnce(this.game, e.what);
   }
-  info() { return this.run ? { burrow: this.run.info(), burrowClues: this.clue.visible ? this.clue.count : 0, burrowDirt: this.dirt.visible ? this.dirt.count : 0, burrowWord: this.game.player ? this.near(this.game.player) : null } : {}; }
+  info() { return this.run ? { burrow: this.run.info(), burrowClues: this.clue.visible ? this.clue.count : 0, burrowDirt: this.dirt.visible ? this.dirt.count : 0, burrowWord: this.game.player ? this.near(this.game.player) : null, moles: this.moles ? (this.run.freed ? 'free' : 'grey') : null } : {}; }
 }
 
 // Step D, night 2026-11-29/30, pair 3 (sneaksense.js): Sneak and Sense. The rules are wayland.js Trials' SneakSenseRun; this draws the

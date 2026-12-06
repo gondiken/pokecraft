@@ -45,6 +45,10 @@
 //   burrow (owner 2026-12-05, src/burrowrun.js, in Root Run's place): digging the earth with the worm at each fork always (Rattlepup,
 //          Pebblor, a Treasure and a Pirate digger, a kid 0.35 s late too); digging once and walking on, always straight on, toward the chest,
 //          a random face, spinning round pressing, 2 s at a fork, standing outside never; nobody without Dig gets in
+//          B1 (overnight 2026-12-05/06, the ending): every row that gets in frees the mole family (`freed` with each win); then `ending`:
+//          freed, the need place gone; a reload (a new run on the freed world) has the way open: anyone (on foot, a healer) walks through the
+//          hill and out of the back door and back again, 12 s in the tunnel and nothing falls in; "start over" shuts it again. On Easy /
+//          WAYS_KIND=max the `slow` row (2 s at every fork) is 'any': the slower falling earth is for a slow child (step E, wayshelp.js)
 //   giant (owner 2026-12-05, src/hurtgiant.js): healing Mossback's glowing thorn from its own side, keeping still while it heals and stepping
 //   out of the red ring once it stops always (Snugbun, Food, Pixie, Grass, a kid 0.3 s late); standing still, never dodging, circling while
 //   mashing, 0.7 s late never; a walker, flier, swimmer, climber, freezer, parkour runner or you on foot never reach the fort (its gate shut).
@@ -1042,19 +1046,53 @@ export async function runBurrow({ fps = [60, 20], tries = 8 } = {}) {
     healer: [B.healer, 'skilled', 'never'], climber: [B.climber, 'skilled', 'never'], flier: [B.flier, 'skilled', 'never'], pusher: [B.pusher, 'skilled', 'never'], zapper: [B.zapper, 'skilled', 'never'], onFoot: [null, 'skilled', 'never'],
   };
   for (const w of (process.env.BURROW_WAITS || '').split(',').filter(Boolean)) rows['wait' + w] = [B.digger, 'wait' + w, 'any'];
+  // B1: a slow child (2 s at every fork) may get in on Easy / with the most kind help: that is what the slower falling earth is for
+  const { DIFFICULTY } = await import('../src/difficulty.js');
+  if (DIFFICULTY.current?.id === 'easy' || process.env.WAYS_KIND === 'max') rows.slow[2] = 'any';
+  const unfree = () => { R.freed = false; const P = E.w.needPlaces; if (P && R.need && !P.includes(R.need)) P.push(R.need); }; // (B1: each try on the hill as built)
   const inRoom = (E2, tr) => tr.burrow.inRoom(E2.player.pos);
   for (const [name, [body, kind, want]] of Object.entries(rows)) for (const f of fps) {
-    let wins = 0; const times = [], why = {};
+    let wins = 0, freed = 0; const times = [], why = {};
     for (let i = 0; i < tries; i++) {
-      let caught = null;
+      let caught = null; unfree();
       const res = play(E, { body, start: [R.start[0] + ((i % 3) - 1) * 0.6, R.g + 1, R.start[1] + 0.8], yaw: 0, phase: 0, fps: f, secs: 45, brain: burrowBrain(kind, i), won: inRoom,
         lost: (E2, tr) => { const L = tr.burrow.log, c = L.find(e => e.kind === 'caught'); L.length = 0; if (c) caught = c.why; return !!c; } });
-      if (res.won) { wins++; times.push(res.t); } else { const k = caught ?? 'out'; why[k] = (why[k] ?? 0) + 1; }
+      if (res.won) { wins++; times.push(res.t); if (R.freed) freed++; } else { const k = caught ?? 'out'; why[k] = (why[k] ?? 0) + 1; }
     }
-    out[`burrowrun.${name}@${f}`] = { wins, of: tries, times: times.join(' '), why };
+    out[`burrowrun.${name}@${f}`] = { wins, of: tries, times: times.join(' '), why, ...(wins ? { freed } : {}) };
     if (want === 'always' && wins < tries) problems.push(`the Burrow Run: ${name} at ${f} fps got in only ${wins}/${tries}`);
     if (want === 'never' && wins) problems.push(`the Burrow Run: ${name} at ${f} fps got in ${wins}/${tries}`);
+    if (freed !== wins) problems.push(`the Burrow Run: ${name} at ${f} fps: ${wins} in, but the moles freed only ${freed} times`);
   }
+  // B1, the ending: freed once, then the way through the hill stays open (a reload = a new run on the freed world)
+  for (const f of fps) {
+    unfree();
+    const won = play(E, { body: B.digger, start: [R.start[0], R.g + 1, R.start[1] + 0.8], yaw: 0, phase: 0, fps: f, secs: 45, brain: burrowBrain('skilled'), won: inRoom });
+    const need = (E.w.needPlaces || []).some(q => q.id === R.id), wasFreed = R.freed;
+    const pts = R.cells.length ? E.BU.burrowRoute(R.cells).map(k => [R.cells[k].x + 0.5, R.cells[k].z + 0.5]) : [];
+    const roomIn = [R.chest[0] + 1.5, R.chest[1] + 0.5], outDoor = [R.door[0] + 0.5, R.door[1] - 2.5], outFront = [R.start[0], R.start[1] + 1];
+    const walkPts = (list, wait = null) => (E2, tr, t, st) => { // (walk point to point; `wait`: stand still this long at that point)
+      st.i ??= 0; const q = list[st.i];
+      if (!q) return {};
+      if (wait && st.i === wait[0] && (st.w ??= t) + wait[1] > t && Math.hypot(q[0] - E2.player.pos.x, q[1] - E2.player.pos.z) < 0.35) return {};
+      const k = walkTo(E2.player, q[0], q[1], 0.3); if (!k) { st.i++; return {}; } return k;
+    };
+    const caughtLog = (E2, tr) => tr.burrow.log.some(e => e.kind === 'caught');
+    const through = (body, list, won, wait) => play(E, { body, start: [R.start[0], R.g + 1, R.start[1]], yaw: 0, phase: 0, fps: f, secs: 60, brain: walkPts(list, wait), won, lost: caughtLog });
+    const fwd = [outFront, ...pts, roomIn, [R.door[0] + 0.5, R.door[1] + 1.4], [R.door[0] + 0.5, R.door[1] + 0.5], outDoor];
+    const north = (E2) => E2.player.pos.z < R.door[1] - 1.5;
+    const a = R.freed ? through(null, fwd, north) : { won: false };
+    const b = R.freed ? through(B.healer, fwd, north, [8, 12]) : { won: false };
+    // and back: from beyond the back door, through the room and down the tunnel, out of the entrance
+    const back = R.freed ? play(E, { body: null, start: [outDoor[0], R.g + 1, outDoor[1]], yaw: Math.PI, phase: 0, fps: f, secs: 60, brain: walkPts(fwd.slice().reverse()), won: E2 => E2.player.pos.z > R.z1 + 1.2, lost: caughtLog }) : { won: false };
+    const T2 = new E.W.Trials(E.w).burrow; // (a reload: the run built again on the freed world)
+    const openNow = T2.info().open.length, faces = T2.faces().length;
+    T2.setFreed(false); // ("Start this world over")
+    const shut = T2.info().open.length === 0 && T2.faces().length === 1 && (E.w.needPlaces || []).some(q => q.id === R.id);
+    out[`burrowrun.ending@${f}`] = { won: won.won, t: won.t, freed: wasFreed, needGone: !need, onFoot: a.won && a.t, healer12s: b.won && b.t, back: back.won && back.t, reloadOpen: openNow, faces, startOver: shut };
+    if (!won.won || !wasFreed || need || !a.won || !b.won || !back.won || openNow !== pts.length || faces || !shut) problems.push(`the Burrow Run's ending at ${f} fps: ${JSON.stringify(out[`burrowrun.ending@${f}`])}`);
+  }
+  unfree();
   return { problems, out };
 }
 
