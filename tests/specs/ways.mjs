@@ -130,7 +130,7 @@
 //           blows the fire out), the model player's Burn! through each gap frees it (saved at once), it rides Mossback's shell, the ferry
 //           to the Marsh Landing, a reload (still well), the landing's glow home (mossback-*.png in plans/chapter3/heal/)
 //   giantendipad: the same on an emulated iPad with taps (why, Swap, the round button through the gaps; mossback-ipad.png)
-//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|heal|healipad|burrow|burrowipad|giant|marsh|healipad2|giantend|giantendipad|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
+//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|heal|healipad|burrow|burrowipad|giant|marsh|healipad2|giantend|giantendipad|sneak|sense|sneakipad|charmend|sneakend|senseend|endsipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
 import path from 'node:path';
 import { devices } from 'playwright';
 import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
@@ -2208,6 +2208,144 @@ export default async function ({ browser, base, t }) {
       }
     }
     t.ok(!page.errors.length, `${tag}sneak / sense: no page errors (${page.errors.join('; ')})`);
+    await page.context().close();
+  }
+
+  // B3 (overnight 2026-12-05/06): the three endings with real keys through the game's loop: the Goat Lane's lamb (charmend), the Lantern
+  // Walk's Hushcoon (sneakend), the Echo Path's lost Echobat (senseend): each rescue celebrated and saved at once, all three at Inkpot Camp
+  // after a reload; endsipad: the lamb with taps on the action button (charm-end-*.png, sneak-sense/sneak-end-*.png, sense-end-*.png)
+  if (want('charmend') || want('sneakend') || want('senseend') || want('endsipad')) for (const dev of [(want('charmend') || want('sneakend') || want('senseend')) && null, want('endsipad') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
+    const ipad = !!dev, tag = ipad ? 'iPad: ' : '';
+    const page = await openGame(browser, base, { query: '?preview', ...(dev ? { contextOptions: devices[dev] } : {}) });
+    await newGame(page, 0);
+    const TEAM = ['snugbun', 'bushling', 'thinkit'];
+    await page.evaluate(async ([TEAM]) => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = TEAM.map(s => S.makeCreature(s, 30)); }, [TEAM]);
+    await intoWobble(page, { creature: true });
+    const as = async sp => { for (let k = 0; k < 3 && (await be(page)).species !== sp; k++) { await page.keyboard.press(['Digit1', 'Digit2', 'Digit3'][TEAM.indexOf(sp)]); await frames(page, 3); } };
+    const CH = path.join(ROOT, 'plans', 'chapter3', 'charm'), SN = path.join(ROOT, 'plans', 'chapter3', 'sneak-sense');
+    const pic = async (dir, name) => { await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren()); await page.screenshot({ path: path.join(dir, name), timeout: 180000 }); console.log(`    screenshot ${path.relative(ROOT, path.join(dir, name))}`); };
+    await page.evaluate(() => { const u = window.pokecraft.ui, c0 = u.celebrate.bind(u); window.__yay = []; u.celebrate = (a, b, ...x) => { window.__yay.push(`${a} ${b ?? ''}`); return c0(a, b, ...x); }; });
+    const yay = () => page.evaluate(() => (window.__yay || []).join(' | '));
+    const saved = key => page.evaluate(([key]) => ({ key: window.pokecraft.beaten.includes(key), saved: (localStorage.getItem('pokecraft-save-v2') || '').includes(key) }), [key]);
+    const KEYS = { goatlane: 'pw:wobble:goatlane', lanternwalk: 'pw:wobble:lanternwalk', echopath: 'pw:wobble:echopath' };
+    const done = [];
+    if (want('charmend') || ipad) {
+      // the Goat Lane to its end as Snugbun: each goat charmed when its eyes glow, then the lamb behind the Scribble's gate: walk up, keep
+      // still, charm it each time it peeks (E, or on the iPad a tap on the action button: a real touch through the game)
+      await as('snugbun');
+      const L = await page.evaluate(async () => { const g = window.pokecraft, M = await import('/src/charm.js'), G = g.world.charm.groups.find(q => q.id === 'goatlane'); return { g: G.g, ids: G.grumps.map(q => q.id), lamb: G.lamb.id, LANE: M.LANE, lx: G.lamb.x, head: M.headY(G.lamb) }; });
+      await put(page, L.LANE.x1 + 4.5, L.g + 1, L.LANE.z + 0.5, Math.PI / 2, -0.05); await frames(page, 3);
+      await page.evaluate(async ([ids, ipad]) => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.charm, M = await import('/src/charm.js');
+        const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+        let presses = 0, onAt = null, peek = false;
+        window.__laneRun = () => new Promise(res => {
+          const t0 = performance.now();
+          const go = () => {
+            const Q = ids.map(id => R.grumps.find(q => q.g.id === id)).find(q => q.state === 'block');
+            if (!Q) { p.keys = {}; res({ through: true, presses, grumps: R.counts.grump ?? 0, freed: R.freed }); return; }
+            p.keys.KeyW = p.pos.x > Q.g.x + 2.45; p.yaw = Math.PI / 2;
+            if (!p.keys.KeyW) {
+              p.keys = {}; p.lookAt({ x: Q.g.x, y: M.headY(Q.g), z: Q.g.z });
+              const on = R.onYou(Q); if (on) onAt ??= R.t; else onAt = null;
+              if (on && Q.g.lamb && !peek) { peek = true; res({ pause: 'peek' }); return; }
+              if (on && !Q.charmed && R.t - onAt >= 0.15 && g.touch?.cur?.().act.label === 'Charm!') { if (ipad) { res({ tap: true }); return; } key('KeyE', true); key('KeyE', false); presses++; }
+            }
+            if (performance.now() - t0 > 1500000) { p.keys = {}; res({ timeout: true, presses }); } else requestAnimationFrame(go);
+          };
+          go();
+        });
+      }, [[...L.ids], ipad]);
+      let r = await page.evaluate(() => window.__laneRun()), taps = 0;
+      for (let k = 0; k < 60 && (r.pause || r.tap); k++) {
+        if (r.pause) await pic(CH, ipad ? 'charm-end-ipad-peek.png' : 'charm-end-peek.png');
+        if (r.tap) { await page.tap('#btn-act'); taps++; }
+        r = await page.evaluate(() => window.__laneRun());
+      }
+      const y = await yay(), s = await saved(KEYS.goatlane);
+      await frames(page, 10);
+      const gate = await page.evaluate(([L]) => { const g = window.pokecraft; return [1, 2, 3].map(d => g.world.get(Math.floor(L.lx) + 1, L.g + d, L.LANE.z)); }, [L]);
+      await page.evaluate(([L]) => { const p = window.pokecraft.player; p.lookAt({ x: L.lx + 0.5, y: L.g + 1.2, z: L.LANE.z + 0.5 }); }, [L]); await frames(page, 4);
+      await pic(CH, ipad ? 'charm-end-ipad-free.png' : 'charm-end-free.png');
+      t.ok(r.through && r.freed && /Flufflamb is free/.test(y) && s.key && s.saved && gate.every(b => !b), `${tag}the Goat Lane through the game's loop as Snugbun (${ipad ? `${taps} taps on the action button` : `${r.presses} E presses`}, each when the eyes glow; the lamb only peeks while you keep still): the three goats aside, the Scribble's gate bursts, the lamb is free ("${y}"), saved at once (${JSON.stringify(s)}), the gate's cells open (${gate.join()})`);
+      done.push('goatlane');
+    }
+    if (want('sneakend') && !ipad) {
+      // the Lantern Walk as Bushling, to its end: follow Snoozle into his room, sneak to the cage while he naps and keep still by it
+      // (the lock opens), then lead the Hushcoon out of the back door before he wakes (the bots' model player, keys through the game)
+      await as('bushling');
+      const run = await page.evaluate(async () => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.sneaksense, SSm = await import('/src/sneaksense.js'), Bm = await import('/tests/sneaksensebrains.mjs'), W = SSm.WALK;
+        const looking = s => s.kind !== 'walk' && s.kind !== 'nap' && s.kind !== 'gone';
+        const brain = Bm.prisonerBrain({ keep: s => (looking(s) ? 3.1 : 1.3) }, 'skilled'), st = {}, n0 = R.counts.spotted ?? 0, w0 = R.counts.woke ?? 0, E = { player: p, SS: SSm }, tr = { sneaksense: R };
+        R.walkT0 = R.t; p.pos.set(W.start[0], R.walk.W.g + 1, W.start[1] + 2); p.vel.set(0, 0, 0);
+        let pick = null;
+        return await new Promise(res => {
+          const t0 = performance.now();
+          const go = () => { for (let n = 0; n < 6; n++) { if (n) { p.update(0.05); g.gymLive.update(0.05); g.being.step(0.05); } if (step()) return; } requestAnimationFrame(go); };
+          const step = () => {
+            const k = brain(E, tr, R.t, st);
+            p.keys = { KeyW: !!k.KeyW, KeyS: !!k.KeyS, KeyA: !!k.KeyA, KeyD: !!k.KeyD }; p.pitch = -0.15;
+            if (!pick && R.prisoner.pick > 1.2) { pick = { at: R.prisoner.pick }; p.keys = {}; res({ pause: true }); window.__sneakGo = () => new Promise(r2 => { res = r2; go(); }); return true; }
+            const end = R.walkFreed ? 'freed' : (R.counts.spotted ?? 0) > n0 ? 'spotted' : (R.counts.woke ?? 0) > w0 ? 'woke' : performance.now() - t0 > 900000 ? 'time' : null;
+            if (end) { p.keys = {}; res({ end, state: R.prisoner.state }); return true; }
+            return false;
+          };
+          go();
+        });
+      });
+      let r = run;
+      if (r.pause) { await page.evaluate(() => { const p = window.pokecraft.player; p.pitch = -0.35; }); await frames(page, 2); await pic(SN, 'sneak-end-pick.png'); r = await page.evaluate(() => window.__sneakGo()); }
+      const y = await yay(), s = await saved(KEYS.lanternwalk);
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = -Math.PI / 2; p.pitch = -0.2; }); await frames(page, 4);
+      await pic(SN, 'sneak-end-free.png');
+      t.ok(r.end === 'freed' && /Hushcoon is free/.test(y) && s.key && s.saved, `the Lantern Walk through the game's loop as Bushling: into Snoozle's room behind him, kept still by the cage while he naps (the lock opens), the Hushcoon led out of the back door (${r.end}): "${y}", saved at once (${JSON.stringify(s)})`);
+      done.push('lanternwalk');
+    }
+    if (want('senseend') && !ipad) {
+      // the Echo Path's islet, to its end as Thinkit: the "Peep... peep!", then echo from the east edge, walk along the edge to what lit up,
+      // echo again, until the whole hidden way to the nook is known; walk it from memory to the lost Echobat
+      await as('thinkit');
+      const N = await page.evaluate(() => { const B0 = window.pokecraft.world.trials.sneaksense.bridges.find(q => q.b.nest); return { I: B0.b.landing, lift: B0.b.lift }; });
+      await put(page, N.I.x1 + 0.4, 32, N.lift[1] + 0.5, -Math.PI / 2, -0.4); await frames(page, 4);
+      const heard = await toastLike(page, /lost in the clouds/);
+      const run = await page.evaluate(async () => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.sneaksense, SSm = await import('/src/sneaksense.js'), Bm = await import('/tests/sneaksensebrains.mjs');
+        const tr = { sneaksense: Object.assign(Object.create(R), { doEcho: () => g.gymLive.use(p) }) }, brain = Bm.nestBrain('skilled', 0), st = {}, n0 = R.counts.puffed ?? 0;
+        return await new Promise(res => {
+          const t0 = performance.now();
+          const go = () => { for (let n = 0; n < 6; n++) { if (n) { p.update(0.05); g.gymLive.update(0.05); g.being.step(0.05); } if (step()) return; } requestAnimationFrame(go); };
+          const step = () => {
+            const k = brain({ player: p, SS: SSm }, tr, R.t, st);
+            p.keys = { KeyW: !!k.KeyW, KeyS: !!k.KeyS, KeyA: !!k.KeyA, KeyD: !!k.KeyD }; p.pitch = -0.35;
+            const end = R.echoFound ? 'found' : performance.now() - t0 > 900000 ? 'time' : null;
+            if (end) { p.keys = {}; res({ end, falls: (R.counts.puffed ?? 0) - n0 }); return true; }
+            return false;
+          };
+          go();
+        });
+      });
+      const y = await yay(), s = await saved(KEYS.echopath);
+      await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = Math.PI / 2; p.pitch = -0.3; }); await frames(page, 4);
+      await pic(SN, 'sense-end-found.png');
+      t.ok(/lost in the clouds/.test(heard) && run.end === 'found' && /Echobat is free/.test(y) && s.key && s.saved, `the Echo Path's islet through the game's loop as Thinkit: "${heard.split(' | ').find(x => /lost/.test(x))}"; echoes and walks the hidden way from memory to the nook (${run.end}, ${run.falls} falls): "${y}", saved at once (${JSON.stringify(s)})`);
+      done.push('echopath');
+    }
+    // a reload: every friend freed here waits at Inkpot Camp
+    await page.evaluate(() => window.pokecraft.save?.(true));
+    await page.reload();
+    await page.waitForFunction(() => window.pokecraft?.world, null, { timeout: 120000 });
+    await page.evaluate(() => [...document.querySelectorAll('#title-buttons button')].find(b => /Continue/.test(b.textContent))?.click());
+    await waitFor(page, () => window.pokecraft.place === 'wobble' && !window.pokecraft.realms.busy, null, 120000);
+    await page.evaluate(async () => { const g = window.pokecraft, { CAMP } = await import('/src/wobbleland.js'); g.player.pos.set(CAMP.x + 0.5, 12.5, CAMP.z + 1); g.player.vel.set(0, 0, 0); g.player.yaw = Math.PI; g.player.pitch = -0.2; });
+    const there = await waitFor(page, ([d]) => { const f = window.pokecraft.gymLive.of('part:wobble')?.info?.().campFriends || []; return d.every(id => f.includes(id)); }, [done], 30000).then(() => true, () => false);
+    const friends = there && await page.evaluate(() => window.pokecraft.gymLive.of('part:wobble').info().campFriends);
+    const keys = await page.evaluate(([K]) => Object.values(K).filter(k => window.pokecraft.beaten.includes(k)), [KEYS]);
+    await frames(page, 6);
+    await pic(ipad ? CH : SN, ipad ? 'charm-end-ipad-camp.png' : 'ends-camp.png');
+    const still = await page.evaluate(() => { const R = window.pokecraft.world.trials; return { lamb: R.charm.freed, walk: R.sneaksense.walkFreed, echo: R.sneaksense.echoFound }; });
+    t.ok(friends && keys.length === done.length && (!done.includes('goatlane') || still.lamb) && (!done.includes('lanternwalk') || still.walk) && (!done.includes('echopath') || still.echo), `${tag}after a reload: ${done.join(', ')} stand at Inkpot Camp (${JSON.stringify(friends)}), keys kept (${keys.length}), the places stay done (${JSON.stringify(still)})`);
+    t.ok(!page.errors.length, `${tag}endings: no page errors (${page.errors.join('; ')})`);
     await page.context().close();
   }
 
