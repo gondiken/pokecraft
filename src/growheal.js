@@ -18,7 +18,8 @@ import { B } from './blocks.js';
 import { aimAt, thingAt } from './things.js';
 import { aimBall, aimRod, bestAim } from './aimrule.js'; // owner 2026-12-05: aim at the thing you see
 import { placed } from './practicebook.js';
-import { WaysHelp } from './wayshelp.js'; // (B4, overnight 2026-12-05/06: step E, the flowers' own clock 'sunsteps') // (overnight 2026-12-05: the places are in the Practice Book; each keeps its layout round its own anchor)
+import { WaysHelp } from './wayshelp.js';
+import { addCampFriend } from './campfriends.js'; // (B4: Budling waits at Inkpot Camp once free) // (B4, overnight 2026-12-05/06: step E, the flowers' own clock 'sunsteps') // (overnight 2026-12-05: the places are in the Practice Book; each keeps its layout round its own anchor)
 
 export const PROP = B.HOUSE_PROP; // (solid, never drawn: a model shows a bud, a curtain)
 export const HEAL = { bloom: 12, reach: 6 };               // a healed door stays open `bloom` s (never shut on you); `reach`: the big button's
@@ -49,6 +50,8 @@ export const BUD = { id: 'sunflower', key: 'pw:wobble:budling', species: 'budlin
 // the bloomed field: each head goes up (at SUN.rise), stays up `hold`, comes down, rests `rest` at the bottom; the next one `lag` s later
 // (it comes up level with the last one's top about a second into its hold: hop across)
 export const BLOOM = { hold: 3.5, rest: 2.5, lag: 4 };
+// Budling at Inkpot Camp once free (it tends the Camp's flowers for the Wizard; it does not join your team: the Ink Marsh's Rubbit does)
+addCampFriend({ id: BUD.id, key: BUD.key, species: BUD.species, name: 'Budling', spot: [-11, -1], line: 'The sun is out again! My flowers say thank you.', thanks: 'The sunflowers bloom for good. Budling waits at Inkpot Camp.' });
 const at = (w, x, y, z) => w.index(x, y, z);
 
 // A ray (eye, dir: unit) against a ball (c, r): the distance along the ray to it, or Infinity
@@ -340,7 +343,7 @@ export class GrowHealRun {
     if (!S || S.f !== this.last || S.wish[0] || S.wish[1]) { this.cast = null; ev.push({ kind: 'budstop' }); return; }
     if (C.fail != null && this.t >= C.t0 + C.fail - 1e-9) {
       const w = S.where(), cz = w.z - S.off[1];
-      S.leave(false); this.cast = null;
+      this.cast = null; S.leave(false);
       p.pos.set(w.x, w.y + 0.05, cz - SUN.r - 0.5); p.vel.set(...BUD.flick); // (out past the head's edge, away from Budling: you fall)
       this.left = { f: this.last, t: this.t + 2 };
       ev.push({ kind: 'flick' });

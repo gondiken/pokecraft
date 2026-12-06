@@ -19,7 +19,8 @@ import { DIG_PATCH } from './earthworks.js';
 import { windAt, RAPID, WIND, WIND_LOOK } from './fireice.js';
 import { bouldersAt, smudgeAt } from './slipthrough.js';
 import { ZAP, SLAM, TOP as SKY_TOP } from './zapsprint.js'; // step D (night 2026-11-29/30): Zap and Sprint
-import { HEAL, SUN, wellFor } from './growheal.js'; // step D (night 2026-11-29/30): Heal (Grow was taken out, owner 2026-12-05)
+import { HEAL, SUN, wellFor, BUD, budBall } from './growheal.js'; // (B4: Budling's ending)
+import { rescueHere } from './campfriendslive.js'; // (B4) // step D (night 2026-11-29/30): Heal (Grow was taken out, owner 2026-12-05)
 import { B } from './blocks.js';
 import { ECHO, HUSH, WALK, TOP } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense
 import { FLOAT, REWIND, shutterBox } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind
@@ -940,8 +941,11 @@ class GrowHeal extends Piece {
     const n0 = (m, n) => { for (let i = 0; i < n; i++) m.setColorAt(i, GH_GREY); };
     n0(this.petals, this.petals.count); n0(this.stems, this.stems.count); n0(this.heads, this.heads.count); n0(this.sunPetals, this.sunPetals.count);
     // the glow: gold diamonds round the next wilted head while a heal now gets you across, and sparkles round the chest on the pillar
-    this.sunGlow = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: 0xffd84a }), 30); this.sunGlow.count = 0;
-    this.group.add(this.petals, this.stems, this.heads, this.sunPetals, this.sunGlow);
+    this.sunGlow = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: 0xffd84a }), 60); this.sunGlow.count = 0; // (B4: 60: Budling's glow too)
+    // B4: Budling's ball of thorny scribble (ink strokes, a red one or two), its string up into the sky; Budling inside (greyed)
+    this.thorns = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), 40); this.thorns.count = 0;
+    this.budModel = null; this.freeT = null;
+    this.group.add(this.petals, this.stems, this.heads, this.sunPetals, this.sunGlow, this.thorns);
     this.group.traverse(o => { if (o.isInstancedMesh) o.frustumCulled = false; });
   }
   near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
@@ -959,6 +963,8 @@ class GrowHeal extends Piece {
     this.clock += dt;
     const R = this.run, d = this.d, me = this.game.player?.pos, far = (x, z) => !me || Math.hypot(me.x - x, me.z - z) > FAR;
     for (const e of R.log.splice(0)) this.event(e);
+    const budKey = (this.game.beaten || []).includes(BUD.key);
+    if (budKey !== R.bloomed) { R.setBloomed(budKey); R.freedAt = null; } // (B4: the saved key is the truth: a load, "Start this world over")
     const reset = () => { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); };
     const set = (mesh, i) => { d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); };
     // the doors: closed grey buds, or open in colour; the petals fall one by one as the bloom runs out
@@ -995,9 +1001,9 @@ class GrowHeal extends Piece {
       const HM = this.hm ??= new THREE.Matrix4(), LM = this.lm ??= new THREE.Matrix4(), q = this.hq ??= new THREE.Quaternion(), e = this.he ??= new THREE.Euler(), one = this.h1 ??= new THREE.Vector3(1, 1, 1), v = this.hv ??= new THREE.Vector3(), sc = this.hs ??= new THREE.Vector3(1.9, 1, 1.5);
       const pulse = 0.5 + 0.5 * Math.sin(this.clock * 7);
       this.flowers.forEach((f, i) => {
-        const st = R.flowerState(f), y = R.headOf(f), wilted = st === 'wilted', bend = wilted ? 1 : st === 'droop' ? Math.min(1, (R.t - f.healed - wellFor(f)) / SUN.droop) : 0;
-        const glow = R.healGlow(f);
-        const x = f.x + 0.5, g = St.g + 1, neck = wilted ? f.low + 1.2 : Math.max(g + 0.3, y - 0.3), hz = cz + 0.55 * bend, hy = wilted ? f.low + 0.1 : y - 0.15 - 0.6 * bend;
+        const st = R.flowerState(f), y = R.headOf(f), wilted = st === 'wilted', bend = wilted ? 1 : st === 'droop' ? Math.min(1, (R.ct - f.healed - wellFor(f)) / SUN.droop) : 0; // (B4: the flowers' clock R.ct; bloomed: never droops)
+        const glow = R.healGlow(f), sw = R.swayOf(f); // (B4: the last head's sway)
+        const x = f.x + 0.5, g = St.g + 1, neck = wilted ? f.low + 1.2 : Math.max(g + 0.3, y - 0.3), hz = cz + 0.55 * bend + sw, hy = wilted ? f.low + 0.1 : y - 0.15 - 0.6 * bend;
         const stemCol = bend > 0.5 ? GH_SAGE : GH_STEM;
         reset(); d.position.set(x, (g + neck) / 2, cz); d.scale.set(1.5, Math.max(0.1, neck - g), 1.5); set(this.stems, i * 4); this.stems.setColorAt(i * 4, stemCol); // (the stem, thick, up to its neck)
         const nl = Math.hypot(hz - cz, hy - neck); // (its neck, bent over when it wilts)
@@ -1008,7 +1014,7 @@ class GrowHeal extends Piece {
         }
         HM.compose(v.set(x, hy, hz), q.setFromEuler(e.set(bend * 1.75, 0, 0)), one); // (the head: flat on top when well, hanging face down toward you when wilted)
         this.heads.setMatrixAt(i, HM); this.heads.setColorAt(i, wilted ? GH_GREYDARK : GH_BROWN);
-        const left = wilted ? SUN.petals : Math.ceil((1 - (R.t - f.healed) / wellFor(f)) * SUN.petals - 1e-9);
+        const left = wilted || R.bloomed ? SUN.petals : Math.ceil((1 - (R.ct - f.healed) / wellFor(f)) * SUN.petals - 1e-9); // (B4: bloomed = all its petals)
         for (let j = 0; j < SUN.petals; j++) {
           const k = i * SUN.petals + j, an = j / SUN.petals * Math.PI * 2;
           if (!wilted && j >= left) { this.sunPetals.setMatrixAt(k, ZERO); continue; } // (its petals fall one by one: the time it has left)
@@ -1021,6 +1027,7 @@ class GrowHeal extends Piece {
         }
       });
       for (const m of [this.stems, this.heads, this.sunPetals]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+      gi = this.drawBud(St, gi);
       const P = St.pillar, chx = ((P.x0 + P.x1) >> 1), chz = ((P.z0 + P.z1) >> 1);
       if (this.s.world.get(chx, P.top + 1, chz) === B.CHEST) for (let j = 0; j < 8; j++) { // the chest on the pillar sparkles until it is opened
         const an = j / 8 * Math.PI * 2 + this.clock * 0.9, u = (this.clock * 0.6 + j / 8) % 1;
@@ -1028,6 +1035,55 @@ class GrowHeal extends Piece {
       }
     }
     this.sunGlow.count = gi; this.sunGlow.visible = gi > 0; this.sunGlow.instanceMatrix.needsUpdate = true; this.ringN = ring;
+    if (!sunOn) { this.thorns.visible = false; if (this.budModel) this.budModel.visible = false; }
+  }
+  // B4: Budling in its ball of thorny scribble over the last sunflower (greyed; gold diamonds round it while a heal now lands; light
+  // pouring in while you heal it); once free it hops out, spins, and is off to the Camp. -> the next free sunGlow slot
+  drawBud(St, gi) {
+    const R = this.run, L = R.last, d = this.d, T = this.clock, ball = budBall(L, St.z);
+    const since = this.freeT == null ? Infinity : this.clock - this.freeT, show = !R.bloomed || since < 2.4;
+    if (show && !this.budModel) { const m = buildModel(BUD.species); m.scale.setScalar(0.9); this.budModel = m; this.group.add(m); }
+    if (!show && this.budModel) { this.group.remove(this.budModel); disposeModel(this.budModel); this.budModel = null; }
+    let ti = 0;
+    if (this.budModel) {
+      const m = this.budModel, casting = R.cast ? Math.min(1, (R.t - R.cast.t0) / BUD.cast) : 0;
+      m.visible = true;
+      if (!R.bloomed) {
+        this.budGrey(1 - casting * 0.7);
+        m.position.set(ball.x, ball.y - 0.45 + Math.sin(T * 2) * 0.05, ball.z); m.rotation.set(0, Math.PI + Math.sin(T * 0.7) * 0.4, 0);
+        animateModel(m, T * 0.3, false);
+        // the scribble: ink strokes wound round it, a red one, a string up to the sky (they shrink as the heal pours in)
+        const k = 1 - casting * 0.5;
+        for (let j = 0; j < 14; j++) {
+          const a = T * (j % 2 ? 1.3 : -0.9) + j * 1.7, r = (0.75 + 0.1 * Math.sin(j * 2.3)) * k;
+          d.position.set(ball.x + Math.cos(a) * r, ball.y + Math.sin(a * 1.3 + j) * 0.55 * k, ball.z + Math.sin(a) * r); d.rotation.set(j * 0.7, a, a * 0.6 + j); d.scale.set(0.9 * k, 0.06, 0.06);
+          d.updateMatrix(); this.thorns.setMatrixAt(ti, d.matrix); this.thorns.setColorAt(ti++, j % 5 === 2 ? BW_RED : BW_INK);
+        }
+        d.position.set(ball.x, ball.y + 4.5, ball.z); d.rotation.set(0, 0, Math.sin(T * 0.8) * 0.05); d.scale.set(0.05, 8, 0.05); d.updateMatrix(); this.thorns.setMatrixAt(ti, d.matrix); this.thorns.setColorAt(ti++, BW_INK);
+        const glow = R.budGlow(), pulse = 0.5 + 0.5 * Math.sin(T * 7);
+        if (glow || casting) for (let j = 0; j < 14 && gi < 60; j++) { // gold diamonds round it: heal it now! (while healing: drawn in)
+          const an = j / 14 * Math.PI * 2 + T * 1.8, rr = (1.25 + 0.15 * pulse) * (1 - casting * 0.6);
+          d.position.set(ball.x + Math.cos(an) * rr, ball.y + Math.sin(an * 2 + T) * 0.3, ball.z + Math.sin(an) * rr); d.rotation.set(0, T * 3 + j, 0); d.scale.setScalar(2.2 + 0.9 * pulse); d.updateMatrix(); this.sunGlow.setMatrixAt(gi++, d.matrix);
+        }
+      } else { // free: colours back, a hop, a spin, smaller and gone (off to the Camp)
+        this.budGrey(0);
+        const h = Math.max(0, Math.sin(since * 6)) * 0.8 * Math.max(0, 1 - since / 2.4);
+        m.position.set(ball.x, ball.y - 0.45 + h, ball.z); m.rotation.set(0, Math.PI + since * 3, 0); m.scale.setScalar(0.9 * Math.max(0.05, Math.min(1, (2.4 - since) * 1.5)));
+        animateModel(m, T, true);
+      }
+    }
+    this.thorns.count = ti; this.thorns.visible = ti > 0; this.thorns.instanceMatrix.needsUpdate = true; if (this.thorns.instanceColor) this.thorns.instanceColor.needsUpdate = true;
+    return gi;
+  }
+  budGrey(k) { // (as the Ink Marsh's Rubbit: each colour pulled toward its grey)
+    this.budModel?.traverse(o => {
+      if (!o.isMesh) return;
+      for (const mat of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!mat?.color) continue;
+        const c = mat.userData.budOrig ??= mat.color.clone(), l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+        mat.color.setRGB(c.r + (l * 0.8 - c.r) * 0.8 * k, c.g + (l * 0.8 - c.g) * 0.8 * k, c.b + (l * 0.82 - c.b) * 0.8 * k);
+      }
+    });
   }
   event(e) {
     const snd = n => { try { sound.play(n); } catch { /* optional */ } };
@@ -1035,8 +1091,14 @@ class GrowHeal extends Piece {
     else if (e.kind === 'rise') snd('heal');
     else if (e.kind === 'droop' || e.kind === 'wilted') { if (e.what !== 'sunflower' || e.kind === 'droop') snd('wobble'); }
     else if (e.kind === 'heavy') whyOnce(this.game, e.what);
+    // B4: Budling
+    else if (e.kind === 'budsee') whyOnce(this.game, 'budsee', 'Budling is stuck in the thorns! Stand by it and Heal! when it glows.');
+    else if (e.kind === 'budcast') snd('heal');
+    else if (e.kind === 'budstop') whyOnce(this.game, 'budstop', 'Keep still while you heal!');
+    else if (e.kind === 'flick') { snd('boing'); whyOnce(this.game, 'budflick', 'Ouch! The thorns flicked you off. Heal only when it glows!'); }
+    else if (e.kind === 'freed') { this.freeT = this.clock; snd('win'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0xffd21a }, 1); rescueHere(this.game, BUD.id); }
   }
-  info() { return this.run ? { growheal: this.run.info(), glowing: this.run.flowers.map(f => this.run.healGlow(f)), glowDrawn: this.sunGlow?.visible ? this.ringN ?? 0 : 0 } : {}; }
+  info() { return this.run ? { growheal: this.run.info(), glowing: this.run.flowers.map(f => this.run.healGlow(f)), glowDrawn: this.sunGlow?.visible ? this.ringN ?? 0 : 0, budDrawn: !!this.budModel?.visible, thornsDrawn: this.thorns?.visible ? this.thorns.count : 0 } : {}; }
 }
 
 // Owner 2026-12-05 (burrowrun.js): the Burrow Run, Dig's deeper place in Root Run's place. The rules are wayland.js Trials' BurrowRun; this
