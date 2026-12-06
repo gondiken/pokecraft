@@ -48,6 +48,12 @@
 //   giant (owner 2026-12-05, src/hurtgiant.js): healing Mossback's glowing thorn from its own side, keeping still while it heals and stepping
 //   out of the red ring once it stops always (Snugbun, Food, Pixie, Grass, a kid 0.3 s late); standing still, never dodging, circling while
 //   mashing, 0.7 s late never; a walker, flier, swimmer, climber, freezer, parkour runner or you on foot never reach the fort (its gate shut).
+//   thaw (overnight 2026-12-05, task A3, hurtgiant.js THAW): Mossback's little one frozen in the Ice Fort, four shells under a turning frost
+//   guard: Burn! a moment after a gap's edge reaches your side always (Fire, Drake, Toxic, from any side; a kid 0.35 s late mostly, with a
+//   jittery hand too); 0.7 s late, pressing once a gap is right in front, mashing, at random, once and waiting, walking round, or only as a
+//   gap leaves never (random: rarely, at most 1 in 6); a healer, a freezer or you on foot never. THAW_TRIES, THAW_ROWS=skilled,kid,...
+//   ending: the whole ending in one go with the real Player (heal > swap > melt > out > landed > home), the need places and the ice gone,
+//   a reload well for good (never hurts again), "Start this world over" brings it all back, leaving the fort half melted refreezes it.
 //   marsh (owner 2026-12-05, src/inkmarsh.js; the ink takes real HP): healing in time and waiting for each geyser to splash always (a kid 0.35 s
 //   late too, and healing only at the last moment); healing only at the start, walking straight on, dawdling 1 s at each row never; non-healers (flier, sprinter...) never.
 //   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,marsh, WAYS_ROWS=..., GIANT_ROWS=..., MARSH_ROWS=...)
@@ -1081,7 +1087,7 @@ export async function runBurrow({ fps = [60, 20], tries = 8 } = {}) {
 /* ---- Heal's two places (owner 2026-12-05): the Hurt Giant (src/hurtgiant.js) and the Ink Marsh (src/inkmarsh.js) ---- */
 export async function healSetup() {
   const E = await growSetup(), b = id => E.C.bodyOf(id, E.S.SPECIES[id]);
-  E.HG = await import('../src/hurtgiant.js'); E.IM = await import('../src/inkmarsh.js');
+  E.HG = await import('../src/hurtgiant.js'); E.IM = await import('../src/inkmarsh.js'); E.B_PROP = (await import('../src/blocks.js')).B.HOUSE_PROP;
   Object.assign(E.B, { flyBug: E.B.bug });
   return E;
 }
@@ -1117,7 +1123,7 @@ export function giantBrain(kind, { late = 0, off = 0 } = {}) {
       if (ring.phase === 'lock') { st.lockAt ??= t; } else st.lockAt = null;
       const dr = Math.hypot(pos.x - ring.x, pos.z - ring.z);
       if (ring.phase === 'track') { if (cur >= 0) { p.lookAt(c); press(); } return {}; } // (stand still: it locks where you are)
-      if (t - st.lockAt >= late && dr < ring.r + 0.9 && !(R.casting && R.casting.at < R.atk.slamAt - 0.35)) { // step straight out (round the giant, toward the next thorn when it is right on you)
+      if (t - st.lockAt >= late && dr < ring.r + 0.9 && !(R.casting && R.casting.at < R.t + (R.atk.slamAt - R.clockT) / R.help.rate('giant') - 0.35)) { // step straight out (round the giant, toward the next thorn when it is right on you)
         let ex = pos.x - ring.x, ez = pos.z - ring.z;
         if (Math.hypot(ex, ez) < 0.3) { const gx = pos.x - R.gx, gz = pos.z - G.z, L = Math.hypot(gx, gz) || 1; ex = -gz / L; ez = gx / L; const nx = goal.x - pos.x, nz = goal.z - pos.z; if (ex * nx + ez * nz < 0) { ex = -ex; ez = -ez; } }
         steer(p, pos.x + ex, pos.z + ez); return { KeyW: true };
@@ -1153,6 +1159,133 @@ export async function runGiant({ fps = [60, 20], tries = 6 } = {}) {
     if (wantIs === 'always' && wins < tries) problems.push(`the Hurt Giant: ${name} at ${f} fps got there only ${wins}/${tries}`);
     if (wantIs === 'never' && wins) problems.push(`the Hurt Giant: ${name} at ${f} fps got there ${wins}/${tries}`);
   }
+  return { problems, out };
+}
+// the ending (overnight 2026-12-05, task A3): the little one frozen in the Ice Fort (hurtgiant.js THAW). Mossback waits docked; the bot
+// starts inside the fort. kind: 'skilled' (stands on one side, presses Burn! `late` s after a gap's leading edge reaches its side: a child
+// who sees the gap come), 'middle' (presses once a gap is right in front of it: "now I see it"), 'mash' (presses whenever it can),
+// 'random' (presses at random moments, 0.5-3 s apart), 'wait' (presses once, then waits), 'walker' (presses at good moments but keeps
+// walking round), 'order' (a burner pressing only once each gap has nearly passed: the wrong moment)
+export function thawBrain(kind, { late = 0.1, side = -Math.PI / 2, seed = 1, jitter = 0 } = {}) {
+  return (E, tr, t, st) => {
+    const p = E.player, R = tr.giant, T = E.HG.THAW, pos = p.pos;
+    if (!st.init) { st.init = true; st.rng = seed * 7919 % 2147483647 || 1; st.next = 0; }
+    const rnd = () => (st.rng = st.rng * 48271 % 2147483647) / 2147483647;
+    const spot = { x: T.x + Math.cos(side) * 2.1, z: T.z + Math.sin(side) * 2.1 };
+    if (kind === 'walker') { // back and forth along the fort's north side, pressing whenever a gap is on its side (never keeps still)
+      if (!st.leg) st.leg = 1;
+      const tx = st.leg > 0 ? 220.3 : 216.6; if (Math.abs(tx - pos.x) < 0.3) st.leg = -st.leg;
+      p.lookAt({ x: T.x, y: T.y, z: T.z });
+      if (R.shells < T.shells.length && E.HG.clearFor(R.shells, E.HG.angleAt(pos), R.thawT) > 0.3) R.use(p, ab(E));
+      steer(p, tx, 98.6); return { KeyW: true };
+    }
+    if (Math.hypot(spot.x - pos.x, spot.z - pos.z) > 0.3) { steer(p, spot.x, spot.z); return { KeyW: true }; }
+    p.lookAt({ x: T.x, y: T.y, z: T.z });
+    if (R.reunited || R.shells >= T.shells.length) return {};
+    const k = R.shells, ang = E.HG.angleAt(pos), c = R.thawT, open = E.HG.clearFor(k, ang, c) > 0;
+    const press = () => R.use(p, ab(E));
+    if (kind === 'mash') { press(); return {}; }
+    if (kind === 'wait') { if (!st.once) st.once = press(); return {}; }
+    if (kind === 'random') { if (t >= st.next) { press(); st.next = t + 0.5 + rnd() * 2.5; } return {}; }
+    if (kind === 'middle') { const S = T.shells[k]; if (open && E.HG.clearFor(k, ang, c) * S.speed < S.w / 2) press(); return {}; }
+    if (kind === 'order') { if (open && E.HG.clearFor(k, ang, c) / R.help.rate('thaw') < 0.5) press(); return {}; }
+    // skilled: the moment the gap's edge arrives, then `late` s to react
+    if (open && !st.wasOpen) st.edge = t + rnd() * jitter; // (a child: 0.2-0.5 s late, a different moment each time)
+    st.wasOpen = open;
+    if (open && st.edge != null && t >= st.edge + late) { press(); st.edge = null; }
+    return {};
+  };
+}
+export async function runThaw({ fps = [60, 20], tries = +(process.env.THAW_TRIES || 6) } = {}) {
+  const E = await healSetup(), problems = [], out = {}, B = E.B, G = E.HG.GIANT;
+  const easiest = process.env.WAYS_KIND === 'max'; // (the most kind help from the first try: a slow child may get it, that is what it is for)
+  const toxic = E.C.bodyOf(Object.keys(E.S.SPECIES).find(k => E.S.SPECIES[k].type === 'toxic' && !E.S.SPECIES[k].legendary), E.S.SPECIES[Object.keys(E.S.SPECIES).find(k => E.S.SPECIES[k].type === 'toxic' && !E.S.SPECIES[k].legendary)]);
+  const rows = {
+    skilled: [B.burner, 'skilled', {}, 'always'], drake: [B.drake, 'skilled', {}, 'always'], toxic: [toxic, 'skilled', {}, 'always'], south: [B.burner, 'skilled', { side: Math.PI / 2 }, 'always'],
+    kid: [B.burner, 'skilled', { late: 0.35 }, 'mostly'], kidJitter: [B.burner, 'skilled', { late: 0.2, jitter: 0.3 }, 'mostly'], slow: [B.burner, 'skilled', { late: 0.7 }, easiest ? 'any' : 'never'],
+    middle: [B.burner, 'middle', {}, 'never'], mash: [B.burner, 'mash', {}, 'never'], random: [B.burner, 'random', {}, 'rarely'], wait: [B.burner, 'wait', {}, 'never'], walker: [B.burner, 'walker', {}, 'never'], order: [B.burner, 'order', {}, 'never'],
+    healer: [B.healer, 'mash', {}, 'never'], freezer: [B.freezer, 'mash', {}, 'never'], onFoot: [null, 'mash', {}, 'never'],
+  };
+  const want = process.env.THAW_ROWS?.split(',');
+  for (const [name, [body, kind, o, wantIs]] of Object.entries(rows)) for (const f of fps) {
+    if (want && !want.includes(name)) continue;
+    let wins = 0; const times = [], why = {};
+    for (let i = 0; i < tries; i++) {
+      E.w.giant.reunited = false;
+      let frost = 0;
+      const res = play(E, { body, start: [G.fort.x0 + 1.7, G.y, G.z + ((i % 3) - 1) * 0.5], yaw: -Math.PI / 2, phase: 0, fps: f, secs: 90,
+        brain: (E2, tr, t, st) => { if (!st.docked) { st.docked = true; const R = tr.giant; R.state = 'docked'; R.gx = G.dock; R.at = 'dock'; R.t = i * 1.37; } return thawBrain(kind, { ...o, seed: i + 1 })(E2, tr, t, st); },
+        won: (E2, tr) => tr.giant.reunited,
+        lost: (E2, tr) => { const L = tr.giant.log; frost += L.filter(e => e.kind === 'frosted').length; L.length = 0; return false; } });
+      if (res.won) { wins++; times.push(res.t); } else { const k = `frosted${Math.min(frost, 20)}`; why[k] = (why[k] ?? 0) + 1; }
+    }
+    E.w.giant.reunited = false;
+    out[`thaw.${name}@${f}`] = { wins, of: tries, times: times.join(' '), why };
+    if (wantIs === 'always' && wins < tries) problems.push(`the little one: ${name} at ${f} fps melted it only ${wins}/${tries}`);
+    if (wantIs === 'mostly' && wins * 2 <= tries) problems.push(`the little one: ${name} at ${f} fps melted it only ${wins}/${tries}`);
+    if (wantIs === 'rarely' && wins > Math.ceil(tries / 6)) problems.push(`the little one: ${name} at ${f} fps melted it ${wins}/${tries} (at most 1 in 6)`);
+    if (wantIs === 'never' && wins) problems.push(`the little one: ${name} at ${f} fps melted it ${wins}/${tries}`);
+  }
+  return { problems, out };
+}
+// the whole ending in one go with the real Player (Snugbun heals, Blazehound burns; Swap = F), then the ferry, a reload and going far away
+export function endingBrain(E, { late = 0.1 } = {}) {
+  const heal = giantBrain('skilled'), melt = thawBrain('skilled', { late });
+  return (E2, tr, t, st) => {
+    const p = E2.player, R = tr.giant, G = E2.HG.GIANT, S = E2.HG.STOPS, pos = p.pos;
+    st.log ??= [];
+    const say = w => { if (st.log[st.log.length - 1] !== w) st.log.push(w); };
+    if (R.state === 'hurt' || (R.state === 'well' && !R.reunited)) { say('heal'); return heal(E2, tr, t, st.h ??= {}); }
+    if (R.state === 'docked' && !R.reunited) { // in the fort: Swap to the burner, melt the shells
+      if (!st.swapped) { st.swapped = true; st.swap = E2.B.burner; say('swap'); }
+      say('melt'); return melt(E2, tr, t, st.m ??= {});
+    }
+    if (!R.reunited) return {};
+    // well for good: out of the gate (Mossback ferries you to the Marsh Landing), then onto the pad there (home)
+    if (R.state === 'docked') { say('out'); steer(p, G.gate.x - 1, G.z); return { KeyW: true }; }
+    if (R.state === 'well' && R.at === 'land') { say('landed'); const pad = R.pad(); steer(p, pad.x, pad.z); return { KeyW: true }; }
+    if (R.state === 'well' && R.at === 'home') { say('home'); return {}; }
+    return {};
+  };
+}
+export async function runEnding({ fps = [60, 20] } = {}) {
+  const E = await healSetup(), problems = [], out = {}, B = E.B, G = E.HG.GIANT, S = E.HG.STOPS;
+  const fail = (k, m) => { problems.push(`the ending ${k}: ${m}`); };
+  for (const f of fps) {
+    E.w.giant.reunited = false;
+    const nPlaces = E.w.needPlaces.length;
+    let st0;
+    const res = play(E, { body: B.healer, start: [G.start[0], G.y, G.start[1]], yaw: -Math.PI / 2, phase: 0, fps: f, secs: 160, brain: (E2, tr, t, st) => { st0 = st; return endingBrain(E2)(E2, tr, t, st); },
+      won: (E2, tr) => tr.giant.reunited && tr.giant.state === 'well' && tr.giant.at === 'home' && !E2.player.carry });
+    const steps = st0.log.join(' > '), placesGone = E.w.needPlaces.length === nPlaces - 2, props = E.HG.THAW.cells.every(([x, y, z]) => E.w.get(x, y, z) === 0);
+    out[`ending@${f}`] = { won: res.won, t: res.t, steps, placesGone, props };
+    if (!res.won || steps !== 'heal > swap > melt > out > landed') fail(`at ${f} fps`, `${res.won ? '' : 'not '}home again after ${res.t} s: ${steps}`);
+    if (!placesGone || !props) fail(`at ${f} fps`, `need places ${E.w.needPlaces.length} (was ${nPlaces}), ice cells ${props ? 'gone' : 'still there'}`);
+    // a reload (a new run on the same world, the key kept): well at home, nothing glows, it never hurts again however far you go
+    const tr = new E.W.Trials(E.w), p = E.player; p.carry = null; p.be = { ...B.walker }; p.pos.set(G.x - 40, G.y, G.z); p.vel.set(0, 0, 0);
+    let bad = 0; for (let t = 0; t < 8; t += 1 / f) for (const e of tr.step(p, 1 / f)) if (['glow', 'hurtagain', 'windup'].includes(e.kind)) bad++;
+    p.pos.set(S.home.set[0], G.y, S.home.set[1]); // (beside its pad, as close as a child stands)
+    for (let t = 0; t < 4; t += 1 / f) for (const e of tr.step(p, 1 / f)) if (['glow', 'hurtagain', 'windup'].includes(e.kind)) bad++;
+    const R = tr.giant, ok = R.state === 'well' && R.nHealed === 5 && R.reunited && !bad;
+    out[`ending.reload@${f}`] = ok;
+    if (!ok) fail(`reload at ${f} fps`, `state ${R.state}, healed ${R.nHealed}, ${bad} hurting events`);
+    // "Start this world over": the key gone -> hurt again, the ice and its need places back
+    R.setReunited(false);
+    const back = R.state === 'hurt' && E.HG.THAW.cells.every(([x, y, z]) => E.w.get(x, y, z) === E.B_PROP) && E.w.needPlaces.length === nPlaces;
+    out[`ending.startover@${f}`] = back;
+    if (!back) fail(`start over at ${f} fps`, `state ${R.state}, places ${E.w.needPlaces.length}`);
+  }
+  // leaving the fort half melted: the cold comes back (every shell frozen again)
+  {
+    E.w.giant.reunited = false;
+    let shellsOut = null, refroze = 0;
+    play(E, { body: B.burner, start: [G.fort.x0 + 1.7, G.y, G.z], yaw: -Math.PI / 2, phase: 0, fps: 60, secs: 40,
+      brain: (E2, tr, t, st) => { const R = tr.giant; if (!st.d) { st.d = true; R.state = 'docked'; R.gx = G.dock; R.at = 'dock'; } if (R.shells < 2 && !st.leave) return thawBrain('skilled')(E2, tr, t, st.m ??= {}); st.leave = true; steer(E2.player, G.gate.x - 1, G.z); return { KeyW: true }; },
+      won: (E2, tr) => { refroze += tr.giant.log.filter(e => e.kind === 'refroze').length; tr.giant.log.length = 0; shellsOut = tr.giant.shells; return tr.giant.state === 'well' && tr.giant.at === 'home'; } });
+    out['ending.leave'] = { shells: shellsOut, refroze };
+    if (shellsOut !== 0 || !refroze) fail('leaving half melted', `${shellsOut} shells still melted`);
+  }
+  E.w.giant.reunited = false;
   return { problems, out };
 }
 // the Ink Marsh. kind: 'skilled' (down the middle; at each row waits in the clean strip before it until its geyser has just splashed,
@@ -1576,8 +1709,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { WAYS_HELP } = await import('../src/wayshelp.js');
   if (process.env.PC_DIFFICULTY) console.log(`level: ${(await import('../src/difficulty.js')).setDifficulty(process.env.PC_DIFFICULTY).label}`);
   if (process.env.WAYS_KIND === 'max') { WAYS_HELP.misses = true; WAYS_HELP.start = 6; console.log('kind help: the most from the first try'); } else WAYS_HELP.misses = false;
-  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,marsh').split(',');
-  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm, burrow: runBurrow, giant: runGiant, marsh: runMarsh }, problems = [];
+  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,thaw,ending,marsh').split(',');
+  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm, burrow: runBurrow, giant: runGiant, thaw: runThaw, ending: runEnding, marsh: runMarsh }, problems = [];
   for (const w of which) { const a = await runs[w](); for (const [k, v] of Object.entries(a.out)) console.log(k.padEnd(24), JSON.stringify(v)); problems.push(...a.problems); }
   if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
   console.log('ok');

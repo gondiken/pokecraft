@@ -125,7 +125,12 @@
 //           through the game's loop over the last rows to the clean island; Rubbit stuck in the ink: E frees it, the marsh is clean for good, Rubbit joins (marsh-rubbit.png, marsh-free.png)
 //   healipad2: an emulated iPad: the action button at Mossback without Heal (why), Swap, a tap on the glowing thorn heals it; the marsh's
 //           meter, the action button heals (heal-ipad-giant.png, heal-ipad-marsh.png)
-//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|heal|healipad|burrow|burrowipad|giant|marsh|healipad2|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
+//   giantend: overnight 2026-12-05 (task A3) Mossback's ending with real keys: healed by the model player, the gold glow to the Ice Fort, its little
+//           one frozen in four shells; as Snugbun E says why and the card says Needs Burn, F to Blazehound, mashing E = "Brr!" (the frost
+//           blows the fire out), the model player's Burn! through each gap frees it (saved at once), it rides Mossback's shell, the ferry
+//           to the Marsh Landing, a reload (still well), the landing's glow home (mossback-*.png in plans/chapter3/heal/)
+//   giantendipad: the same on an emulated iPad with taps (why, Swap, the round button through the gaps; mossback-ipad.png)
+//   WAYS_ONLY=data|bots|real|places|dig|push|earthipad|burn|freeze|fireipad|squeeze|pass|slipipad|zap|sprint|zapipad|heal|healipad|burrow|burrowipad|giant|marsh|healipad2|giantend|giantendipad|sneak|sense|sneakipad|lift|rewind|liftipad|charm|charmipad|pose|fight|ipad|closed
 import path from 'node:path';
 import { devices } from 'playwright';
 import { ROOT, openGame, newGame, waitFor } from '../helpers.mjs';
@@ -180,7 +185,7 @@ export default async function ({ browser, base, t }) {
       `the hint only after real tries: walking in from away 3 times (${seen}); staying ${100} s is one try (${h2.tries(place.id)}); hovering at its edge in and out 6 times is one (${h4.tries(place.id)}); mashing the button is one a ${P.HINT.gap} s (${pr} of 11 presses); never while you can (${h3.tries(place.id)}); the card folds after ${P.HINT.fold} s`);
     const E = await (await import('../wobblenode.mjs')).wobbleEnv(), ids = E.w.needPlaces.map(q => `${q.id}:${q.needs}`).join();
     const ceil = E.w.flyCeiling, tops = E.w.spots.map(q => `${q.id} ${q.top}`).join(', ');
-    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,bud1:heal,bud2:heal,hollowtree:heal,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,burrow:charm,leafhut:charm,goatshed:charm,goatlane:charm,burrowrun:dig,hurtgiant:heal,inkmarsh:heal,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
+    t.ok(ids === 'sluice:swim,driptower:climb,mound1:dig,mound2:dig,mound3:dig,mound4:dig,mound5:dig,mound6:dig,cave1:push,cave2:push,cave3:push,digpatch:dig,garden:push,thicket1:burn,thicket2:burn,thicket3:burn,icehut1:burn,icehut2:burn,rapids1:freeze,rapids2:freeze,tunnel:burn,falls:freeze,cracked1:squeeze,cracked2:squeeze,cracked3:squeeze,pencil1:pass,pencil2:pass,pencil3:pass,run:squeeze,smudge:pass,shed:zap,fan:zap,skybridge:zap,tumble1:sprint,tumblerun:sprint,slam1:sprint,slam2:sprint,sparkcoil:zap,sparklane:sprint,bud1:heal,bud2:heal,hollowtree:heal,sunsteps:heal,hut1:sneak,hut2:sneak,lanternwalk:sneak,echo1:sense,echopath:sense,echo2:sense,pen1:lift,pen2:lift,iceshelf:lift,glassmaze:lift,clockhut1:rewind,clockhut2:rewind,clockspan:rewind,clockbridge:rewind,burrow:charm,leafhut:charm,goatshed:charm,goatlane:charm,burrowrun:dig,hurtgiant:heal,icefort:burn,inkmarsh:heal,crag1:climb,crag2:climb,crag3:climb,cloud1:fly,cloud2:fly,cloud3:fly,cloud4:fly' && ceil === 26 && W.SHAFT.roof + 1 > ceil && E.w.spots.every(q => q.kind === 'crag' ? q.top > ceil + 1 : q.top <= ceil && q.top - (q.ground + 1) > 2.3),
       `places: ${ids}; one cloud ceiling for wings at ${ceil} (owner 2026-11-14): the crags' tops and the tower's roof (${W.SHAFT.roof + 1}) above it, the clouds under it and over a jump (${tops})`);
     const TH = await import('../../src/things.js'), K = await import('../../src/earthworks.js'), A = await import('../../src/abilities.js');
     const kinds = Object.entries(TH.THINGS).map(([k, v]) => `${k}:${v.needs}/${v.how}`).join(' ');
@@ -1203,9 +1208,9 @@ export default async function ({ browser, base, t }) {
     await page.context().close();
   }
 
-  if (want('giant') || want('marsh') || want('healipad2')) for (const dev of [(want('giant') || want('marsh')) && null, want('healipad2') && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
+  if (want('giant') || want('marsh') || want('healipad2') || want('giantend') || want('giantendipad')) for (const dev of [(want('giant') || want('marsh') || want('giantend')) && null, (want('healipad2') || want('giantendipad')) && 'iPad (gen 7) landscape'].filter(x => x !== false)) {
     // owner 2026-12-05, Heal's two places: the Hurt Giant (hurtgiant.js) and the Ink Marsh (inkmarsh.js), on Glowcap Caves' hilltop
-    const ipad = !!dev, tag = ipad ? 'iPad: ' : '';
+    const ipad = !!dev, tag = ipad ? 'iPad: ' : '', ipadOld = ipad && want('healipad2'), ipadEnd = ipad && want('giantendipad');
     const page = await openGame(browser, base, { query: '?preview', ...(dev ? { contextOptions: devices[dev] } : {}) });
     await newGame(page, 0);
     await page.evaluate(async () => { const g = window.pokecraft, S = await import('/src/species.js'); g.party = [S.makeCreature('scalewing', 30), S.makeCreature('blazehound', 30), S.makeCreature('snugbun', 30)]; });
@@ -1257,7 +1262,7 @@ export default async function ({ browser, base, t }) {
         go();
       });
     }, [mode, base]);
-    if (want('giant') || ipad) {
+    if (want('giant') || ipadOld) {
       await as('blazehound');
       // from the shore: Mossback, a thorn glowing
       await put(page, G.x - 9, G.y, G.z + 9, -2.3, -0.15); await frames(page, 2); await look(G.x, G.y + 1.5, G.z);
@@ -1304,6 +1309,7 @@ export default async function ({ browser, base, t }) {
       await frames(page, 2); await pic('giant-ride.png');
       const docked = await poll(page, `g.world.trials.giant.state === 'docked' && g.world.trials.giant.inFort(g.player.pos) && 1`);
       await frames(page, 3);
+      await put(page, G.chest[0] - 0.5, G.y, G.chest[1] - 1.4, 0, -0.2); await frames(page, 2); // (round the frozen little one: it stands between the gate and the chest)
       await look(G.chest[0] + 0.5, G.y + 0.5, G.chest[1] + 0.5); await frames(page, 3);
       await pic('giant-chest.png');
       const k0 = await cubes(); await page.keyboard.press('KeyE'); await frames(page, 3);
@@ -1311,12 +1317,158 @@ export default async function ({ browser, base, t }) {
       const gate = (await wi()).giant.gate;
       t.ok(rode === 'out' && docked && gate && opened === 48 && k1 === k0 + 3, `onto the pad: Mossback swims you across the lake; into the Ice Fort (its gate open: ${gate}); the chest (+${k1 - k0} cubes)`);
       // out of the gate: back to the shore
+      await put(page, G.fort.x0 + 1.6, G.y, G.z, Math.PI / 2, -0.1); await frames(page, 2);
       const home = await page.evaluate(() => new Promise(res => { const g = window.pokecraft, p = g.player, R = g.world.trials.giant, key = (c, d) => document.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, bubbles: true })), t0 = performance.now();
         const go = () => { if (R.state === 'back' || performance.now() - t0 > 120000) { key('KeyW', false); return res(R.state); } p.yaw = Math.PI / 2; key('KeyW', true); requestAnimationFrame(go); }; go(); }));
       const shore = await poll(page, `g.world.trials.giant.state === 'well' && !g.player.carry && g.player.pos.x < ${G.lake.x0} && 1`);
       t.ok(home === 'back' && shore, `out of the gate: on its back again, it swims you back to the shore`);
     }
-    if (ipad) {
+    if (want('giantend') || ipadEnd) {
+      // overnight 2026-12-05 (task A3), Mossback's ending: its little one frozen in the Ice Fort, melted out with Burn through the gaps of the
+      // frost guard (hurtgiant.js THAW); then Mossback is well for good and ferries you round the lake (the fort, the Marsh Landing, home)
+      const T = await page.evaluate(async () => (await import('/src/hurtgiant.js')).THAW), FAM = await page.evaluate(async () => (await import('/src/hurtgiant.js')).FAMILY_KEY);
+      const SP = { x: T.x, z: T.z - 2.1 }; // (where the model player stands: south of the ice, facing north)
+      // the model player of the frost guard (tests/waysbots.mjs thawBrain 'skilled'): presses Burn! (E, or the action button's word) a
+      // child's moment after a gap's edge reaches its side, through the game's loop. until: 'shells2' | 'free'
+      const thawRun = until => page.evaluate(async ([until, SP]) => {
+        const g = window.pokecraft, p = g.player, R = g.world.trials.giant, HG = await import('/src/hurtgiant.js'), T = HG.THAW;
+        const key = (code, down) => document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+        const label = () => g.touch?.cur?.().act.label ?? '';
+        let was = false, edge = null, presses = 0;
+        return await new Promise(res => {
+          const t0 = performance.now();
+          const go = () => {
+            if (until === 'shells2' && R.shells >= 2) return res({ shells: R.shells, presses });
+            if (R.reunited) return res({ free: true, presses, frosted: R.counts.frosted ?? 0 });
+            if (performance.now() - t0 > 400000) return res({ timeout: true, shells: R.shells, presses, t: R.t });
+            p.pos.x = SP.x; p.pos.z = SP.z; p.lookAt({ x: T.x, y: T.y, z: T.z });
+            const open = HG.clearFor(R.shells, HG.angleAt(p.pos), R.thawT) > 0;
+            if (open && !was) edge = R.t;
+            was = open;
+            if (open && edge != null && R.t >= edge + 0.15 && label() === 'Burn!') { key('KeyE', true); key('KeyE', false); presses++; edge = null; }
+            requestAnimationFrame(go);
+          };
+          go();
+        });
+      }, [until, SP]);
+      const ride = (to, aim) => page.evaluate(([to, aim]) => new Promise(res => { const g = window.pokecraft, p = g.player, R = g.world.trials.giant, key = (c, d) => document.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, bubbles: true })), t0 = performance.now();
+        const go = () => { if (R.state === to || performance.now() - t0 > 150000) { key('KeyW', false); return res(R.state); } const q = aim === 'pad' ? R.pad() : aim; if (q) p.yaw = Math.atan2(-(q.x - p.pos.x), -(q.z - p.pos.z)); key('KeyW', !!q); requestAnimationFrame(go); }; go(); }), [to, aim]);
+      const baby = () => page.evaluate(() => { const i = window.pokecraft.gymLive.of('part:wobble').info(); return { ...i.baby, ice: i.baby.shells, state: i.giant.state, at: i.giant.at, melted: i.giant.shells, reunited: i.giant.reunited }; }); // (ice: shells drawn)
+      if (!ipadEnd) {
+        // heal Mossback (the model player through the game's loop) unless the giant part already did
+        await as('snugbun');
+        if ((await page.evaluate(() => window.pokecraft.world.trials.giant.state)) === 'hurt') {
+          await put(page, G.start[0], G.y, G.start[1], -Math.PI / 2, -0.1); await frames(page, 2);
+          const ok = await giantRun('well');
+          t.ok(ok.well && ok.healed === 5, `the ending: Mossback healed first by the model player through the game's loop (${ok.thumps} thumps)`);
+        }
+        // onto the gold glow (W, real key): it swims you to the Ice Fort; docked, "its little one is frozen"
+        await put(page, G.x + 3.5, G.y, G.z + 2.3, -Math.PI / 2, -0.1); await frames(page, 2);
+        await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren());
+        const out = await ride('out', 'pad');
+        const docked = await poll(page, `g.world.trials.giant.state === 'docked' && g.world.trials.giant.inFort(g.player.pos) && 1`);
+        const told = await toastLike(page, /frozen in the ice/);
+        await put(page, T.x - 1.6, G.y, T.z + 1.8, 0, 0); await look(T.x, T.y, T.z); await frames(page, 4);
+        const b0 = await baby();
+        await pic('mossback-frozen.png');
+        t.ok(out === 'out' && docked && /little one is frozen in the ice/i.test(told) && b0.ice === 4 && b0.shards > 0 && !b0.onShell && b0.colour < 0.8, `the ending: on the gold glow Mossback swims you to the Ice Fort ("${told.split(' | ').find(x => /frozen/.test(x))}"); its little one frozen grey in four shells of ice (${b0.ice}), frost shards guarding it (${b0.shards})`);
+        // as Snugbun: E at the ice says why; after three tries the card "Needs Burn" with Blazehound lit; F straight to Blazehound
+        const at = [SP.x, G.y, SP.z, Math.PI, 0];
+        await tries(page, at, 3);
+        await put(page, ...at); await frames(page, 2); await look(T.x, T.y, T.z); await frames(page, 2);
+        const a0 = await act(); await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren()); await page.keyboard.press('KeyE'); await frames(page, 3);
+        const why = await toastLike(page, /Only fire could melt it/), n0 = await need(page);
+        await pic('mossback-needburn.png');
+        t.ok(a0 !== 'Burn!' && /Frozen in thick ice! Only fire could melt it/i.test(why) && n0.card && n0.text === 'Needs Burn' && n0.lit.includes('Blazehound') && !n0.lit.includes('Snugbun'), `the ending as Snugbun: no Burn! ("${a0}"), E says why ("${why.split(' | ').pop()}"), after 3 tries "${n0.text}" with ${n0.lit} lit`);
+        await page.keyboard.press('KeyF'); await frames(page, 3);
+        const sw = (await be(page)).species, a1 = await act();
+        t.ok(['blazehound', 'scalewing'].includes(sw) && a1 === 'Burn!', `F goes straight to a burner (${sw}): the button says "${a1}"`);
+        // mashing E (real key presses): the frost blows the fire out ("Brr!"), it never gets out
+        await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren());
+        const f0 = await page.evaluate(() => window.pokecraft.world.trials.giant.counts.frosted ?? 0);
+        for (let i = 0; i < 24; i++) { await page.keyboard.press('KeyE'); await frames(page, 2); }
+        const brr = await page.evaluate(() => window.pokecraft.toldOnce?.has('thing:giantfrost')), m = await page.evaluate(() => { const R = window.pokecraft.world.trials.giant; return { frosted: (R.counts.frosted ?? 0), reunited: R.reunited, shells: R.shells }; });
+        t.ok(m.frosted > f0 && !m.reunited && brr, `mashing E: the frost blows the fire out ${m.frosted - f0} times ("Brr!"), still frozen (${m.shells} shells melted)`);
+        // the model player through the game's loop: Burn! as each gap comes round; two shells, then all four
+        await page.evaluate(() => { const R = window.pokecraft.world.trials.giant; R.coolUntil = 0; });
+        const h2 = await thawRun('shells2');
+        await page.evaluate(([SP]) => { const p = window.pokecraft.player; p.pos.x = SP.x - 1.2; p.pos.z = SP.z - 0.9; }, [SP]); // (a step aside for the picture: walking away does not melt the next shell)
+        await look(T.x, T.y, T.z); await frames(page, 2); await pic('mossback-melt.png');
+        const h4 = await thawRun('free');
+        const yay = await page.evaluate(() => document.getElementById('celebrate')?.textContent ?? '');
+        const sv = await page.evaluate(([FAM]) => { const g = window.pokecraft; return { key: g.beaten.includes(FAM), saved: (localStorage.getItem('pokecraft-save-v2') || '').includes(FAM), places: g.world.needPlaces.filter(q => q.id === 'icefort' || q.id === 'hurtgiant').length, team: [...g.party, ...(g.awayTeam || []), ...(g.box || [])].length }; }, [FAM]);
+        t.ok(h2.shells >= 2 && h4.free && sv.key && sv.saved && sv.places === 0 && sv.team === 3 && /little one is free/.test(yay), `the model player through the game's loop (Burn! a moment after each gap comes round; ${h2.presses + h4.presses} presses, ${h4.frosted} blown out on the way): the little one is free; saved at once (${FAM}), Mossback's places gone, the little one stays with its family (team and box still ${sv.team}) ("${yay}")`);
+        // its colours come back; it hops out of the gate onto Mossback's shell
+        const onShell = await poll(page, `g.gymLive.of('part:wobble').info().baby.onShell && 1`);
+        await put(page, G.dock - 5, G.y, G.z + 4.5, 0, -0.2); // (from the shore: a camera behind your creature in the fort sees only its wings)
+        await frames(page, 2);
+        await page.evaluate(() => { const g = window.pokecraft, R = g.world.trials.giant; g.player.lookAt({ x: R.gx, y: 21.6, z: R.gz }); }); await frames(page, 3);
+        const b1 = await baby();
+        await pic('mossback-family.png');
+        t.ok(onShell && b1.onShell && b1.ice === 0 && b1.colour > 0.8, `its colours come back (${b1.colour}) and it rides on Mossback's shell`);
+        // out of the gate (W): now it ferries you on round the lake to the Marsh Landing
+        await put(page, G.fort.x0 + 1.6, G.y, G.z, Math.PI / 2, -0.1); await frames(page, 2);
+        await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren());
+        const fer = await ride('ferry', { x: G.gate.x - 1, z: G.z });
+        await poll(page, `g.world.trials.giant.gz > ${G.z + 3} && 1`);
+        await page.evaluate(() => { const p = window.pokecraft.player; p.yaw = Math.PI * 0.85; p.pitch = -0.3; }); await frames(page, 2);
+        await pic('mossback-ferry.png');
+        const land = await poll(page, `g.world.trials.giant.state === 'well' && g.world.trials.giant.at === 'land' && !g.player.carry && 1`);
+        const lt = await toastLike(page, /Marsh Landing/);
+        await page.evaluate(() => { const g = window.pokecraft, R = g.world.trials.giant; g.player.lookAt({ x: R.gx, y: 21, z: R.gz }); }); await frames(page, 3);
+        await pic('mossback-landing.png');
+        t.ok(fer === 'ferry' && land && /Marsh Landing/.test(lt), `out of the gate: Mossback ferries you round the lake to the Marsh Landing ("${lt.split(' | ').find(x => /Landing/.test(x))}")`);
+        // a reload: still well, the little one on its shell, nothing glows, the ferry still runs (the landing's glow takes you home)
+        await page.evaluate(() => window.pokecraft.save?.(true));
+        await page.reload();
+        await page.waitForFunction(() => window.pokecraft?.world, null, { timeout: 120000 });
+        await page.evaluate(() => [...document.querySelectorAll('#title-buttons button')].find(b => /Continue/.test(b.textContent))?.click());
+        await waitFor(page, () => window.pokecraft.place === 'wobble' && !window.pokecraft.realms.busy && window.pokecraft.world.trials?.giant, null, 120000);
+        await frames(page, 8);
+        const r = await page.evaluate(() => { const g = window.pokecraft, R = g.world.trials.giant, i = g.gymLive.of('part:wobble').info(); return { state: R.state, healed: R.nHealed, reunited: R.reunited, cur: R.cur, onShell: i.baby.onShell, ice: g.world.get(217, 21, 100), places: g.world.needPlaces.filter(q => q.id === 'icefort' || q.id === 'hurtgiant').length }; });
+        t.ok(r.state === 'well' && r.healed === 5 && r.reunited && r.cur < 0 && r.onShell && r.ice === 0 && r.places === 0, `after a reload: Mossback still well for good (${JSON.stringify(r)}), the little one on its shell`);
+        const pad = await page.evaluate(() => window.pokecraft.world.trials.giant.pad());
+        await put(page, pad.x + 2.5, G.y, pad.z, Math.PI / 2, -0.1); await frames(page, 2);
+        const r2 = await page.evaluate(() => new Promise(res => { const g = window.pokecraft, p = g.player, R = g.world.trials.giant, key = (c, d) => document.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, bubbles: true })), t0 = performance.now(); const go = () => { if (R.state !== 'well' || performance.now() - t0 > 150000) { key('KeyW', false); return res(R.state); } const q = R.pad(); p.yaw = Math.atan2(-(q.x - p.pos.x), -(q.z - p.pos.z)); key('KeyW', true); requestAnimationFrame(go); }; go(); }));
+        const homeAgain = await poll(page, `(g.world.trials.giant.state === 'well' || g.world.trials.giant.state === 'docked') && !g.player.carry && g.world.trials.giant.at`);
+        t.ok(r2 === 'out' && homeAgain === 'dock', `after the reload it waits at home: its gold glow and the ferry runs on (to the fort: ${homeAgain})`);
+      } else {
+        // iPad: the ending with taps (Mossback well already, docked at the fort; the heal and the ride are the desktop's)
+        await page.evaluate(async () => { const g = window.pokecraft, R = g.world.trials.giant, HG = await import('/src/hurtgiant.js'); R.reset(); R.healed = HG.SORES.map(() => true); R.order = []; R.state = 'docked'; R.atk = null; R.cur = -1; R.gx = HG.GIANT.dock; R.at = 'dock'; });
+        await as('snugbun');
+        const at = [SP.x, G.y, SP.z, Math.PI, 0];
+        await tries(page, at, 3);
+        await put(page, ...at); await frames(page, 2); await look(T.x, T.y, T.z); await frames(page, 2);
+        await page.tap('#btn-act'); await frames(page, 3);
+        const why = await toastLike(page, /Only fire could melt it/), n0 = await need(page);
+        await page.tap('#btn-place'); await frames(page, 3);
+        const sw = (await be(page)).species, a1 = await act();
+        t.ok(/Only fire could melt it/i.test(why) && n0.text === 'Needs Burn' && ['blazehound', 'scalewing'].includes(sw) && a1 === 'Burn!', `iPad: the action button at the ice as Snugbun says why ("${why.split(' | ').pop()}"), "${n0.text}", one tap Swap to a burner (${sw}): the round button says "${a1}"`);
+        // the model player's moments, tapping the round button
+        const SPi = SP;
+        const tapAt = await page.evaluate(() => { const r = document.getElementById('btn-act').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+        let shells = 0, taps = 0;
+        const tEnd = Date.now() + 400000, log = [];
+        for (let k = 0; k < 60 && Date.now() < tEnd && !(await page.evaluate(() => window.pokecraft.world.trials.giant.reunited)); k++) {
+          const now = await page.evaluate(async ([SP]) => { const g = window.pokecraft, p = g.player, R = g.world.trials.giant, HG = await import('/src/hurtgiant.js'), T = HG.THAW; p.pos.x = SP.x; p.pos.z = SP.z; p.lookAt({ x: T.x, y: T.y, z: T.z });
+            // wait in the page until a gap's edge has come round and a moment more (as the desktop's model player does)
+            return await new Promise(res => { let was = R.shells < T.shells.length && HG.clearFor(R.shells, HG.angleAt(p.pos), R.thawT) > 0, edge = null; const t0 = performance.now(); const go = () => { if (R.reunited || R.shells >= T.shells.length) return res(false); const open = HG.clearFor(R.shells, HG.angleAt(p.pos), R.thawT) > 0; if (open && !was) edge = R.t; was = open; if ((edge != null && R.t >= edge + 0.15) || performance.now() - t0 > 20000) return res(edge != null); requestAnimationFrame(go); }; go(); });
+          }, [SPi]);
+          if (process.env.WAYS_DEBUG) console.log(`      thaw tap ${k}: edge ${now}, ${JSON.stringify(await page.evaluate(() => { const g = window.pokecraft, R = g.world.trials.giant; return { t: +R.t.toFixed(2), playing: g.playing?.(), shells: R.shells, state: R.state, act: g.touch?.cur?.().act.label, pos: [g.player.pos.x, g.player.pos.y, g.player.pos.z].map(v => +v.toFixed(1)) }; }))}`);
+          if (!now) continue;
+          await page.touchscreen.tap(tapAt[0], tapAt[1]); taps++;
+          shells = await page.evaluate(() => window.pokecraft.world.trials.giant.shells);
+          await frames(page, 2);
+          log.push(await page.evaluate(() => { const R = window.pokecraft.world.trials.giant; return `${R.shells}/${R.counts.frosted ?? 0}/${R.counts.flameout ?? 0}/${R.counts.cold ?? 0}${R.flame ? 'f' : ''}`; }));
+        }
+        await frames(page, 4);
+        const r = await baby();
+        await put(page, T.x - 1.6, G.y, T.z + 1.8, 0, 0); await look(T.x, T.y, T.z); await frames(page, 2);
+        await pic('mossback-ipad.png');
+        t.ok(r.reunited, `iPad: tapping the round button as each gap comes round (${taps} taps; shells / blown out / fizzled / cold after each: ${log.join(' ')}): the little one is free`);
+      }
+    }
+    if (ipadOld) {
       // a tap on the glowing thorn heals it (Snugbun beside it)
       const tapped = await page.evaluate(async () => {
         const g = window.pokecraft, p = g.player, R = g.world.trials.giant, HG = await import('/src/hurtgiant.js');
@@ -1330,7 +1482,7 @@ export default async function ({ browser, base, t }) {
       await pic('heal-ipad-giant.png');
       t.ok(tapped && cast, `iPad: a tap on the glowing thorn heals it (at ${xy.map(Math.round)})`);
     }
-    if (want('marsh') || ipad) {
+    if (want('marsh') || ipadOld) {
       // into the marsh as Blazehound: the meter, the ink rising, the line; E says why; the card
       await as('blazehound');
       await put(page, I.mouth[0], I.y, I.mouth[1], Math.PI, -0.1); await frames(page, 2);

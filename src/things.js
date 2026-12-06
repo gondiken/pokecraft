@@ -30,6 +30,7 @@ export const THINGS = {
   clock: { needs: 'rewind', how: 'aim', word: 'Rewind!', why: 'Clockwork! Only a time creature can turn it back.' },
   grump: { needs: 'charm', how: 'aim', word: 'Charm!', why: 'Hmph! Only a charming creature can cheer it up.' },             // charm.js (a grumpy creature: aimed at by its own ray)
   coil: { needs: 'zap', how: 'aim', word: 'Zap!', why: 'A machine! Only a zappy creature can power it up.' },                   // zapsprint.js (every machine's copper coil)
+  frozen: { needs: 'burn', how: 'aim', word: 'Burn!', why: 'Frozen in thick ice! Only fire could melt it.' },               // hurtgiant.js (Mossback's little one in the Ice Fort: its own rules and aim, overnight 2026-12-05)
 };
 // things a block is by itself (no entry in world.things): any water can be frozen, any ice burnt
 const BLOCK_THINGS = { [B.WATER]: { kind: 'water' }, [B.ICE]: { kind: 'ice' } };
