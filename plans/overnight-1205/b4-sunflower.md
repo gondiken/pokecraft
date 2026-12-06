@@ -123,3 +123,12 @@ wayshelp.js row: add "the Sunflower Steps (`GrowHealRun.ct`, `'sunsteps'`)" to t
 Testing, `ways` line: add "`healend` (the Sunflower Steps' ending with real keys: mashing = flicked off, from Budling's side E while it
 glows = free, saved, the field blooms (Blazehound rides a head), a reload, Budling at the Camp; `sunend-*.png`), `healendipad` (the
 same with a tap)" and `healend|healendipad` in `WAYS_ONLY`; `bots` adds the `bud*` / `bloom*` rows of `runHeal` (`HEAL_ROWS=...`).
+
+## Test results (2026-12-06)
+
+- Node: `WAYS_PLACES=heal node tests/waysbots.mjs` = ok on Normal, Easy, Hard and Easy + `WAYS_KIND=max` (60 and 20 fps).
+- Browser (`PC_CHROMIUM=/opt/pw-browsers/chromium`, one part at a time): `healend` 5/5 PASS, `healendipad` 4/4 PASS, `heal` 8/8 PASS,
+  `healipad` 3/3 PASS.
+- The first `healendipad` run failed: the tap arrived after the glow was over, because a CDP tap takes a few slow frames under software
+  WebGL. The part now taps as the glow starts, with `force`. The game's rule was not changed.
+- `sunend-camp.png` shows the Camp and Budling's line, but Budling itself is small or out of view. The check reads `campFriends` and the toast.
