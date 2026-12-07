@@ -16,7 +16,7 @@ import { sluiceFlow, sluiceDrag } from './sluice.js';
 import { rapidsFlow, fallsFlow } from './fireice.js'; // step D: Freeze's rapids and falls
 import { fadedAt } from './slipthrough.js'; // step D: Pass through's faded walls // step D: the Swim place // chapter 3: the first way places (the Drip Tower, a Climb place; step C) in Bumpy Hills
 import { fanLift } from './zapsprint.js'; // step D: Zap's fan (world.liftAt)
-import { HILL_PATCHES, HILLS, hillsHeight, hillsLand, hillsFlow, hillsLift, hillsRoute, hillsSpot } from './bumpyhills.js'; // A2 overnight 2026-12-05: Bumpy Hills, the first mixed journey
+import { HILL_PATCHES, HILLS, inHills, hillsHeight, hillsLand, hillsFlow, hillsLift, hillsRoute, hillsSpot } from './bumpyhills.js'; // A2 overnight 2026-12-05: Bumpy Hills, the first mixed journey
 import { kit, buildWayBack } from './picturelands.js';
 import { GROUND } from './groundrules.js'; // Slippy Lake: the ice's rule (the player and the fight both ask world.groundAt)
 
@@ -52,7 +52,10 @@ export const REGIONS = {
 };
 export const LAKE_Z0 = 72; // Slippy Lake: x 0..61 from z 72 to the page's south edge (as big as the meadow); Bumpy Hills north of it
 export const CAVE_Z0 = 72; // Glowcap Caves: x 164..223 from z 72 to the page's south edge (the lake's mirror image); Bumpy Hills north of both
-export const regionAt = (x, z) => (inBook(x, z) ? 'lab' : isNewLand(x, z) ? (x >= HILLS.x0 && x <= HILLS.x1 && z >= HILLS.z0 && z <= HILLS.z1 ? 'hills' : 'blank') : inMeadow(x, z) ? 'meadow' : x < MEADOW.x0 && z >= LAKE_Z0 ? 'lake' : x > MEADOW.x1 + 1 && z >= CAVE_Z0 ? 'cave' : 'downs');
+// owner 2026-12-07 ("so many gigantic empty white spaces"): the new land that is neither the Practice Book nor Scribble Castle is OFF THE
+// PAGE: no ground at all (the page ends there; going over its edge puffs you back: wobblelive.js PageEdge). It grows when a region is drawn.
+export const offPage = (x, z) => isNewLand(x, z) && !inBook(x, z) && !inHills(x, z);
+export const regionAt = (x, z) => (inBook(x, z) ? 'lab' : isNewLand(x, z) ? (inHills(x, z) ? 'hills' : 'blank') : inMeadow(x, z) ? 'meadow' : x < MEADOW.x0 && z >= LAKE_Z0 ? 'lake' : x > MEADOW.x1 + 1 && z >= CAVE_Z0 ? 'cave' : 'downs');
 export const inLab = (x, z) => regionAt(x, z) === 'lab';
 // Overnight 2026-12-05 (realm version 3): where the old Practice Pages' places stood (their region, now Doodle Downs, and the Clock Bridge's
 // islet that hung over the cave hill). A save of version 2 or older drops its edits there (opened chests) and a spot there (realms.js).
@@ -264,7 +267,7 @@ export const CRAYONS = [{ x: 71, z: 203, h: 13, c: 'fire' }, { x: 158, z: 191, h
 const smooth = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 // The ground's height at (x, z) (pure: the checks and the look use it too). Patch rings are flat (a gentle edge outside them), the Camp is flat.
 export function heightAt(x, z) {
-  if (x >= HILLS.x0 && x <= HILLS.x1 && z >= HILLS.z0 && z <= HILLS.z1) return hillsHeight(x, z); // A2: Bumpy Hills
+  if (inHills(x, z)) return hillsHeight(x, z); // A2: Bumpy Hills (Scribble Castle)
   if (isNewLand(x, z)) return BASE; // the blank page (flat paper until a region is drawn there; the Practice Book is flat grass)
   if (inLakeBox(x, z)) return lakeHeight(x, z);
   if (inCaveBox(x, z)) return caveHeight(x, z); // Glowcap Caves: the hill and the cave in it
@@ -290,6 +293,7 @@ export function wobbleLand(world) {
   const put = (x, y, z, id) => { if (world.inBounds(x, y, z)) world.data[world.index(x, y, z)] = id; };
   // the ground
   for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) {
+    if (offPage(x, z)) { world.ground[x + z * W] = 0; continue; } // (off the page: nothing)
     const y = heightAt(x, z), wet = inPuddle(x, z) || onRiver(x, z);
     for (let k = 0; k <= y; k++) put(x, k, z, k === y ? (wet ? B.WATER : isNewLand(x, z) && !inBook(x, z) ? B.DO_PAPER : B.GRASS) : k >= y - 3 ? (k === y - 1 && wet ? B.SAND : B.DIRT) : B.STONE);
     world.ground[x + z * W] = y;
@@ -690,7 +694,7 @@ export function wobbleAim(world, p, game) {
     const v = aroundLab(p, to.x, to.z, world);
     return { x: v.x, z: v.z, text: (a, d) => (going ? `🕳️ ${word} down in the cave ${a} ${d}m` : `🕳️ Way up ${a} ${d}m`) };
   }
-  if (q?.region === 'hills') { const r = hillsRoute(p, q), v = aroundLab(p, r.x, r.z, world); return { x: v.x, z: v.z, text: (a, m) => `${r.label ?? `✏️ ${word}`} ${a} ${m}m` }; } // A2: Bumpy Hills' way goes through its steps
+  if (q?.region === 'hills') { const r = hillsRoute(p, q, !!world.marsh?.clean), v = aroundLab(p, r.x, r.z, world); return { x: v.x, z: v.z, text: (a, m) => `${r.label ?? `✏️ ${word}`} ${a} ${m}m` }; } // A2: Bumpy Hills' way goes through its steps
   if (q) { const v = aroundLab(p, q.x + 0.5, q.z + 0.5, world); return { x: v.x, z: v.z, text: (a, m) => `✏️ ${word} ${a} ${m}m` }; }
   const d = world.doors?.[0]?.stand;
   return d ? { x: d[0], z: d[2], text: (a, m) => `🖼️ Way back ${a} ${m}m` } : null;

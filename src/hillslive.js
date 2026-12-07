@@ -17,7 +17,7 @@ const KNOT_KEY = 'pw:wobble:patch27'; // (wobbleland.js patchKey(27): not import
 import { sound } from './sound.js';
 
 const play = n => { try { sound.play(n); } catch { /* sound is optional */ } };
-const RAINBOW = { x: 300.5, y: 11, z: 222.5, r: 62 }; // (the ending's rainbow: from inside the summit's foot to the Landslide's mouth)
+const RAINBOW = { x: 248.5, y: 11, z: 160, r: 62 }; // (the ending's rainbow: from inside the summit's foot to the Landslide's mouth)
 const FAR = 70; // (blocks: drawn only within this of a step)
 const WORDS = {
   enter: '🏰 Scribble Castle! Each of your creatures helps on the way up.',

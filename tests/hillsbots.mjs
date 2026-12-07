@@ -135,14 +135,14 @@ export async function runDigStep({ tries = 8 } = {}) {
 /* ---- 2 PUSH: the Boulder Crossing ---- */
 // lane L's place in its period now (0 = a boulder comes out of its hole; it is at the tunnel 0.75..1.25 later)
 const tauOf = (E, run, L) => { const P = E.H.CROSS.period; return ((run.clock('push') - L.phase) % P + P) % P; };
-// push the stone (hold W), but stop with it at 226 (before lane 1) and at 220 (between the lanes) until `go(...)` says so
+// push the stone (hold W), but stop with it just south of each lane (lane z + 2) until `go(...)` says so
 function crossBrain(go) {
   return () => (E, run, t, st) => {
     const p = E.player, { CROSS } = E.H;
     if (st.puffed) { st.puffed = false; st.go = {}; }
     st.go ??= {};
     steer(p, CROSS.x0 + 1, p.pos.z - 4);
-    const waitAt = { 226: 0, 220: 1 }[run.stone];
+    const waitAt = { [CROSS.lanes[0].z + 2]: 0, [CROSS.lanes[1].z + 3]: 1 }[run.stone]; // (the stone just south of each lane: 2 and 3 blocks)
     if (waitAt != null && !st.go[run.stone] && run.from == null) {
       if (!go(E, run, CROSS.lanes[waitAt], waitAt, st, t)) return {};
       st.go[run.stone] = true;

@@ -15,6 +15,7 @@ import { GYMS } from './gyms.js';
 import { pictureWorld, fullName } from './pictureworlds.js'; // T40
 import { openPatches, GATES as WOBBLE_GATES } from './wobbleland.js'; // chapter 3: Wobbleland's patches
 import { hillsRoute, HILL_PATCHES } from './bumpyhills.js'; // A2: Bumpy Hills' patches are reached along its journey
+import { marshWay } from './inkmarsh.js'; // owner 2026-12-07: the Ink Marsh is reached on Mossback's back
 import { inBook, PLACE_NAMES } from './practicebook.js'; // owner 2026-12-06: the named places in the Practice Book
 import { ADVENTURE, adventureStep, adventureCount } from './adventure.js'; // owner 2026-12-06: the places as one adventure
 
@@ -289,7 +290,7 @@ class JourneyDestination extends SpotDestination {
     const label = this.label, q = this.patch;
     return {
       aim: p => {
-        const r = hillsRoute(p, q);
+        const r = hillsRoute(p, q, !!game.world?.marsh?.clean);
         if (!r.label) { const d0 = Math.hypot(q.x + 0.5 - p.x, q.z + 0.5 - p.z); return { x: r.x, z: r.z, text: (arrow, d) => (d0 < this.radius ? `${label} is here!` : `${label} ${arrow} ${d}m`) }; }
         return { x: r.x, z: r.z, text: (arrow, d) => `${r.label} ${arrow} ${d}m` };
       },
@@ -354,6 +355,7 @@ class PlaceDestination extends SpotDestination {
           const g = WOBBLE_GATES.slice().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
           return { x: g.x + 0.5, z: g.z + 0.5, text: (arrow, d) => `📓 ${label} ${arrow} ${d}m` };
         }
+        if (this.place === 'inkmarsh') { const r = marshWay(p); if (r) return { x: r.x, z: r.z, text: (arrow, d) => `${r.label} ${arrow} ${d}m` }; } // (owner 2026-12-07: across the ink river on Mossback)
         return { x: at[0], z: at[1], text: (arrow, d) => (d < this.radius ? `${label} is here!` : `${label} ${arrow} ${d}m`) };
       },
       status: () => '',
@@ -371,7 +373,7 @@ export function placeDest(game, n, o = {}) {
   const b = w.placeBoxes?.get(n.id);
   if (!b) return null;
   const c = [(b.x0 + b.x1 + 1) / 2, (b.z0 + b.z1 + 1) / 2];
-  return new PlaceDestination({ ...base, where: () => c, madeText: `The ${PLACE_NAMES[n.id] ?? n.label}!` });
+  return Object.assign(new PlaceDestination({ ...base, where: () => c, madeText: `The ${PLACE_NAMES[n.id] ?? n.label}!` }), { place: n.id });
 }
 addDestination({
   id: 'wobblePlaces',

@@ -87,11 +87,11 @@ export async function checkWobble() {
   if (out.regions.cave < out.regions.meadow * 0.8) problems.push(`Glowcap Caves (${out.regions.cave} cells) is much smaller than Puddle Meadow (${out.regions.meadow})`);
   // Owner 2026-12-05 (plans/chapter3-main.md): the page grew east and south. Overnight 2026-12-05 (A1): the ability places moved into the
   // Practice Book; Puddle Meadow, Slippy Lake and Glowcap Caves are block for block what they were (hash of their cells measured with the
-  // generator before the move, then +2 hidden cells of the frozen little tortoise in the Ice Fort, A3 2026-12-06; the old Clock Bridge's islet in the sky over the cave hill left out: it moved with its bridge)
+  // generator before the move, then +2 hidden cells of the frozen little tortoise in the Ice Fort, A3 2026-12-06; 2026-12-07 re-measured on the old generator without x >= 202, z >= 112 (the ink river); the old Clock Bridge's islet in the sky over the cave hill left out: it moved with its bridge)
   { const kept = (x, z) => x < L.SIZE && z < L.SIZE && (L.inMeadow(x, z) || (x < L.MEADOW.x0 && z >= L.LAKE_Z0) || (x > L.MEADOW.x1 + 1 && z >= L.CAVE_Z0));
     const S = L.OLD_PLACE_SKY; let h = 2166136261;
-    for (let x = 0; x < L.SIZE; x++) for (let z = 0; z < L.SIZE; z++) { if (!kept(x, z)) continue; for (let y = 0; y < H; y++) { if (x >= S.x0 && x <= S.x1 && z >= S.z0 && z <= S.z1 && y >= S.y0) continue; h = Math.imul(h ^ w.get(x, y, z), 16777619) >>> 0; } }
-    out.oldHash = h; if (h !== 1774726860) problems.push(`Puddle Meadow, Slippy Lake or Glowcap Caves changed (hash ${h})`); }
+    for (let x = 0; x < L.SIZE; x++) for (let z = 0; z < L.SIZE; z++) { if (!kept(x, z) || x >= 202 && z >= 112) continue; /* (owner 2026-12-07: the ink river and the marsh's walls to the page's edge, x 202.., z 112..: left out) */ for (let y = 0; y < H; y++) { if (x >= S.x0 && x <= S.x1 && z >= S.z0 && z <= S.z1 && y >= S.y0) continue; h = Math.imul(h ^ w.get(x, y, z), 16777619) >>> 0; } }
+    out.oldHash = h; if (h !== 2096073507) problems.push(`Puddle Meadow, Slippy Lake or Glowcap Caves changed (hash ${h})`); }
   // the Practice Book: every place in it can be walked to from the Camp (a cell in or right beside its box), and so can its entrance
   { const { BOOK, inBook } = await import('../src/practicebook.js');
     const e = BOOK.entry; if (!from.has(`${Math.floor(e[0])},${Math.floor(e[2])}`)) problems.push(`the Practice Book's entrance ${e[0]}, ${e[2]} cannot be walked from the Camp`);

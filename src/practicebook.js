@@ -69,7 +69,7 @@ export const PLACE_NAMES = {
 // The book's gates (a 3-wide gap under a rainbow arch; `out` = the way out). `camp` is the big one: 5 wide, north toward Inkpot Camp.
 export const BOOK_GATES = [
   { id: 'camp', x: 103, z: BOOK.z0, out: [0, -1], half: 2 },
-  { id: 'east', x: BOOK.x1, z: 280, out: [1, 0], half: 1 },
+  // (owner 2026-12-07: the east gate is gone: the page ends east of the book now)
 ];
 
 // A place's shift: PLACE_AT[id] - its old anchor `home`.

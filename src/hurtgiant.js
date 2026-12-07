@@ -132,11 +132,13 @@ export const angleAt = pos => Math.atan2(pos.z - THAW.z, pos.x - THAW.x);
 export const inFortAt = inFort;
 
 // The ferry's stops once Mossback is well for good (x, z: its middle; h: the way it faces, rad from +x toward +z; set: where a rider is
-// set down; the dock has no pad: you walk out of the fort's gate onto it). The Marsh Landing: the lake's south shore by the Ink Marsh.
+// set down; the dock has no pad: you walk out of the fort's gate onto it). The Marsh Landing: the Ink Marsh's mouth, across the ink river
+// (inkmarsh.js MOAT) that only Mossback swims. Once well for good it also comes to you (stepCall): to the mouth when you are in the marsh's
+// lane without it, home when you are on the lake's side and it waits at the mouth.
 export const STOPS = {
   home: { x: GIANT.x, z: GIANT.z, h: 0, set: [GIANT.x + GIANT.pad, GIANT.z + 2.3], face: Math.PI },
   dock: { x: GIANT.dock, z: GIANT.z, h: 0, set: [GIANT.fort.x0 + 1.7, GIANT.z], face: -Math.PI / 2 },
-  land: { x: GIANT.dock, z: 106.2, h: Math.PI / 2, set: [GIANT.dock + 2.4, 112.6], face: Math.PI, name: 'Marsh Landing' },
+  land: { x: 211, z: 116.5, h: Math.PI / 2, set: [217.5, 123], face: Math.PI, name: 'Marsh Landing' }, // (owner 2026-12-07: in the ink river, its head at the marsh's mouth: inkmarsh.js MOAT)
 };
 export const NEXT_STOP = { home: 'dock', dock: 'land', land: 'home' };
 export const padOf = (gx, gz, h) => ({ x: gx + Math.cos(h) * GIANT.pad, z: gz + Math.sin(h) * GIANT.pad });
@@ -421,6 +423,17 @@ export class GiantRun {
         this.state = to === 'dock' ? 'out' : to === 'home' ? 'back' : 'ferry';
         if (at === 'dock' && !this.reunited && this.shells > 0) { this.shells = 0; this.flame = null; ev.push({ kind: 'refroze', n: 1 }); } // (leaving: the cold comes back)
         ev.push({ kind: 'board', to: this.state, stop: to });
+        return;
+      }
+      // owner 2026-12-07: well for good, it comes to you across the ink river (no rider): to the marsh's mouth when you are in the marsh's
+      // lane, home when you are on the lake's side and it is not there
+      if (this.reunited && pos.y < G.y + 4) {
+        const lane = pos.z >= 121.9 && pos.z < 160 && pos.x >= 208 && pos.x < 222, F = G.fort, byFort = pos.x > F.x0 - 4 && pos.x < F.x1 + 2 && pos.z > F.z0 - 2 && pos.z < F.z1 + 2, lake = pos.z <= 111.5 && pos.z > G.box.z0 - 6 && pos.x > G.box.x0 - 6 && pos.x < 224 && !byFort; // (not by the fort: its gate boards you)
+        const want = lane && this.at !== 'land' ? 'land' : lake && this.at !== 'home' ? 'home' : null;
+        if (want && !(this.state === 'docked' && want === 'land')) {
+          this.to = want; this.legs = this.route(STOPS[want]); this.state = want === 'home' ? 'back' : 'ferry';
+          ev.push({ kind: 'call', stop: want });
+        }
       }
       return;
     }

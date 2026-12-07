@@ -80,7 +80,7 @@ export default async function ({ browser, base, t }) {
       await as(page, 'pebblor');
       await page.evaluate(() => window.pokecraft.being.setMe(true));
       const views = [
-        ['hills-air.png', 235, 46, 298, -0.7, -0.45],
+        ['hills-air.png', 236, 46, 250, -0.7, -0.45],
         ['hills-slide.png', H.SLIDE.start[0] + 3, 12, H.SLIDE.start[2] + 6, 0.4, -0.15],
         ['hills-cross.png', H.CROSS.start[0] + 0.5, 12.6, H.CROSS.start[2] + 1.5, 0, -0.1],
         ['hills-climb.png', H.CLIMB.start[0], 12.5, H.CLIMB.start[2] + 5, 0, 0.45],
@@ -90,7 +90,7 @@ export default async function ({ browser, base, t }) {
       const L = await page.evaluate(async () => {
         const g = window.pokecraft, w = g.world, W = await import('/src/wobbleland.js'), m = await import('/src/bumpyhills.js');
         g.player.pos.set(m.SLIDE.start[0], 11, m.SLIDE.start[2] + 8);
-        return { zone: w.realm.zoneNames[w.realmBiome(300, 250)], region: W.regionAt(300, 250), rows: g.nav.rows().filter(r => /wobble:2[1-7]\b/.test(r.dest.id)).map(r => r.dest.id), aim: (() => { const a = W.wobbleAim(w, g.player.pos, g); return a && { x: Math.round(a.x), z: Math.round(a.z), text: typeof a.text === 'function' ? a.text('↑', 9) : a.text }; })(), shown: g.gymLive.of('part:wobble').info().hillsShown, route: (() => { const done = Array.from({ length: 20 }, (_, i) => W.patchKey(i + 1)); return [[300.5, 11, 290], [300.5, 11, 270], [276, 11, 247], [291, 11, 225], [275, 11, 199], [270, 30, 199]].map(([x, y, z]) => { const a = W.wobbleAim(w, { x, y, z }, { beaten: [...done, W.patchKey(21), ...(z < 262 ? [W.patchKey(22), W.patchKey(23)] : []), ...(z < 214 && y < 20 ? [W.patchKey(24), W.patchKey(25)] : [])] }); return typeof a.text === 'function' ? a.text('↑', 9) : a.text; }); })() };
+        return { zone: w.realm.zoneNames[w.realmBiome(260, 190)], region: W.regionAt(260, 190), rows: g.nav.rows().filter(r => /wobble:2[1-7]\b/.test(r.dest.id)).map(r => r.dest.id), aim: (() => { const a = W.wobbleAim(w, g.player.pos, g); return a && { x: Math.round(a.x), z: Math.round(a.z), text: typeof a.text === 'function' ? a.text('↑', 9) : a.text }; })(), shown: g.gymLive.of('part:wobble').info().hillsShown, route: (() => { const done = Array.from({ length: 20 }, (_, i) => W.patchKey(i + 1)); return [[300.5, 11, 290], [300.5, 11, 270], [276, 11, 247], [291, 11, 225], [275, 11, 199], [270, 30, 199]].map(([x, y, z]) => { const a = W.wobbleAim(w, { x, y, z }, { beaten: [...done, W.patchKey(21), ...(z < 262 ? [W.patchKey(22), W.patchKey(23)] : []), ...(z < 214 && y < 20 ? [W.patchKey(24), W.patchKey(25)] : [])] }); return typeof a.text === 'function' ? a.text('↑', 9) : a.text; }); })() };
       });
       t.ok(L.zone === 'Wobbleland · Scribble Castle' && L.region === 'hills' && L.shown && /Landslide/.test(L.route[0]), `the region: "${L.zone}", its live part drawn near it (${L.shown}); rows ${L.rows.join(', ')}; the arrow ${JSON.stringify(L.aim)}; along the journey (the other regions cleared): ${L.route.join(' · ')}`);
       await page.evaluate(() => window.pokecraft.being.setMe(false));
@@ -186,17 +186,17 @@ export default async function ({ browser, base, t }) {
       t.ok(k22, 'a win saves patch 22');
       // the knot on the summit (the others cleared): its Grumble; the win floods the hills with colour, the Wizard's words, a reload keeps it
       await page.evaluate(async () => { const g = window.pokecraft, L = await import('/src/wobbleland.js'); for (const id of [21, 23, 24, 25, 26]) if (!g.beaten.includes(L.patchKey(id))) g.beaten.push(L.patchKey(id)); window.__toasts = []; });
-      const before = await page.evaluate(() => window.pokecraft.wobbleLook.colourAt(335, 290));
+      const before = await page.evaluate(() => window.pokecraft.wobbleLook.colourAt(259, 97));
       const f27 = await fight(27);
       await pic('hills-knot.png');
       t.ok(f27?.length === 4 && f27.some(x => x.endsWith('*')), `walking into the knot on the summit starts its fight with the Grumble (${f27})`);
       await win();
-      const after = await page.evaluate(async () => { const g = window.pokecraft; return { key: g.beaten.includes((await import('/src/wobbleland.js')).patchKey(27)), colour: g.wobbleLook.colourAt(335, 290), chip: document.getElementById('score-chip')?.textContent, rainbow: g.gymLive.of('part:wobble').info().hillsRainbow }; });
+      const after = await page.evaluate(async () => { const g = window.pokecraft; return { key: g.beaten.includes((await import('/src/wobbleland.js')).patchKey(27)), colour: g.wobbleLook.colourAt(259, 97), chip: document.getElementById('score-chip')?.textContent, rainbow: g.gymLive.of('part:wobble').info().hillsRainbow }; });
       t.ok(after.key && after.rainbow && after.colour === 1 && before < 1 && /7 \/ 7/.test(after.chip ?? ''), `the knot freed: Bumpy Hills floods with colour (${before} -> ${after.colour}), a crayon rainbow from the summit to the Landslide (${after.rainbow}), the chip "${after.chip}", the words "${await toasts(page)}"`);
-      await put(page, 250, 45, 300, -0.6, -0.5); await frames(page, 8);
+      await put(page, 236, 46, 250, -0.7, -0.45); await frames(page, 8);
       await pic('hills-bright.png');
       await reload();
-      const kept = await page.evaluate(() => window.pokecraft.wobbleLook.colourAt(335, 290));
+      const kept = await page.evaluate(() => window.pokecraft.wobbleLook.colourAt(259, 97));
       t.ok(kept === 1, `after a reload the hills stay in colour (${kept})`);
     }
     t.ok(!page.errors.length, `no page errors (${page.errors.join(' | ')})`);

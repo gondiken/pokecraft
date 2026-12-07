@@ -1372,6 +1372,38 @@ export async function runEnding({ fps = [60, 20] } = {}) {
   E.w.giant.reunited = false;
   return { problems, out };
 }
+// Owner 2026-12-07: the ink river round the Ink Marsh. Walking or flying at it from the lake's shore or the hilltop west of the marsh
+// never gets you into the marsh (puffed back each time); Mossback, well for good, comes to the marsh's mouth when you are there and swims
+// you home; hurt, it never comes.
+export async function runRiver({ fps = [60, 20] } = {}) {
+  const E = await healSetup(), problems = [], out = {}, B = E.B, G = E.HG.GIANT, S = E.HG.STOPS, I = E.IM.INK, M = E.IM.MOAT;
+  const inLane = p => p.pos.z > 121.9 && p.pos.x >= I.x0 - 1 && p.pos.x < I.x1 + 3 && p.pos.y < 30;
+  for (const f of fps) {
+    E.w.giant.reunited = false;
+    const tries = { walk: [B.walker, M.back, false], fly: [B.flier, M.back, true], west: [B.walker, [195.5, 130.5], false], westFly: [B.flier, [195.5, 130.5], true] };
+    for (const [name, [body, from, fly]] of Object.entries(tries)) {
+      let river = 0, got = false;
+      play(E, { body, start: [from[0], G.y, from[1]], yaw: 0, phase: 0, fps: f, secs: 14,
+        brain: (E2, tr) => { river += tr.marsh.log.filter(e => e.kind === 'river').length; tr.marsh.log.length = 0; steer(E2.player, I.mouth[0], 135); return { KeyW: true, Space: fly && E2.player.pos.y < 26 }; },
+        won: E2 => { if (inLane(E2.player)) got = true; return got; } });
+      out[`river.${name}@${f}`] = { got, river };
+      if (got || !river) problems.push(`the ink river: ${name} at ${f} fps ${got ? 'got into the marsh' : 'never touched the ink'}`);
+    }
+    // hurt, Mossback never comes; well for good, it comes to the mouth and swims you home
+    for (const well of [false, true]) {
+      E.w.giant.reunited = well;
+      let came = false, home = false, boarded = false;
+      play(E, { body: B.walker, start: [I.mouth[0], G.y, I.mouth[1]], yaw: Math.PI, phase: 0, fps: f, secs: 50,
+        brain: (E2, tr) => { const R = tr.giant; if (R.state === 'well' && R.at === 'land') { came = true; const pad = R.pad(); steer(E2.player, pad.x, pad.z); return { KeyW: true }; } if (E2.player.carry) boarded = true; return {}; },
+        won: (E2, tr) => (home = boarded && tr.giant.at === 'home' && tr.giant.state === 'well' && !E2.player.carry && Math.hypot(E2.player.pos.x - S.home.set[0], E2.player.pos.z - S.home.set[1]) < 0.5) });
+      out[`river.mossback.${well ? 'well' : 'hurt'}@${f}`] = { came, boarded, home };
+      if (well && !home) problems.push(`the ink river at ${f} fps: well Mossback did not come and swim you home (${JSON.stringify({ came, boarded })})`);
+      if (!well && came) problems.push(`the ink river at ${f} fps: hurt Mossback came to the marsh's mouth`);
+    }
+  }
+  E.w.giant.reunited = false;
+  return { problems, out };
+}
 // the Ink Marsh. kind: 'skilled' (down the middle; at each row waits in the clean strip before it until its geyser has just splashed,
 // then wades through, `delay` s after; heals when it can and the ink is over `at`), 'late' (heals only once the ink is at the eyes), 'start' (heals only
 // in the first `secs` s), 'noDodge' (straight down, heals when it can), 'cross' (anyone without Heal: the skilled way)
@@ -1930,8 +1962,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { WAYS_HELP } = await import('../src/wayshelp.js');
   if (process.env.PC_DIFFICULTY) console.log(`level: ${(await import('../src/difficulty.js')).setDifficulty(process.env.PC_DIFFICULTY).label}`);
   if (process.env.WAYS_KIND === 'max') { WAYS_HELP.misses = true; WAYS_HELP.start = 6; console.log('kind help: the most from the first try'); } else WAYS_HELP.misses = false;
-  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,thaw,ending,marsh').split(',');
-  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm, burrow: runBurrow, giant: runGiant, thaw: runThaw, ending: runEnding, marsh: runMarsh }, problems = [];
+  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,thaw,ending,river,marsh').split(',');
+  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm, burrow: runBurrow, giant: runGiant, thaw: runThaw, ending: runEnding, river: runRiver, marsh: runMarsh }, problems = [];
   for (const w of which) { const a = await runs[w](); for (const [k, v] of Object.entries(a.out)) console.log(k.padEnd(24), JSON.stringify(v)); problems.push(...a.problems); }
   if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
   console.log('ok');

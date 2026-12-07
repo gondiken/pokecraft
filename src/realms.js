@@ -24,7 +24,7 @@ import { bubbleLand, bubbleAim, SIZE as BUBBLE_SIZE } from './bubbleland.js'; //
 import { mirrorLand, mirrorAim, SIZE as MIRROR_SIZE, ARRIVAL as MIRROR_ARRIVAL } from './mirrorland.js'; // wave 18, the Mirror Palace
 import { BUBBLE_SPAWNS } from './species.js'; // the Bubble Well
 import { wizardLand, wizardAim } from './wizardland.js'; // wave 19, the Wizard's Tower
-import { wobbleLand, wobbleAim, PAGE as WOBBLE_PAGE, CAMP as WOBBLE_CAMP, FREED_SPAWNS, freedSpawns, inOldPlaces } from './wobbleland.js'; // chapter 3, Wobbleland
+import { wobbleLand, wobbleAim, PAGE as WOBBLE_PAGE, CAMP as WOBBLE_CAMP, FREED_SPAWNS, freedSpawns, inOldPlaces, offPage } from './wobbleland.js'; // chapter 3, Wobbleland
 import { BOOK, PRACTICED } from './practicebook.js'; // overnight 2026-12-05: the Practice Book (a first-timer arrives there)
 
 export const MAIN = 'main';
@@ -228,10 +228,12 @@ if (worldOpen('wizard')) REALMS.wizard = pictureRealm({ id: 'wizard', name: "Wiz
 // under his tower. Its Paper Door (portal.js) is drawn only for the Wizard's Ally. The whole page is a
 // keep (nothing can be built: no realm edits). A lost fight rests you at Inkpot Camp (`lose: 'stay'`, world.rests).
 REALMS.wobble = pictureRealm({ id: 'wobble', locked: false /* chapter 3: its own keep rules */, name: 'Wobbleland', liveAim: 'part:wobble', team: 3 /* owner 2026-12-05: three creatures come along (teamsize.js) */, seedSalt: 0x30bb1e, size: [WOBBLE_PAGE.W, WOBBLE_PAGE.D], terrain: 'wobbleLand',
-  version: 3, convert: { 1: [224, 224], 2: [WOBBLE_PAGE.W, WOBBLE_PAGE.D] }, // owner 2026-12-05: the page grew east and south (an opened chest's edit moves with its cell; nothing old moved)
+  version: 4, convert: { 1: [224, 224], 2: [WOBBLE_PAGE.W, WOBBLE_PAGE.D], 3: [WOBBLE_PAGE.W, WOBBLE_PAGE.D] }, // owner 2026-12-05: the page grew east and south (an opened chest's edit moves with its cell; nothing old moved)
+  // owner 2026-12-07 (version 4): Scribble Castle moved against the cave hill, the blank paper is off the page, the ink river round the Ink
+  // Marsh: a spot off the page, in the old castle's place or by the marsh arrives at the Camp
   // overnight 2026-12-05 (version 3): the ability places moved into the Practice Book. An older save keeps its edits but where the old
   // places stood (`keepEdit`: their opened chests are gone with them) and its spot unless it was there (`keepPos`: you arrive at the Camp).
-  keepEdit: (x, y, z) => !inOldPlaces(x, y, z), keepPos: p => !inOldPlaces(Math.floor(p[0]), Math.floor(p[1]), Math.floor(p[2])),
+  keepEdit: (x, y, z) => !inOldPlaces(x, y, z), keepPos: p => !inOldPlaces(Math.floor(p[0]), Math.floor(p[1]), Math.floor(p[2])) && !offPage(Math.floor(p[0]), Math.floor(p[2])) && !(p[0] >= 200 && p[2] >= 86),
   // a first-timer (who never walked out of the Practice Book) arrives at its entrance; then at the Camp as before
   arrival: game => (game.beaten?.includes(PRACTICED) ? null : BOOK.entry),
   arrive: [WOBBLE_CAMP.x, WOBBLE_CAMP.z + 2], arriveYaw: 0, biome: 'wobble', entrance: 'paper', spawns: { wobble: FREED_SPAWNS, wobbleHills: freedSpawns('hills') /* A2 */, wobbleLab: [], wobbleDowns: [], wobbleBlank: [], wobbleLake: freedSpawns('lake'), wobbleCave: freedSpawns('cave'), cave: [] }, wild: { max: 8, every: 1.5 }, // (owner 2026-11-11: more creatures)

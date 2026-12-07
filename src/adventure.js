@@ -19,11 +19,11 @@ export const ADVENTURE = [
   { id: 'sunsteps', place: 'sunsteps', label: 'Sunflower Steps', key: 'pw:wobble:budling',
     tip: 'Flufflamb: "Baa! The sunflowers are sad. Little Budling is caught in thorns over the Sunflower Steps!"' },
   { id: 'mossback', place: 'hurtgiant', label: 'Mossback', key: 'pw:wobble:mossback',
-    tip: 'Budling: "My big friend Mossback is hurt, by the lake on top of the cave hill. Please heal it!" A paint pot by Mossback hops you there from the Camp.' },
+    tip: 'Budling: "My big friend Mossback is hurt, by the lake on top of the cave hill. Please heal it!"' },
   { id: 'inkmarsh', place: 'inkmarsh', label: 'Ink Marsh', key: 'pw:wobble:inkclean',
-    tip: 'Mossback: "Someone is stuck in the ink at the end of the Ink Marsh! Ride on my back to the Marsh Landing, or hop in the new pot!"' },
+    tip: 'Mossback: "Someone is stuck at the end of the Ink Marsh! Only I can swim the ink river. Ride on my back to the Marsh Landing!"' },
   { id: 'hills', place: 'hills', label: 'Scribble Castle', key: 'pw:wobble:patch27',
-    tip: 'Rubbit: "The Scribble ran to its castle! Hop in my pot: it takes you to the castle door. Its biggest knot is on the top."' },
+    tip: 'Rubbit: "I rubbed the end wall away! The steps behind it go down to the Scribble\'s castle. Dig in, and its biggest knot is on the top."' },
 ];
 export const ADVENTURE_DONE = 'You freed everyone the Scribble trapped! Wobbleland is safe again.';
 

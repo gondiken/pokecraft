@@ -7,7 +7,7 @@
 //   A2 scribble bugs (scribblebugs.js, pure rules): four round every patch not cleared yet; walk into one and it pops into colour.
 import * as THREE from 'three';
 import { sound } from './sound.js';
-import { PATCHES, CAMP_POT, patchKey, heightAt, FLOATERS, RIVER_UP, riverY, inCave, FLY_CEILING, PAGE } from './wobbleland.js';
+import { PATCHES, CAMP_POT, patchKey, heightAt, FLOATERS, RIVER_UP, riverY, inCave, FLY_CEILING, PAGE, offPage } from './wobbleland.js';
 import { BugField, bugsFor } from './scribblebugs.js';
 import { curlLift } from './wobblelook.js';
 import { SkidMarks } from './skidmarks.js'; // Slippy Lake
@@ -29,7 +29,6 @@ import { GIANT, SORES, soreAt, healSpot, THAW, STOPS, FAMILY_KEY, inFortAt } fro
 import { INK, geyserAt, inMarsh } from './inkmarsh.js'; // and the Ink Marsh
 import { teamMax } from './teamsize.js'; // (Rubbit joins your team, or your box: three in Wobbleland)
 import { HILLS_PIECES } from './hillslive.js'; // (A2 overnight 2026-12-05: Bumpy Hills' journey, before Earthworks: its packed earth is about its way)
-import { SLIDE, CROSS, CLIMB, FAN, hillsKey } from './bumpyhills.js'; // (owner 2026-12-06: trail pots at the castle's steps)
 import { ABILITIES, senseLookOf, SENSE_LOOKS } from './abilities.js'; // (owner 2026-12-05: Sense's look by type)
 import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big button's one aim rule
 import { abilitySvg } from './abilityicons.js';
@@ -48,34 +47,11 @@ export const POT = {
 };
 const NAMES = { 0xe8402a: 'red', 0xf2c418: 'yellow', 0x2f9be8: 'blue', 0x3fc04a: 'green', 0xf07ab8: 'pink', 0x8a4ee0: 'purple', 0x46d0e0: 'ice blue', 0x9be36a: 'lime', 0x1a9e8f: 'teal', 0x2a3fae: 'navy', 0xd6f4ff: 'snow white', 0x3a2a6e: 'night', 0xffe14a: 'firefly', 0x2e8b3a: 'forest', 0xff9d2e: 'amber', 0x7fe0a0: 'mint', 0xb04ad8: 'plum', 0x1b1340: 'midnight' };
 // The pots there are now: the Camp's, then one per cleared patch (pure: tests read it). { id, x, z, y, colour, name }
-export function potsOf(beaten, world = null) {
+export function potsOf(beaten) {
   const keys = new Set(beaten || []);
   const out = [{ id: 'camp', x: CAMP_POT.x + 0.5, z: CAMP_POT.z + 0.5, y: heightAt(CAMP_POT.x, CAMP_POT.z) + 1, colour: CAMP_POT.colour, name: 'Camp' }];
   for (const p of PATCHES) if (keys.has(patchKey(p.id))) out.push({ id: p.id, x: p.x + 0.5, z: p.z + 0.5, y: heightAt(p.x, p.z) + 1, colour: p.pot, name: NAMES[p.pot] ?? 'pot' });
-  if (world) for (const t of TRAIL_POTS) if (t.when(keys)) { const y = standY(world, t.x, t.z); if (y != null) out.push({ id: t.id, x: t.x, z: t.z, y, colour: t.colour, name: t.name, lz: t.lz, yaw: t.yaw }); }
   return out;
-}
-// Owner 2026-12-06 ("so much walking every single time I change location", "mossback is still not leading to anything"): TRAIL POTS.
-// The adventure's places get a pot of their own at their door once you reach them in the adventure (adventure.js), so the Camp's pot, the
-// last place's pot and the next place's pot are one hop apart: Mossback's leads on to the Ink Marsh, the pot where Rubbit was freed leads
-// on to the Landslide (Scribble Castle's door), and each step of the castle's way gets one once the step before is done.
-// { id, x, z, colour, name, when(keys), lz / yaw = where you land and look (default: 1.7 south, looking north) }
-const stepAt = id => ADVENTURE.findIndex(s => s.id === id);
-const reached = id => keys => { const k = stepAt(id); return ADVENTURE.slice(0, k).every(s => keys.has(s.key)) || keys.has(ADVENTURE[k].key); };
-export const TRAIL_POTS = [
-  { id: 'mossback', x: GIANT.start[0], z: GIANT.start[1] - 2.5, colour: 0x3fae5a, name: 'Mossback', when: reached('mossback'), yaw: -Math.PI / 2 },
-  { id: 'inkmarsh', x: INK.mouth[0], z: INK.mouth[1] - 2.5, colour: 0x2a2a3a, name: 'the Ink Marsh', when: reached('inkmarsh'), lz: 1.7, yaw: Math.PI },
-  { id: 'rubbit', x: INK.pal[0] + 2.5, z: INK.pal[1] - 3, colour: 0xf07ab8, name: "Rubbit's spot", when: keys => keys.has(ADVENTURE[stepAt('inkmarsh')].key) },
-  { id: 'landslide', x: SLIDE.start[0] - 2.5, z: SLIDE.start[2] + 1.5, colour: 0xc98a4a, name: 'Scribble Castle', when: reached('hills'), lz: -1.7, yaw: 0 },
-  { id: 'crossing', x: CROSS.start[0] + 2.5, z: CROSS.start[2] + 1.5, colour: 0x8fbf3a, name: 'the Boulder Crossing', when: keys => keys.has(hillsKey('dig')) },
-  { id: 'stonefall', x: CLIMB.start[0] - 2.5, z: CLIMB.start[2] + 1, colour: 0x5ab0ff, name: 'the Stone Fall', when: keys => keys.has(hillsKey('push')), lz: -1.7 },
-  { id: 'fan', x: FAN.start[0] + 2.5, z: FAN.start[2] + 1, colour: 0xf4d23a, name: 'the Fan', when: keys => keys.has(hillsKey('climb')) },
-];
-// where you stand at (x, z): over the highest solid block with two cells of air above it (null = none)
-export function standY(world, x, z) {
-  const ix = Math.floor(x), iz = Math.floor(z);
-  for (let y = 46; y >= 0; y--) if (world.isSolid(ix, y, iz) && !world.isSolid(ix, y + 1, iz) && !world.isSolid(ix, y + 2, iz)) return y + 1;
-  return null;
 }
 // The pot you stand in (or null) and the one you would hop to: of the others, the one closest to the way you look (yaw: forward is
 // (-sin yaw, -cos yaw), the game's own rule).
@@ -142,7 +118,7 @@ class PaintPots extends Piece {
     this.beam.visible = false; this.group.add(this.beam);
   }
   keysChanged(fresh) {
-    this.pots = potsOf(this.game.beaten, this.game.world?.wobble ? this.game.world : null);
+    this.pots = potsOf(this.game.beaten);
     for (const q of this.pots) if (!this.meshes.has(q.id)) {
       const m = buildPot(q.colour); m.position.set(q.x, q.y, q.z); m.userData.born = fresh ? this.t : -9; this.group.add(m); this.meshes.set(q.id, m);
       if (fresh && q.id !== 'camp') this.s.puff(q, 1);
@@ -150,8 +126,6 @@ class PaintPots extends Piece {
   }
   update(dt, p) {
     this.t += dt;
-    const keys = new Set(this.game.beaten || []), sig = this.game.world?.wobble ? TRAIL_POTS.map(q => (q.when(keys) ? 1 : 0)).join('') : '';
-    if (sig !== this.trailSig) { const fresh = this.trailSig != null; this.trailSig = sig; this.keysChanged(fresh); } // (trail pots come with adventure keys, not only patches)
     this.hop = p && this.s.playing() ? hopOf(this.pots, p.pos, p.yaw) : { here: null, to: null };
     const to = this.hop.to;
     this.beam.visible = !!to;
@@ -163,7 +137,7 @@ class PaintPots extends Piece {
     const { here, to } = hopOf(this.pots, p.pos, p.yaw);
     if (!to) return false;
     this.s.puff(here);
-    p.pos.set(to.x, to.y, to.z + (to.lz ?? POT.land)); p.vel?.set(0, 0, 0); p.yaw = to.yaw ?? 0;
+    p.pos.set(to.x, to.y, to.z + POT.land); p.vel?.set(0, 0, 0); p.yaw = 0;
     this.s.puff(to);
     try { sound.play('whoosh'); } catch { /* sound is optional */ }
     this.game.mp?.sendState?.();
@@ -2262,7 +2236,7 @@ class GiantLook extends Piece {
     else if (e.kind === 'shell') { snd('flowerpop'); this.s.puff({ x: THAW.x, y: THAW.y + 0.6, z: THAW.z, colour: 0xffffff }); }
     else if (e.kind === 'refroze') whyOnce(this.game, 'giantrefroze', 'The cold came back in. The ice froze again!');
     else if (e.kind === 'freed') { snd('win'); this.s.puff({ x: THAW.x, y: THAW.y, z: THAW.z, colour: 0x7dffb0 }, 1); this.freed(); }
-    else if (e.kind === 'landed') { snd('doorchime'); whyOnce(this.game, 'giantlanding', 'The Marsh Landing! Step on the gold glow to ride home.'); }
+    else if (e.kind === 'landed') { snd('doorchime'); whyOnce(this.game, 'giantlanding', "The Ink Marsh's mouth! Step on the gold glow by Mossback's head to ride home."); }
   }
   info() {
     if (!this.run) return {};
@@ -2430,6 +2404,11 @@ class MarshLook extends Piece {
     else if (e.kind === 'spotted') whyOnce(this.game, 'rubbit', 'A little Rubbit is stuck in the spilled ink! Heal it.');
     else if (e.kind === 'freeing') snd('heal');
     else if (e.kind === 'moved') whyOnce(this.game, 'rubbitstill', 'Keep still while you heal Rubbit!');
+    else if (e.kind === 'river') { // (owner 2026-12-07: the ink river round the marsh; only Mossback swims it)
+      snd('piesplat'); this.s.puff({ x: e.x, y: INK.y + 0.6, z: e.z, colour: 0x2a1840 });
+      const now = performance.now();
+      if (!(now < (this.riverT ?? 0))) { this.riverT = now + 3500; this.game.ui?.toast?.(this.game.world?.trials?.giant?.reunited ? 'Ink! Only Mossback can swim it. Ride on its back!' : 'Ink! Only Mossback can swim it, but Mossback is hurt.'); }
+    }
     else if (e.kind === 'freed') { this.freedT = this.clock; snd('flowerpop'); this.s.puff({ x: INK.pal[0], y: INK.y + 1, z: INK.pal[1], colour: 0xffffff }); this.freed(); }
   }
   info() {
@@ -2612,7 +2591,25 @@ class Adventure extends Piece {
   }
   info() { return { adventure: this.step, adventureCount: adventureCount(this.game?.beaten || []) }; }
 }
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, BookSigns, Adventure, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
+// Owner 2026-12-07 ("so many gigantic empty white spaces"): the page ends where nothing is drawn (wobbleland.js offPage). Going over its
+// edge (walking, jumping, flying) puffs you back to where you last stood on it.
+class PageEdge extends Piece {
+  constructor(scene) { super(scene); this.safe = null; this.told = 0; }
+  update(dt, p) {
+    const w = this.game.world;
+    if (!p || !w?.wobble || p.carry) return;
+    const x = Math.floor(p.pos.x), z = Math.floor(p.pos.z), off = x < 0 || z < 0 || x >= w.W || z >= w.D || offPage(x, z);
+    if (!off) { if (p.onGround) (this.safe ??= { x: 0, y: 0, z: 0 }, Object.assign(this.safe, { x: p.pos.x, y: p.pos.y, z: p.pos.z })); return; }
+    if (!this.safe) return;
+    this.s.puff({ x: p.pos.x, y: p.pos.y + 0.5, z: p.pos.z, colour: 0xf4efe0 });
+    p.pos.set(this.safe.x, this.safe.y, this.safe.z); p.vel?.set?.(0, 0, 0);
+    this.s.puff({ x: p.pos.x, y: p.pos.y + 0.5, z: p.pos.z, colour: 0xf4efe0 });
+    const now = performance.now();
+    if (now > this.told) { this.told = now + 4000; this.game.ui?.toast?.("That's the edge of the page!"); }
+  }
+  info() { return { pageSafe: this.safe ? [+this.safe.x.toFixed(2), +this.safe.z.toFixed(2)] : null }; }
+}
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, BookSigns, Adventure, PageEdge, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
 
 export class WobbleLive {
   constructor(game, part) {

@@ -1,6 +1,8 @@
 // Bumpy Hills (task A2, overnight 2026-12-05): the land in Node (src/bumpyhills.js through the real wobbleLand), a walk over standing cells
 // (two free blocks over a solid one; up one block = a jump, any drop) with the steps as they are and as each one leaves them once done:
 //   - outside the massif you walk to patch 21 and the Landslide's mouth, never into a valley, onto the plateau or the summit
+//   - owner 2026-12-07: the foot is reached only through the Ink Marsh's far end once Rubbit is free (never from the rest of the hilltop,
+//     never with its end wall up; the ink river round the marsh is a rule, so the walk never steps on it)
 //   - once dug: the first valley (patches 22, 23) and the crossing's south end, not the second valley
 //   - once pushed: the second valley (24, 25), never up onto the plateau (the Stone Fall is the only way up: climbed)
 //   - from the Stone Fall's top: the plateau (26) and the fan's grate, never the summit (27: only the fan's wind)
@@ -13,7 +15,7 @@ import { wobbleEnv } from './wobblenode.mjs';
 
 export async function checkHills() {
   const E = await wobbleEnv(), { w, B } = E, H = await import('../src/bumpyhills.js'), { HillsRun } = await import('../src/hillsrun.js');
-  const { BLOCKS } = await import('../src/blocks.js'), L = E.L;
+  const { BLOCKS } = await import('../src/blocks.js'), L = E.L, M = await import('../src/inkmarsh.js');
   w.setLive = (x, y, z, id) => { if (w.inBounds(x, y, z)) w.data[w.index(x, y, z)] = id; };
   const problems = [], out = {};
   const solid = (x, y, z) => w.isSolid(x, y, z), free = (x, y, z) => !solid(x, y, z);
@@ -27,7 +29,7 @@ export async function checkHills() {
       const [cx, cy, cz] = todo.pop();
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = cx + dx, nz = cz + dz;
-        if (nx < X0 || nx > X1 || nz < Z0 || nz > Z1) continue;
+        if (nx < X0 || nx > X1 || nz < Z0 || nz > Z1 || M.moatCell(nx, nz)) continue;
         let ny = null;
         if (standable(nx, cy, nz)) ny = cy;
         else if (standable(nx, cy + 1, nz) && free(cx, cy + 2, cz)) ny = cy + 1; // (a jump: one block up)
@@ -60,10 +62,15 @@ export async function checkHills() {
   if (!steps.built.outside || !patchAt(r0, 21)) problems.push('outside: patch 21 or the open land is not reachable from the Landslide\'s mouth');
   if (steps.built.valleyA || steps.built.valleyB || steps.built.plateau || steps.built.summit) problems.push(`as built, on foot you reach ${Object.keys(steps.built)}`);
   // the camp to the hills on foot
-  const a = w.arrivals.wobble; out.fromCamp = !!walkFromCamp();
-  function walkFromCamp() { // (the whole page with wobblecheck's rule would be slow here: the hills' south-west corner is enough, through the blank page)
-    const G = L.heightAt(230, 300) + 1; return standable(230, G, 300);
-  }
+  const inFoot = r => [...r.seen].some(k => { const [x, , z] = k.split(',').map(Number); return H.inFoot(x, z); });
+  out.fromMarshShut = inFoot(walk(214, M.INK.y, 200));
+  if (out.fromMarshShut) problems.push('the castle\'s foot can be walked to from the marsh with its end wall up');
+  const exit = M.exitCells(); for (const [x, y, z] of exit) w.setLive(x, y, z, B.AIR);
+  const rm = walk(214, M.INK.y, 200); out.fromMarsh = inFoot(rm) && rm.at(Math.floor(H.SLIDE.start[0]), Math.floor(H.SLIDE.start[2]));
+  if (!out.fromMarsh) problems.push('the Landslide\'s mouth cannot be walked to from the marsh once its end wall is gone');
+  out.fromHill = inFoot(walk(195, M.INK.y, 160)) || inFoot(walk(222, M.INK.y, 105));
+  if (out.fromHill) problems.push('the castle\'s foot can be walked to from the cave hill without going through the marsh');
+  for (const [x, y, z] of exit) w.setLive(x, y, z, B.ICE);
   // 1: dug
   run.keys(['pw:wobble:hills:dig']);
   const r1 = walk(Math.floor(H.SLIDE.start[0]), g0, Math.floor(H.SLIDE.start[2])); steps.dug = where(r1);
@@ -98,10 +105,10 @@ export async function checkHills() {
   const edge = Math.min(H.MASSIF.x0, w.W - 1 - H.MASSIF.x1, H.MASSIF.z0 - 0, w.D - 1 - H.MASSIF.z1);
   out.edge = { east: w.W - 1 - H.MASSIF.x1, south: w.D - 1 - H.MASSIF.z1 };
   if (w.W - 1 - H.MASSIF.x1 < 8 || w.D - 1 - H.MASSIF.z1 < 8) problems.push(`the massif is ${edge} from the page's edge`);
-  // the north side: the massif reaches z 146 (HILLS.z0); north of it is Glowcap Caves' hill. Nothing there may be grippable rock touching
-  // the plateau's height either: the hill's own top (y 20) is lower than ICE_FROM, so a climber standing on it meets ice
-  out.caveTop = Math.max(...Array.from({ length: H.MASSIF.x1 - H.MASSIF.x0 + 1 }, (_, i) => L.heightAt(H.MASSIF.x0 + i, H.MASSIF.z0 - 1)));
-  if (out.caveTop >= H.ICE_FROM - 1) problems.push(`north of the massif the ground reaches ${out.caveTop}: a climb from it skips the ice`);
+  // the west side: the massif stands against Glowcap Caves' hill (owner 2026-12-07). Its top (y 20) must be under ICE_FROM, so a climber
+  // standing on it meets ice; the other sides are off the page
+  out.caveTop = Math.max(...Array.from({ length: H.MASSIF.z1 - H.MASSIF.z0 + 1 }, (_, i) => L.heightAt(H.MASSIF.x0 - 1, H.MASSIF.z0 + i)));
+  if (out.caveTop > H.ICE_FROM - 1) problems.push(`west of the massif the ground reaches ${out.caveTop}: a climb from it skips the ice`);
   out.steps = Object.fromEntries(Object.entries(steps).map(([k, v]) => [k, Object.keys(v).join('+')]));
   out.cells = { built: r0.n, dug: r1.n, pushed: r2.n, plateau: r3.n, summit: r4.n };
   return { problems, out };

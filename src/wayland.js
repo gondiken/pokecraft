@@ -129,7 +129,7 @@ export class Trials {
     this.charm = world?.charm ? new CharmRun(world, live) : null;
     this.burrow = world?.burrow ? new BurrowRun(world, live) : null;
     this.giant = world?.giant ? new GiantRun(world, live) : null;
-    this.marsh = world?.marsh ? new MarshRun(world) : null;
+    this.marsh = world?.marsh ? new MarshRun(world, live) : null;
   }
   step(p, dt) {
     this.t += dt; this.p = p;
