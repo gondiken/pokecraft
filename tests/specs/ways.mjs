@@ -1531,7 +1531,7 @@ export default async function ({ browser, base, t }) {
         const lt = await toastLike(page, /Marsh Landing/);
         await page.evaluate(() => { const g = window.pokecraft, R = g.world.trials.giant; g.player.lookAt({ x: R.gx, y: 21, z: R.gz }); }); await frames(page, 3);
         await pic('mossback-landing.png');
-        t.ok(fer === 'ferry' && land && /Marsh Landing/.test(lt), `out of the gate: Mossback ferries you round the lake to the Marsh Landing ("${lt.split(' | ').find(x => /Landing/.test(x))}")`);
+        t.ok(fer === 'ferry' && land && /Marsh Landing/.test(lt), `out of the gate: Mossback ferries you round the lake to the Marsh Landing ("${lt.split(' | ').find(x => /Landing/.test(x))}"; ${fer}, ${land}, ${JSON.stringify(await page.evaluate(() => { const g = window.pokecraft, R = g.world.trials.giant; return { s: R.state, at: R.at, to: R.to, carry: !!g.player.carry, p: [g.player.pos.x, g.player.pos.y, g.player.pos.z].map(v => +v.toFixed(1)), told: [...(g.toldOnce || [])].filter(k => /giant/.test(k)) }; }))}, ${lt.slice(0, 300)})`);
         // a reload: still well, the little one on its shell, nothing glows, the ferry still runs (the landing's glow takes you home)
         await page.evaluate(() => window.pokecraft.save?.(true));
         await page.reload();
