@@ -2236,7 +2236,7 @@ class GiantLook extends Piece {
     else if (e.kind === 'shell') { snd('flowerpop'); this.s.puff({ x: THAW.x, y: THAW.y + 0.6, z: THAW.z, colour: 0xffffff }); }
     else if (e.kind === 'refroze') whyOnce(this.game, 'giantrefroze', 'The cold came back in. The ice froze again!');
     else if (e.kind === 'freed') { snd('win'); this.s.puff({ x: THAW.x, y: THAW.y, z: THAW.z, colour: 0x7dffb0 }, 1); this.freed(); }
-    else if (e.kind === 'landed') { snd('doorchime'); whyOnce(this.game, 'giantlanding', "The Ink Marsh's mouth! Step on the gold glow by Mossback's head to ride home."); }
+    else if (e.kind === 'landed') { snd('doorchime'); whyOnce(this.game, 'giantlanding', "The Marsh Landing, at the Ink Marsh's mouth! The gold glow by Mossback's head rides you home."); }
   }
   info() {
     if (!this.run) return {};
