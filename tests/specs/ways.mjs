@@ -1478,9 +1478,10 @@ export default async function ({ browser, base, t }) {
         // onto the gold glow (W, real key): it swims you to the Ice Fort; docked, "its little one is frozen"
         await put(page, G.x + 3.5, G.y, G.z + 2.3, -Math.PI / 2, -0.1); await frames(page, 2);
         await page.evaluate(() => window.pokecraft.ui.toastBox?.replaceChildren());
+        const toldBaby = await page.evaluate(() => !!window.pokecraft.toldOnce?.has('thing:giantbaby')); // (the giant part may have docked there already)
         const out = await ride('out', 'pad');
         const docked = await poll(page, `g.world.trials.giant.state === 'docked' && g.world.trials.giant.inFort(g.player.pos) && 1`);
-        const told = await toastLike(page, /frozen in the ice/);
+        const told = toldBaby ? 'little one is frozen in the ice (told once already)' : await toastLike(page, /frozen in the ice/);
         await put(page, T.x - 1.6, G.y, T.z + 1.8, 0, 0); await look(T.x, T.y, T.z); await frames(page, 4);
         const b0 = await baby();
         await pic('mossback-frozen.png');
