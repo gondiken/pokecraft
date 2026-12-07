@@ -302,3 +302,33 @@ a nearer fog in Wobbleland, or hiding the book's models until you are close to i
 - After Mossback's ending, the fort's ice walls still offer "Burn!" (the generic "any ice" rule; nothing to melt).
 - The Camp draws one Magmole for the mole family.
 - Play together: every ending is per player, as every Wobbleland place is.
+
+## 8. One layout for the whole page (owner 2026-12-07, proposal, not built)
+
+The owner: removing the blank paper left a page that "is not a square anymore" with nothing in the gaps, and the ink river only stops a
+flier by a made-up puff. Picture: `plans/wobble-layout-plan.png` (one pixel = a third of a block; x east, z south).
+
+**The page** goes back to a square, **304 x 304** (the east strip past x 304 held nothing but air). Every part has a job:
+
+| Part | Where | Now | Later |
+| --- | --- | --- | --- |
+| The first page (meadow, lake, caves, Doodle Downs) | x 0..223, z 0..223 | as it is | as it is |
+| The Practice Book | x 36..187, z 224..303 | as it is | as it is |
+| Scribble Castle + its foot | x 210..298, z 87..254 | as it is | as it is |
+| Clockwork Toytown (the next region, section 3) | x 224..303, z 0..86 | a closed tin-town wall and hills: seen, not yet open | its journey |
+| The Big Knot (the last region) | x 210..303, z 221..303 round the castle's foot | thorny hills, the Scribble's huge tangle on the skyline | the last journey |
+| Wooded hills / a cliff ridge | x 0..35 and x 188..209 south of z 224, x 299..303 east of the castle | natural edges, cliffs to 29 (over the cloud ceiling) | stay |
+| Windy Heights | the sky over the east | - | floating isles (if the iPad allows) |
+| Smudge Shore | - | - | on a later page (the Practice Book took its strip) |
+
+No void, no puff at a page edge: the world's own edge and cliffs over the cloud ceiling (the one fly rule Wobbleland already has) keep you
+on the page and keep the castle's foot reachable only through the marsh.
+
+**The ink river becomes the marsh's outflow, not a moat.** The marsh's walls go to 28 all round (no low part by the mouth), so its only door
+is the north mouth, and that mouth pours **ink rapids** down into Mossback's lake (the lake grows south to meet it). The rapids use the
+rule the Frozen Falls' rapids already have: the current carries a swimmer back down, the spray pushes a flier back and stops climbing. Both
+are seen (foam, streaks, spray). Nobody is puffed by an invisible line: you try, and the river sweeps you out into the lake. Mossback is a
+giant, strong swimmer: it swims you up the rapids into the mouth. Going out is the fun part: slide down the rapids into the lake. Ink is not
+water, so Freeze does nothing to it (one rule per ability stays true).
+
+Removed again: the moat, `PageEdge`, `offPage` voids, the "Ink!" puff.
