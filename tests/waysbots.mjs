@@ -60,7 +60,7 @@
 //   a reload well for good (never hurts again), "Start this world over" brings it all back, leaving the fort half melted refreezes it.
 //   marsh (owner 2026-12-05, src/inkmarsh.js; the ink takes real HP): healing in time and waiting for each geyser to splash always (a kid 0.35 s
 //   late too, and healing only at the last moment); healing only at the start, walking straight on, dawdling 1 s at each row never; non-healers (flier, sprinter...) never.
-//   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,marsh, WAYS_ROWS=..., GIANT_ROWS=..., MARSH_ROWS=...)
+//   node tests/waysbots.mjs     (exit 1 on a problem; WAYS_PLACES=tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,thaw,ending,rapids,marsh, WAYS_ROWS=..., GIANT_ROWS=..., MARSH_ROWS=...)
 import { wobbleEnv } from './wobblenode.mjs';
 import { hutBrain, walkBrain, hushBrain, prisonerBrain, nestBrain } from './sneaksensebrains.mjs'; // (Sneak and Sense: shared with the spec, which plays them in the page)
 import { shiftOf } from '../src/practicebook.js';
@@ -253,7 +253,8 @@ export async function runCurrents({ fps = [60, 20] } = {}) {
 export async function runTower({ tries = 12, fps = [60, 20] } = {}) {
   const E = await setup(), problems = [], out = {}, T = E.W.SHAFT, B = E.B, L = E.L;
   const ice = [T.x + 3.4, T.floor, T.z + 0.5]; // outside the tower's east wall, facing west into it
-  let hx = T.x + 12; for (let x = T.x + 12; x < 222; x++) if (L.heightAt(x, T.z) > L.heightAt(hx, T.z)) hx = x; // (the highest ground east of the tower)
+  const { landAt } = await import('../src/pagelands.js'), standable = x => !['ridge', 'toytown', 'knot'].includes(landAt(x, T.z)); // (owner 2026-12-07: the Cliff Ridge's top is out of everyone's reach)
+  let hx = T.x + 12; for (let x = T.x + 12; x < 222; x++) if (standable(x) && L.heightAt(x, T.z) > L.heightAt(hx, T.z)) hx = x; // (the highest ground east of the tower anyone can stand on)
   const hill = [hx + 0.5, L.heightAt(hx, T.z) + 1, T.z + 0.5]; // the top of the hill east of the tower
   const rows = {
     naiveClimb: { body: B.climber, brain: naiveClimb, want: 'never' },
@@ -1372,36 +1373,48 @@ export async function runEnding({ fps = [60, 20] } = {}) {
   E.w.giant.reunited = false;
   return { problems, out };
 }
-// Owner 2026-12-07: the ink river round the Ink Marsh. Walking or flying at it from the lake's shore or the hilltop west of the marsh
-// never gets you into the marsh (puffed back each time); Mossback, well for good, comes to the marsh's mouth when you are there and swims
-// you home; hurt, it never comes.
-export async function runRiver({ fps = [60, 20] } = {}) {
-  const E = await healSetup(), problems = [], out = {}, B = E.B, G = E.HG.GIANT, S = E.HG.STOPS, I = E.IM.INK, M = E.IM.MOAT;
-  const inLane = p => p.pos.z > 121.9 && p.pos.x >= I.x0 - 1 && p.pos.x < I.x1 + 3 && p.pos.y < 30;
+// Owner 2026-12-07 (the square page, plans/chapter3-main.md section 8): the ink rapids, the Ink Marsh's only door. From the lake in front of
+// its tunnel, a walker, a flier (flying up to the cloud ceiling), a swimmer (on top and diving), a climber hugging the tunnel's wall and a
+// creature that flies and swims never get up into the marsh (each is swept back and told why); out of the marsh anyone slides down into the
+// lake; Mossback, well for good, ferries you home -> the Ice Fort -> up the rapids onto the Marsh Landing, and comes up to fetch you home.
+export async function runRapids({ fps = [60, 20] } = {}) {
+  const E = await healSetup(), problems = [], out = {}, B = E.B, G = E.HG.GIANT, S = E.HG.STOPS, R = E.IM.RAPIDS, mid = (R.x0 + R.x1 + 1) / 2;
+  const inside = p => E.IM.inWalls(p.pos) && p.pos.y >= R.w + 0.5;
+  const reset = well => { E.w.giant.reunited = well; }; // (each try builds new Trials: Mossback as the world says)
   for (const f of fps) {
-    E.w.giant.reunited = false;
-    const tries = { walk: [B.walker, M.back, false], fly: [B.flier, M.back, true], west: [B.walker, [195.5, 130.5], false], westFly: [B.flier, [195.5, 130.5], true] };
-    for (const [name, [body, from, fly]] of Object.entries(tries)) {
-      let river = 0, got = false;
-      play(E, { body, start: [from[0], G.y, from[1]], yaw: 0, phase: 0, fps: f, secs: 14,
-        brain: (E2, tr) => { river += tr.marsh.log.filter(e => e.kind === 'river').length; tr.marsh.log.length = 0; steer(E2.player, I.mouth[0], 135); return { KeyW: true, Space: fly && E2.player.pos.y < 26 }; },
-        won: E2 => { if (inLane(E2.player)) got = true; return got; } });
-      out[`river.${name}@${f}`] = { got, river };
-      if (got || !river) problems.push(`the ink river: ${name} at ${f} fps ${got ? 'got into the marsh' : 'never touched the ink'}`);
+    reset(false);
+    const tries = { walker: [B.walker, 0, 0, 0], flier: [B.flier, 0, 22.5, 0], flierLow: [B.flier, 0, 21.4, 1.5], swimmer: [B.swimmer, 0, 0, 0], diver: [B.swimmer, -0.7, 0, 0], climber: [B.climber, 0, 0, -2.6], bubble: [B.bubble, 0, 22.5, 0] }; // (fly: the height a flier keeps, under the tunnel's roof)
+    for (const [name, [body, pitch, fly, side]] of Object.entries(tries)) {
+      let swept = 0, got = false;
+      play(E, { body, start: [mid, R.w + 1, R.z0 - 5.5], yaw: Math.PI, phase: 0, fps: f, secs: 16,
+        brain: (E2, tr) => { swept += tr.marsh.log.filter(e => e.kind === 'rapids').length; tr.marsh.log.length = 0; const p = E2.player; steer(p, mid + side, R.z1 + 6); p.pitch = pitch; return { KeyW: true, ShiftLeft: true, Space: !!fly && p.pos.y < fly }; },
+        won: E2 => (got = got || inside(E2.player)) });
+      out[`rapids.${name}@${f}`] = { got, swept };
+      if (got || !swept) problems.push(`the ink rapids: a ${name} at ${f} fps ${got ? 'got up into the marsh' : 'was never swept back'}`);
     }
-    // hurt, Mossback never comes; well for good, it comes to the mouth and swims you home
-    for (const well of [false, true]) {
-      E.w.giant.reunited = well;
-      let came = false, home = false, boarded = false;
-      play(E, { body: B.walker, start: [I.mouth[0], G.y, I.mouth[1]], yaw: Math.PI, phase: 0, fps: f, secs: 50,
-        brain: (E2, tr) => { const R = tr.giant; if (R.state === 'well' && R.at === 'land') { came = true; const pad = R.pad(); steer(E2.player, pad.x, pad.z); return { KeyW: true }; } if (E2.player.carry) boarded = true; return {}; },
-        won: (E2, tr) => (home = boarded && tr.giant.at === 'home' && tr.giant.state === 'well' && !E2.player.carry && Math.hypot(E2.player.pos.x - S.home.set[0], E2.player.pos.z - S.home.set[1]) < 0.5) });
-      out[`river.mossback.${well ? 'well' : 'hurt'}@${f}`] = { came, boarded, home };
-      if (well && !home) problems.push(`the ink river at ${f} fps: well Mossback did not come and swim you home (${JSON.stringify({ came, boarded })})`);
-      if (!well && came) problems.push(`the ink river at ${f} fps: hurt Mossback came to the marsh's mouth`);
-    }
+    // out of the marsh: walk north into the rapids and slide down into the lake
+    let slid = false;
+    play(E, { body: B.walker, start: [mid, R.w + 1, R.z1 + 2], yaw: 0, phase: 0, fps: f, secs: 8, brain: E2 => { steer(E2.player, mid, R.z0 - 8); return { KeyW: true }; }, won: E2 => (slid = E2.player.pos.z < R.z0 - 1) });
+    out[`rapids.slide@${f}`] = slid;
+    if (!slid) problems.push(`out of the marsh at ${f} fps: the rapids do not carry you down into the lake`);
+    // Mossback well for good: home -> the fort -> out of its gate -> up the rapids onto the Marsh Landing
+    reset(true);
+    let rode = [], landed = false;
+    play(E, { body: B.walker, start: [S.home.set[0], G.y, S.home.set[1]], yaw: Math.PI, phase: 0, fps: f, secs: 90,
+      brain: (E2, tr) => { const H = tr.giant, p = E2.player; if (p.carry) { if (rode.at(-1) !== H.to) rode.push(H.to); return {}; } if (H.state === 'docked') { steer(p, G.gate.x - 1.2, G.z); return { KeyW: true }; } if (H.state === 'well') { const pad = H.pad(); if (pad) steer(p, pad.x, pad.z); return { KeyW: true }; } return {}; },
+      won: (E2, tr) => (landed = inside(E2.player) && !E2.player.carry && tr.giant.at === 'land') });
+    out[`rapids.ferry@${f}`] = { rode, landed };
+    if (!landed) problems.push(`Mossback at ${f} fps did not ferry you up the rapids onto the Marsh Landing (${rode})`);
+    // ... and fetches you home: it waits at home, you stand on the landing
+    reset(true);
+    let came = false, home = false, boarded = false;
+    play(E, { body: B.walker, start: [S.land.set[0], R.w + 1, S.land.set[1]], yaw: Math.PI, phase: 0, fps: f, secs: 60,
+      brain: (E2, tr) => { const H = tr.giant; if (H.state === 'well' && H.at === 'land') { came = true; const pad = H.pad(); steer(E2.player, pad.x, pad.z); return { KeyW: true }; } if (E2.player.carry) boarded = true; return {}; },
+      won: (E2, tr) => (home = boarded && tr.giant.at === 'home' && tr.giant.state === 'well' && !E2.player.carry) });
+    out[`rapids.fetch@${f}`] = { came, boarded, home };
+    if (!home) problems.push(`Mossback at ${f} fps did not come up the rapids and swim you home (${JSON.stringify({ came, boarded })})`);
   }
-  E.w.giant.reunited = false;
+  reset(false);
   return { problems, out };
 }
 // the Ink Marsh. kind: 'skilled' (down the middle; at each row waits in the clean strip before it until its geyser has just splashed,
@@ -1962,8 +1975,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const { WAYS_HELP } = await import('../src/wayshelp.js');
   if (process.env.PC_DIFFICULTY) console.log(`level: ${(await import('../src/difficulty.js')).setDifficulty(process.env.PC_DIFFICULTY).label}`);
   if (process.env.WAYS_KIND === 'max') { WAYS_HELP.misses = true; WAYS_HELP.start = 6; console.log('kind help: the most from the first try'); } else WAYS_HELP.misses = false;
-  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,thaw,ending,river,marsh').split(',');
-  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm, burrow: runBurrow, giant: runGiant, thaw: runThaw, ending: runEnding, river: runRiver, marsh: runMarsh }, problems = [];
+  const which = (process.env.WAYS_PLACES || 'tower,sluice,spots,currents,dig,push,burn,freeze,squeeze,pass,zap,sprint,heal,sneak,sense,lift,rewind,charm,burrow,giant,thaw,ending,rapids,marsh').split(',');
+  const runs = { tower: runTower, sluice: runSluice, spots: runSpots, currents: runCurrents, dig: runDig, push: runPush, burn: runBurn, freeze: runFreeze, squeeze: runSqueeze, pass: runPass, zap: runZap, sprint: runSprint, heal: runHeal, sneak: runSneak, sense: runSense, lift: runLift, rewind: runRewind, charm: runCharm, burrow: runBurrow, giant: runGiant, thaw: runThaw, ending: runEnding, rapids: runRapids, marsh: runMarsh }, problems = [];
   for (const w of which) { const a = await runs[w](); for (const [k, v] of Object.entries(a.out)) console.log(k.padEnd(24), JSON.stringify(v)); problems.push(...a.problems); }
   if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
   console.log('ok');

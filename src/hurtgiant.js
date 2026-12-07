@@ -132,13 +132,13 @@ export const angleAt = pos => Math.atan2(pos.z - THAW.z, pos.x - THAW.x);
 export const inFortAt = inFort;
 
 // The ferry's stops once Mossback is well for good (x, z: its middle; h: the way it faces, rad from +x toward +z; set: where a rider is
-// set down; the dock has no pad: you walk out of the fort's gate onto it). The Marsh Landing: the Ink Marsh's mouth, across the ink river
-// (inkmarsh.js MOAT) that only Mossback swims. Once well for good it also comes to you (stepCall): to the mouth when you are in the marsh's
+// set down; the dock has no pad: you walk out of the fort's gate onto it; via: points it swims through first, and back out through when it
+// leaves). The Marsh Landing: inside the Ink Marsh's mouth, up the ink rapids (inkmarsh.js RAPIDS) that only Mossback swims up. Once well for good it also comes to you (stepCall): to the mouth when you are in the marsh's
 // lane without it, home when you are on the lake's side and it waits at the mouth.
 export const STOPS = {
   home: { x: GIANT.x, z: GIANT.z, h: 0, set: [GIANT.x + GIANT.pad, GIANT.z + 2.3], face: Math.PI },
   dock: { x: GIANT.dock, z: GIANT.z, h: 0, set: [GIANT.fort.x0 + 1.7, GIANT.z], face: -Math.PI / 2 },
-  land: { x: 211, z: 116.5, h: Math.PI / 2, set: [217.5, 123], face: Math.PI, name: 'Marsh Landing' }, // (owner 2026-12-07: in the ink river, its head at the marsh's mouth: inkmarsh.js MOAT)
+  land: { x: 214.5, z: 117, h: Math.PI / 2, set: [211.2, 123], face: Math.PI, name: 'Marsh Landing', via: [[214.5, 106.5]] }, // (owner 2026-12-07: up the ink rapids (inkmarsh.js RAPIDS), its head at the Marsh Landing; `via`: the lake in front of the tunnel)
 };
 export const NEXT_STOP = { home: 'dock', dock: 'land', land: 'home' };
 export const padOf = (gx, gz, h) => ({ x: gx + Math.cos(h) * GIANT.pad, z: gz + Math.sin(h) * GIANT.pad });
@@ -459,8 +459,9 @@ export class GiantRun {
   }
   // the legs to a stop: turn to face it, go there, turn the way the stop faces
   route(S) {
-    const legs = [], dx = S.x - this.gx, dz = S.z - this.gz;
-    if (Math.hypot(dx, dz) > 0.05) { legs.push({ turn: Math.atan2(dz, dx) }, { x: S.x, z: S.z }); }
+    const legs = [], pts = [...(this.at && STOPS[this.at]?.via && this.at !== this.to ? [...STOPS[this.at].via].reverse() : []), ...(S.via ?? []), [S.x, S.z]];
+    let fx = this.gx, fz = this.gz;
+    for (const [x, z] of pts) { const dx = x - fx, dz = z - fz; if (Math.hypot(dx, dz) > 0.05) { legs.push({ turn: Math.atan2(dz, dx) }, { x, z }); fx = x; fz = z; } }
     legs.push({ turn: S.h });
     return legs;
   }

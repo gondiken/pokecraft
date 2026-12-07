@@ -426,7 +426,7 @@ export class Player {
   // until you stand again. -> false when the ordinary step should run instead (no wall, or standing and not pushing into one).
   wallsBeside() {
     const hw = this.halfW + 0.06, p = this.pos, w = this.world, y0 = Math.floor(p.y + 0.05), y1 = Math.floor(p.y + this.height - 0.05);
-    const grip = (x, z) => { for (let y = y0; y <= y1; y++) if (w.isSolid(x, y, z) && !BLOCKS[w.get(x, y, z)]?.noGrip && !w.fadedAt?.(x, y, z)) return true; return false; }; // (ice and clouds: noGrip; chapter 3: nothing to hold on a faded pencil wall)
+    const grip = (x, z) => { for (let y = y0; y <= y1; y++) if (w.inBounds(x, y, z) && w.isSolid(x, y, z) && !BLOCKS[w.get(x, y, z)]?.noGrip && !w.fadedAt?.(x, y, z)) return true; return false; }; // (the page's edge holds nothing (owner 2026-12-07: no climbing round a closed land along it); ice and clouds: noGrip; chapter 3: nothing to hold on a faded pencil wall)
     const col = (x, za, zb) => { for (let z = Math.floor(za); z <= Math.floor(zb); z++) if (grip(x, z)) return true; return false; };
     const row = (z, xa, xb) => { for (let x = Math.floor(xa); x <= Math.floor(xb); x++) if (grip(x, z)) return true; return false; };
     const i = this.halfW - 0.01;

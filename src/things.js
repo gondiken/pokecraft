@@ -23,6 +23,7 @@ export const THINGS = {
   ice: { needs: 'burn', how: 'aim', word: 'Burn!', why: '' },
   ground: { needs: 'dig', how: 'aim', word: 'Dig!', why: '' },
   falls: { needs: 'freeze', how: 'aim', word: 'Freeze!', why: 'A waterfall! Only ice could stop it.' },
+  inkflow: { needs: 'never', how: 'aim', word: '', why: 'Ink rapids! Ink never freezes, and they are too strong to swim up.' }, // owner 2026-12-07: the Ink Marsh's door (inkmarsh.js RAPIDS); no creature has `never`
   crack: { needs: 'squeeze', how: 'walk', why: 'Too narrow! Only a squishy creature fits in a crack.' },                  // slipthrough.js
   faded: { needs: 'pass', how: 'walk', why: 'A faded pencil wall! Only a ghostly creature can pass through it.' },
   wilted: { needs: 'heal', how: 'aim', word: 'Heal!', why: 'A wilted flower! Only a healer can bring it back.' },        // growheal.js (Heal only since owner 2026-12-05: Grow's `seam` / `seed` are gone)

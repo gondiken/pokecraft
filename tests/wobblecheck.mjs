@@ -78,11 +78,13 @@ export async function checkWobble() {
     }
     for (const q of L.PATCHES) if (q.id < p.id && Math.hypot(q.x - p.x, q.z - p.z) < 2 * L.RING + 2) problems.push(`patches ${q.id} and ${p.id} overlap`);
   }
-  // every region can be walked into from the Camp (no walls), and the lake is about as big as the meadow
+  // every open region can be walked into from the Camp (no walls), and the lake is about as big as the meadow
   out.regions = {};
   for (const k of from.keys()) { const [x, z] = k.split(',').map(Number), r = L.regionAt(x, z); out.regions[r] = (out.regions[r] || 0) + 1; }
   const drawn = new Set(); for (let x = 0; x < W; x += 4) for (let z = 0; z < D; z += 4) drawn.add(L.regionAt(x, z)); // (a region not on the page yet, e.g. Bumpy Hills, is skipped)
-  for (const r of Object.keys(L.REGIONS).filter(k => drawn.has(k))) if (!(out.regions[r] > 1000)) problems.push(`region ${r}: only ${out.regions[r] || 0} cells can be walked from the Camp`);
+  // (owner 2026-12-07: Scribble Castle is reached only through the Ink Marsh, up the rapids, and Toytown and the Big Knot are closed until
+  // their journeys are built: tests/hillscheck.mjs proves those three are NOT reachable from the Camp)
+  for (const r of Object.keys(L.REGIONS).filter(k => drawn.has(k) && !L.REGIONS[k].closed && !L.REGIONS[k].journey)) if (!(out.regions[r] > 1000)) problems.push(`region ${r}: only ${out.regions[r] || 0} cells can be walked from the Camp`);
   if (out.regions.lake < out.regions.meadow * 0.8) problems.push(`Slippy Lake (${out.regions.lake} cells) is much smaller than Puddle Meadow (${out.regions.meadow})`);
   if (out.regions.cave < out.regions.meadow * 0.8) problems.push(`Glowcap Caves (${out.regions.cave} cells) is much smaller than Puddle Meadow (${out.regions.meadow})`);
   // Owner 2026-12-05 (plans/chapter3-main.md): the page grew east and south. Overnight 2026-12-05 (A1): the ability places moved into the

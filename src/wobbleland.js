@@ -16,6 +16,8 @@ import { sluiceFlow, sluiceDrag } from './sluice.js';
 import { rapidsFlow, fallsFlow } from './fireice.js'; // step D: Freeze's rapids and falls
 import { fadedAt } from './slipthrough.js'; // step D: Pass through's faded walls // step D: the Swim place // chapter 3: the first way places (the Drip Tower, a Climb place; step C) in Bumpy Hills
 import { fanLift } from './zapsprint.js'; // step D: Zap's fan (world.liftAt)
+import { rapidsPush } from './inkmarsh.js'; // owner 2026-12-07: the ink rapids at the marsh's mouth
+import { landAt, pageHeight, pageLand, PAGE_W, WOOD_PINES } from './pagelands.js'; // owner 2026-12-07: the square page's other lands (Toytown, the Big Knot, the woods, the ridge)
 import { HILL_PATCHES, HILLS, inHills, hillsHeight, hillsLand, hillsFlow, hillsLift, hillsRoute, hillsSpot } from './bumpyhills.js'; // A2 overnight 2026-12-05: Bumpy Hills, the first mixed journey
 import { kit, buildWayBack } from './picturelands.js';
 import { GROUND } from './groundrules.js'; // Slippy Lake: the ice's rule (the player and the fight both ask world.groundAt)
@@ -23,7 +25,7 @@ import { GROUND } from './groundrules.js'; // Slippy Lake: the ice's rule (the p
 export const SIZE = 224; // the first page: every place drawn on it is pinned to it (its land never moves)
 // Owner 2026-12-05 (plans/chapter3-main.md): the page grew east and south for the real chapter 3; inside the first 224 x 224 every block
 // is the same as before (tests/wobblecheck.mjs hashes it). New land is a blank page until a region is drawn there.
-export const PAGE = { W: 352, D: 304 };
+export const PAGE = { W: PAGE_W, D: 304 }; // owner 2026-12-07: a square page again (it was 352 wide; nothing stood past 304)
 export const isNewLand = (x, z) => x >= SIZE || z >= SIZE;
 export const FLY_CEILING = 26; // chapter 3: the cloud layer where wings stop (15 over the meadow, 5 over the cave hill; under the Drip Tower's roof and the crags' tops)
 export const BASE = 10;                                       // the plain ground's top block
@@ -48,14 +50,16 @@ export const REGIONS = {
   // land (practicebook.js BOOK); its old place (the first page's north band and middle) is Doodle Downs, plain grey main-game hills.
   lab: { name: 'Practice Book', biome: 'wobbleLab', practice: true },
   downs: { name: 'Doodle Downs', biome: 'wobbleDowns', soon: true }, // (the old Practice Pages' land: wobbly grey hills, no patches yet; Smudge Shore could go on its north band)
-  blank: { name: 'Blank Page', biome: 'wobbleBlank', soon: true }, // the new land, until its regions are drawn
+  blank: { name: 'Blank Page', biome: 'wobbleBlank', soon: true }, // (none left since 2026-12-07)
+  toytown: { name: 'Clockwork Toytown', biome: 'wobbleToytown', soon: true, closed: true }, // owner 2026-12-07: the next region (pagelands.js), its gate shut
+  knot: { name: 'The Big Knot', biome: 'wobbleKnot', soon: true, closed: true }, // the last region, behind its cliffs
 };
 export const LAKE_Z0 = 72; // Slippy Lake: x 0..61 from z 72 to the page's south edge (as big as the meadow); Bumpy Hills north of it
 export const CAVE_Z0 = 72; // Glowcap Caves: x 164..223 from z 72 to the page's south edge (the lake's mirror image); Bumpy Hills north of both
-// owner 2026-12-07 ("so many gigantic empty white spaces"): the new land that is neither the Practice Book nor Scribble Castle is OFF THE
-// PAGE: no ground at all (the page ends there; going over its edge puffs you back: wobblelive.js PageEdge). It grows when a region is drawn.
-export const offPage = (x, z) => isNewLand(x, z) && !inBook(x, z) && !inHills(x, z);
-export const regionAt = (x, z) => (inBook(x, z) ? 'lab' : isNewLand(x, z) ? (inHills(x, z) ? 'hills' : 'blank') : inMeadow(x, z) ? 'meadow' : x < MEADOW.x0 && z >= LAKE_Z0 ? 'lake' : x > MEADOW.x1 + 1 && z >= CAVE_Z0 ? 'cave' : 'downs');
+// owner 2026-12-07 (plans/chapter3-main.md section 8): every part of the page has a job (pagelands.js): Wobbly Woods belong to the lake,
+// the Cliff Ridge to the cave hill, Clockwork Toytown and the Big Knot are drawn but closed until their journeys are built.
+const PAGE_REGION = { woods: 'lake', ridge: 'cave', toytown: 'toytown', knot: 'knot' };
+export const regionAt = (x, z) => (inBook(x, z) ? 'lab' : landAt(x, z) ? PAGE_REGION[landAt(x, z)] : isNewLand(x, z) ? (inHills(x, z) ? 'hills' : 'blank') : inMeadow(x, z) ? 'meadow' : x < MEADOW.x0 && z >= LAKE_Z0 ? 'lake' : x > MEADOW.x1 + 1 && z >= CAVE_Z0 ? 'cave' : 'downs');
 export const inLab = (x, z) => regionAt(x, z) === 'lab';
 // Overnight 2026-12-05 (realm version 3): where the old Practice Pages' places stood (their region, now Doodle Downs, and the Clock Bridge's
 // islet that hung over the cave hill). A save of version 2 or older drops its edits there (opened chests) and a spot there (realms.js).
@@ -268,7 +272,8 @@ const smooth = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a
 // The ground's height at (x, z) (pure: the checks and the look use it too). Patch rings are flat (a gentle edge outside them), the Camp is flat.
 export function heightAt(x, z) {
   if (inHills(x, z)) return hillsHeight(x, z); // A2: Bumpy Hills (Scribble Castle)
-  if (isNewLand(x, z)) return BASE; // the blank page (flat paper until a region is drawn there; the Practice Book is flat grass)
+  const ph = pageHeight(x, z); if (ph != null) return ph; // owner 2026-12-07: Toytown, the Big Knot, the woods, the ridge (pagelands.js)
+  if (isNewLand(x, z)) return BASE; // the Practice Book is flat grass
   if (inLakeBox(x, z)) return lakeHeight(x, z);
   if (inCaveBox(x, z)) return caveHeight(x, z); // Glowcap Caves: the hill and the cave in it
   let h = 0;
@@ -293,9 +298,8 @@ export function wobbleLand(world) {
   const put = (x, y, z, id) => { if (world.inBounds(x, y, z)) world.data[world.index(x, y, z)] = id; };
   // the ground
   for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) {
-    if (offPage(x, z)) { world.ground[x + z * W] = 0; continue; } // (off the page: nothing)
     const y = heightAt(x, z), wet = inPuddle(x, z) || onRiver(x, z);
-    for (let k = 0; k <= y; k++) put(x, k, z, k === y ? (wet ? B.WATER : isNewLand(x, z) && !inBook(x, z) ? B.DO_PAPER : B.GRASS) : k >= y - 3 ? (k === y - 1 && wet ? B.SAND : B.DIRT) : B.STONE);
+    for (let k = 0; k <= y; k++) put(x, k, z, k === y ? (wet ? B.WATER : B.GRASS) : k >= y - 3 ? (k === y - 1 && wet ? B.SAND : B.DIRT) : B.STONE);
     world.ground[x + z * W] = y;
   }
   // the water twist: a puddle in each wet patch's ring, off its middle (where the fight starts you stand dry)
@@ -393,6 +397,7 @@ export function wobbleLand(world) {
     }
   }
   practiceFence(world, put);
+  pageLand(world, put); // owner 2026-12-07: Toytown's wall and towers, the frozen tops of the closed cliffs, the Big Knot's ink (pagelands.js)
   hillsLand(world, put); // A2: Bumpy Hills (rewrites its own box: the massif, its ice, the four steps' blocks; world.hills, its need places)
   // where the Scribble is: the patches (scribble.js draws them; their keys say which are cleared), the regions, the wall
   world.wobble = { patches: PATCHES.map(p => ({ ...p, y: heightAt(p.x, p.z) + 1 })), camp: { ...CAMP, y: BASE + 1 }, regions: REGIONS, knot: KNOT };
@@ -401,8 +406,8 @@ export function wobbleLand(world) {
   world.people ??= []; // the Wizard at the Camp (step 6): his words follow your progress (WIZARD_LINES; scribble.js says them on a win)
   world.people.push({ name: 'The Wizard', title: 'The Wizard · Inkpot Camp', colors: { skin: 0xf2c9a0, hair: 0xf4f0ea, shirt: 0x6a3ab8, pants: 0x4a2a90 }, look: 'wizard',
     line: "The Scribble is in my very first drawing. Let's colour it back in! Grey means the Scribble.", pos: [WIZARD_SPOT.x, BASE + 1, WIZARD_SPOT.z], heading: Math.PI });
-  world.flowAt = p => riverFlow(p) ?? lakeFlow(p) ?? caveFlow(p) ?? sluiceFlow(p) ?? rapidsFlow(world, p) ?? fallsFlow(world, p) ?? hillsFlow(p); // (step D: the Sluice Gate's bubble jets; Freeze's rapids and falls)
-  world.pushAt = p => rapidsFlow(world, p);
+  world.flowAt = p => riverFlow(p) ?? lakeFlow(p) ?? caveFlow(p) ?? sluiceFlow(p) ?? rapidsFlow(world, p) ?? fallsFlow(world, p) ?? rapidsPush(p) ?? hillsFlow(p); // (step D: the Sluice Gate's bubble jets; Freeze's rapids and falls)
+  world.pushAt = p => rapidsFlow(world, p) ?? rapidsPush(p); // (owner 2026-12-07: the Ink Marsh's rapids, its only door: inkmarsh.js RAPIDS)
   world.fadedAt = (x, y, z) => fadedAt(world, x, y, z, world.slipT ?? 0); // (step D: a ghostly creature walks through these solid cells; slipthrough.js SlipRun keeps world.slipT) // (step D: the rapids' spray pushes a flier back too, and nobody grips the wet walls there)
   world.dragAt = p => sluiceDrag(p);
   world.stickyAt = p => (world.marsh?.clean ? null : inkSticky(p)); // (owner 2026-12-05, inkmarsh.js: the Ink Marsh's sticky ink caps everyone's speed; player.js reads it)
@@ -471,7 +476,7 @@ function slippyLake(world, put) {
     for (let x = l.x0; x <= l.x1; x++) { for (let y = LAKE.y + 1; y <= LAKE.y + 3; y++) put(x, y, z, B.AIR); put(x, LAKE.y, z, B.WATER); put(x, LAKE.y - 1, z, B.WATER); put(x, LAKE.y - 2, z, B.SAND); world.ground[x + z * world.W] = LAKE.y; }
   }
   // snowy pines on the shore
-  for (const [px, pz, h] of PINES) {
+  for (const [px, pz, h] of [...PINES, ...WOOD_PINES]) {
     const g = world.ground[px + pz * world.W];
     for (let k = 1; k <= h; k++) put(px, g + k, pz, B.PINE_LOG);
     for (let dy = 2; dy <= h + 1; dy++) { const r = dy > h ? 0 : dy < h - 1 ? 2 - (dy % 2) : 1; for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if ((dx || dz || dy > h) && Math.abs(dx) + Math.abs(dz) <= r + 0.5 && world.get(px + dx, g + dy, pz + dz) === B.AIR) put(px + dx, g + dy, pz + dz, B.PINE_LEAVES); }

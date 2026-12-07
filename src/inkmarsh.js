@@ -24,14 +24,14 @@ import { B } from './blocks.js';
 import { GIANT, STOPS, padOf, inFortAt } from './hurtgiant.js'; // (the way to the marsh is on Mossback's back)
 
 // lane: the marsh between its walls (x0..x1 inclusive cells; walls at x0 - 1 and x1 + 1; z0..z1 its walls' run, the south wall z1 + 1;
-// walls to `top`, only to `lowTop` before z `lowTo`);
+// walls to `top` all round; owner 2026-12-07: no low part any more, the only door is the rapids);
 // ink: where the ink is (z from ink0 to ink1), the clean island after it; mouth: where you start (and are puffed back to); life: s from clean
 // to all inky; rest: s between two heals (owner 2026-12-06: 10 -> 7, and the game now says when it is ready again); cast: a heal's washing; pal: Rubbit (stuck in its ink blob), palReach: how close a heal reaches
 // it, free: s of keeping still while it is washed, spot: how close you are when you first see it; cap: the sticky ink's speed (blocks a second); rows / cols: the geysers (z middles, x middles), r: a splash's
 // radius, high: how high it reaches over the ground, period / warn / splash / hit: each geyser's clock and how much ink a splash adds
 export const INK = {
   id: 'inkmarsh', x0: 209, x1: 220, z0: 122, z1: 220, ink0: 124, ink1: 211, y: 21, mouth: [214.5, 122.9], pal: [214.5, 216.5], palReach: 4.5, free: 1.6, spot: 9,
-  life: 28, rest: 7, cast: 0.8, clean: 2, cap: 2.0, top: 28, lowTo: 140, lowTop: 22,
+  life: 28, rest: 7, cast: 0.8, clean: 2, cap: 2.0, top: 28,
   rows: Array.from({ length: 14 }, (_, i) => 128.5 + 6 * i), cols: [211, 215, 219], r: 2.0, high: 7, period: 3.4, warn: 1.2, splash: 0.5, hit: 0.3,
 };
 const SURFACE = 20; // (the hilltop's grass over Glowcap Caves, as hurtgiant.js)
@@ -43,17 +43,21 @@ export function geyserAt(i, j, t) {
   if (s > P - INK.warn) return { st: 'bubble', k: (s - (P - INK.warn)) / INK.warn, since: s };
   return { st: 'still', k: 0, since: s };
 }
-// Owner 2026-12-07 ("why can't that river be crossed only with mossback ... so mossback carries us to ink marsh"): THE INK RIVER. The
-// Scribble's ink runs out of Mossback's lake round the marsh's mouth and down its west side (where its walls are low). Touching it (on
-// foot, swimming, flying: its splashes reach over the wings' cloud ceiling, up to `top`) puffs you back to the shore you came from; only
-// Mossback swims it (hurtgiant.js STOPS.land: once it is well for good it carries you to the mouth). It stays when the marsh is clean.
-// boxes: the river's cells on the hilltop (y = the hilltop's 20); back: where you are puffed to from the lake's side.
-export const MOAT = { boxes: [{ x0: 202, x1: 223, z0: 112, z1: 121 }, { x0: 202, x1: 207, z0: 122, z1: 139 }], top: 29, back: [204.5, 108.5] };
-export const moatCell = (x, z) => MOAT.boxes.some(b => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1);
-export const inMoat = pos => pos.y < MOAT.top && pos.y > SURFACE - 2 && moatCell(Math.floor(pos.x), Math.floor(pos.z));
-// in the marsh's walls (its lane, its mouth, the strip behind its end wall), and the guide's way there (owner 2026-12-07: across the ink
-// river only on Mossback's back): null = you are there; out of the fort's gate when you are in it; else Mossback's pad at home
-export const inWalls = pos => pos.x >= INK.x0 && pos.x < INK.x1 + 1 && pos.z >= MOAT.boxes[0].z1 + 1 && pos.z < 224 && pos.y < SURFACE + 12;
+// Owner 2026-12-07 ("why can't that river be crossed only with mossback ... so mossback carries us to ink marsh"; then "technically I
+// could fly over it ... forced setup"): THE INK RAPIDS, the marsh's only door. Its walls are ice to 28 all round (over the wings' cloud
+// ceiling 26; nobody grips ice), and its north end is a thick block of ice with one tunnel through it, where the marsh's ink pours out into
+// Mossback's lake. In the tunnel the current carries a swimmer or a wader back out (world.flowAt) and its spray pushes a flier back out
+// (world.pushAt): the Frozen Falls' rapids rule (fireice.js), 12 a second, faster than any swimmer. Ink never freezes (things.js kind
+// `inkflow`). Mossback, a giant, strong swimmer, swims up it with you on its shell (hurtgiant.js STOPS.land); going out, anyone slides down.
+// tunnel: x0..x1 the water, z0..z1 its run (z1 + 1 = the Marsh Landing inside), w the water's top, deep, roof (the first ice over it);
+// wall: the ice block round it (to INK.top)
+export const RAPIDS = { x0: 211, x1: 217, z0: 112, z1: 121, w: 20, deep: 1, roof: 26, speed: 12, wall: { x0: 208, x1: 223, z0: 112, z1: 121 }, east: { x0: 222, x1: 223 } };
+export const inRapids = pos => pos.x >= RAPIDS.x0 && pos.x < RAPIDS.x1 + 1 && pos.z >= RAPIDS.z0 && pos.z < RAPIDS.z1 + 1 && pos.y > RAPIDS.w - RAPIDS.deep && pos.y < RAPIDS.roof + 0.5;
+// the push (world.flowAt in the water, world.pushAt in the spray over it): out of the tunnel (north), toward its middle
+export const rapidsPush = pos => (inRapids(pos) ? { x: ((RAPIDS.x0 + RAPIDS.x1 + 1) / 2 - pos.x) * 0.6, y: 0, z: -RAPIDS.speed } : null);
+// in the marsh's walls (the landing, the lane, the strip behind its end wall), and the guide's way there: null = you are there; out of the
+// fort's gate when you are in it; else Mossback's pad at home (it swims you up the rapids)
+export const inWalls = pos => pos.x >= INK.x0 && pos.x < INK.x1 + 1 && pos.z >= RAPIDS.z1 + 1 && pos.z < 224 && pos.y < SURFACE + 12;
 export function marshWay(pos) {
   if (inWalls(pos)) return null;
   if (inFortAt(pos)) return { x: GIANT.gate.x - 1.5, z: GIANT.z, label: '🐢 Out of the gate' };
@@ -80,12 +84,18 @@ export function marshLand(world, put) {
     put(x, y0, z, ink ? B.MUD : B.GRASS);
     for (let y = y0 + 1; y <= 32; y++) put(x, y, z, 0);
     const wall = (x === I.x0 - 1 || x === I.x1 + 1) && z >= I.z0 && z <= z1 || z === I.z1 + 1 && x >= I.x0 - 1 && x <= I.x1 + 1; // (the side walls run on to the page's edge: the steps behind the end wall are only reached through it)
-    if (wall) for (let y = y0 + 1; y <= (z < I.lowTo ? I.lowTop : I.top); y++) put(x, y, z, B.ICE); // (ice: nobody grips it; to `top` 28, over the wings' cloud ceiling, but only two high by the mouth (z < lowTo): going in there is going into the ink anyway, and the low walls keep its corner of the hill out of the Camp's view (draw calls))
+    if (wall) for (let y = y0 + 1; y <= I.top; y++) put(x, y, z, B.ICE); // (ice: nobody grips it; to `top` 28, over the wings' cloud ceiling)
   }
-  // the ink river (MOAT): ink on the hilltop, nothing over it
-  for (const b of MOAT.boxes) for (let x = b.x0; x <= b.x1; x++) for (let z = b.z0; z <= b.z1; z++) {
-    put(x, y0, z, B.DO_INK);
-    for (let y = y0 + 1; y <= 32; y++) put(x, y, z, 0);
+  // the ink rapids (owner 2026-12-07): the thick ice block at the marsh's north end with its tunnel, and the strip east of the marsh up to
+  // the castle's rock frozen too (no way round). The tunnel's water is `inkflow` (it never freezes: things.js)
+  const R = RAPIDS, Wl = R.wall;
+  for (let x = Wl.x0; x <= Wl.x1; x++) for (let z = Wl.z0; z <= Wl.z1; z++) for (let y = y0 + 1; y <= I.top; y++) put(x, y, z, B.ICE);
+  for (let x = R.east.x0; x <= R.east.x1; x++) for (let z = Wl.z1 + 1; z <= 223; z++) for (let y = y0 + 1; y <= I.top; y++) put(x, y, z, B.ICE);
+  world.things ??= new Map();
+  for (let x = R.x0; x <= R.x1; x++) for (let z = R.z0; z <= R.z1; z++) {
+    put(x, R.w - R.deep, z, B.STONE);
+    for (let y = R.w - R.deep + 1; y <= R.w; y++) { put(x, y, z, B.WATER); if (world.inBounds?.(x, y, z)) world.things.set(world.index(x, y, z), { kind: 'inkflow' }); }
+    for (let y = R.w + 1; y < R.roof; y++) put(x, y, z, 0);
   }
   world.marsh = { ...I, clean: false }; // (the island's chest is gone: Rubbit is the end now; an old save's opened-chest edit there is dropped)
   (world.colourSpots ??= []).push([(I.x0 + I.x1 + 1) / 2, (I.z0 + I.z1) / 2, 10]);
@@ -100,7 +110,7 @@ export function marshLand(world, put) {
 // (Node bots) the run keeps three of its own with 100 HP.
 export class MarshRun {
   constructor(world, set = null) {
-    this.w = world; this.set = set; this.t = 0; this.events = []; this.log = []; this.counts = {}; this.dry = null; // (set: a live block, LiveCells; dry: the river's side you were last on)
+    this.w = world; this.set = set; this.t = 0; this.events = []; this.log = []; this.counts = {}; // (set: a live block, LiveCells)
     this.R = world.marsh ?? null;
     this.teamOf = null; this.youOf = null; this.swapTo = null; this.rest = null;
     this.own = [0, 1, 2].map(() => ({ hp: 100, maxHp: 100 })); this.ownYou = 0;
@@ -156,16 +166,8 @@ export class MarshRun {
     const ev = this.events; this.events = [];
     if (!this.R) return ev;
     const t = this.t, pos = p.pos, here = inMarsh(pos) && !this.clean;
-    // the ink river: only Mossback swims it (a rider is carried); anyone else is puffed back to where they last stood dry (a step back)
-    if (!p.carry && inMoat(pos)) {
-      const d = this.dry, west = pos.z >= MOAT.boxes[1].z0 && pos.x < INK.x0 - 1, lane = d ? d.lane : !west && pos.z > (MOAT.boxes[0].z0 + MOAT.boxes[0].z1) / 2 + 3;
-      const to = d ?? (west ? { x: MOAT.boxes[1].x0 - 1.5, z: pos.z } : lane ? { x: INK.mouth[0], z: INK.mouth[1] } : { x: MOAT.back[0], z: MOAT.back[1] }); // (never stood dry here yet: a flier from afar)
-      p.pos.set(to.x, INK.y, to.z); p.vel?.set?.(0, 0, 0); p.climbing = false;
-      ev.push({ kind: 'river', lane, x: pos.x, z: pos.z });
-    } else if (!p.carry && p.onGround !== false && pos.y < SURFACE + 3 && pos.y > SURFACE) {
-      const ix = Math.floor(pos.x), iz = Math.floor(pos.z), lane = iz >= MOAT.boxes[0].z1 + 1 && ix >= INK.x0 - 1;
-      if (Math.abs(pos.x - 210) < 20 && Math.abs(pos.z - 118) < 26) this.dry = { x: pos.x, z: pos.z, lane }; // (only near the river)
-    }
+    if (inWalls(pos)) this.inAt = t;
+    if (!p.carry && inRapids(pos) && !(t - (this.inAt ?? -9) < 3)) ev.push({ kind: 'rapids' }); // (swept back out on the way in: the words say who can get up; sliding out of the marsh says nothing)
     if (!this.clean && !this.seen && pos.z > INK.ink1 + 0.6 && Math.hypot(pos.x - INK.pal[0], pos.z - INK.pal[1]) < INK.spot) { this.seen = true; ev.push({ kind: 'spotted' }); }
     if (this.freeing) {
       if (Math.hypot(pos.x - this.freeing.x, pos.z - this.freeing.z) > 0.8 || !byPal(pos)) { this.freeing = null; ev.push({ kind: 'moved' }); }

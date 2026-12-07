@@ -21,7 +21,7 @@ export const ADVENTURE = [
   { id: 'mossback', place: 'hurtgiant', label: 'Mossback', key: 'pw:wobble:mossback',
     tip: 'Budling: "My big friend Mossback is hurt, by the lake on top of the cave hill. Please heal it!"' },
   { id: 'inkmarsh', place: 'inkmarsh', label: 'Ink Marsh', key: 'pw:wobble:inkclean',
-    tip: 'Mossback: "Someone is stuck at the end of the Ink Marsh! Only I can swim the ink river. Ride on my back to the Marsh Landing!"' },
+    tip: 'Mossback: "Someone is stuck at the end of the Ink Marsh! Only I can swim up the ink rapids. Ride on my back to the Marsh Landing!"' },
   { id: 'hills', place: 'hills', label: 'Scribble Castle', key: 'pw:wobble:patch27',
     tip: 'Rubbit: "I rubbed the end wall away! The steps behind it go down to the Scribble\'s castle. Dig in, and its biggest knot is on the top."' },
 ];

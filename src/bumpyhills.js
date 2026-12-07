@@ -1,9 +1,9 @@
 // Chapter 3, overnight 2026-12-05 (task A2, plans/chapter3-main.md section 3): **Bumpy Hills**, Wobbleland's first MIXED JOURNEY, as data
 // and terrain. Pure, Node-runnable (no THREE, no wobbleland.js import: wobbleland.js imports this file).
 //
-// A rocky massif on the new land east of Glowcap Caves (x 224..298, z 87..220, top y 29). Owner 2026-12-07 ("so many gigantic empty white
-// spaces", "why wouldn't the end of the ink marsh be the connection to that dig space?"): it stands right against the cave hill, the page
-// ends round it (no blank paper), and its only way in is the Ink Marsh's far end: once Rubbit is free, the marsh's end wall washes away,
+// A rocky massif on the new land east of Glowcap Caves (x 224..303, z 87..220, top y 29). Owner 2026-12-07 ("so many gigantic empty white
+// spaces", "why wouldn't the end of the ink marsh be the connection to that dig space?"): it stands right against the cave hill, the
+// page's other lands close round it (pagelands.js: Toytown, the Big Knot, the Cliff Ridge), and its only way in is the Ink Marsh's far end: once Rubbit is free, the marsh's end wall washes away,
 // steps go down to the castle's FOOT (one patch) and the Landslide's door is a few blocks on. The way to its
 // summit is a route of four abilities in a row, never one creature for all (no type has two of Dig / Push / Climb / Zap):
 //   1 DIG   the Landslide       a one-wide earth tunnel into the first valley; the hill slides back in every few seconds: dig, hide in a pocket
@@ -18,8 +18,8 @@ import { B } from './blocks.js';
 import { INK, EXIT, marshWay, inWalls } from './inkmarsh.js'; // (owner 2026-12-07: the castle's only way in is the Ink Marsh's far end)
 
 const BASE = 10; // (wobbleland.js BASE: the plain ground's top block)
-export const HILLS = { x0: 208, x1: 298, z0: 87, z1: 254 };                 // the region's box (wobbleland.js regionAt -> 'hills'): the massif + its foot (inHills)
-export const MASSIF = { x0: 224, x1: 298, z0: 87, z1: 220, top: 29 };       // the rock; you stand on it at 30
+export const HILLS = { x0: 208, x1: 303, z0: 87, z1: 254 };                 // the region's box (wobbleland.js regionAt -> 'hills'): the massif + its foot (inHills)
+export const MASSIF = { x0: 224, x1: 303, z0: 87, z1: 220, top: 29 };       // the rock; you stand on it at 30 (owner 2026-12-07: to the page's east edge)
 export const FOOT = { x0: 210, x1: 250, z0: 221, z1: 254 };                 // the lowland at its south-west corner (not the old page: x < 224 only from z 224)
 // the steps down from the Ink Marsh's end (its south wall opens once Rubbit is free: inkmarsh.js EXIT): top at z0 (one under the hilltop's 20), one down a block
 export const STEPS_DOWN = { x0: 213, x1: 216, z0: 224, z1: 232, top: 19 };
@@ -60,7 +60,7 @@ export const hillsKey = step => `pw:wobble:hills:${step}`;
 export const inBox = (b, x, z) => x >= b.x0 && x < b.x1 + 1 && z >= b.z0 && z < b.z1 + 1;
 export const inMassif = (x, z) => inBox(MASSIF, x, z);
 export const inFoot = (x, z) => inBox(FOOT, x, z) && (x >= 224 || z >= 224);
-export const inHills = (x, z) => inMassif(x, z) || inFoot(x, z); // (everything else round it is off the page: wobbleland.js offPage)
+export const inHills = (x, z) => inMassif(x, z) || inFoot(x, z); // (round it: Toytown north, the Big Knot south and east of the foot, the Cliff Ridge west: pagelands.js)
 const inPit = (x, z) => inBox(VALLEY_A, x, z) || inBox(VALLEY_B, x, z);
 
 const smooth = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };

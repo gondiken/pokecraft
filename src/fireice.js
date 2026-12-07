@@ -246,7 +246,7 @@ export class FireIceRun {
     for (let dx = -R; dx <= R; dx++) for (let dz = -R; dz <= R; dz++) {
       if (Math.hypot(dx, dz) > r) continue;
       const x = cell.x + dx, z = cell.z + dz;
-      if (w.get(x, y, z) !== B.WATER || w.get(x, y + 1, z) === B.WATER || w.things?.get(at(w, x, y, z))?.kind === 'falls') continue;
+      if (w.get(x, y, z) !== B.WATER || w.get(x, y + 1, z) === B.WATER || ['falls', 'inkflow'].includes(w.things?.get(at(w, x, y, z))?.kind)) continue; // (ink never freezes: inkmarsh.js RAPIDS)
       const i = at(w, x, y, z);
       if (this.melted.delete(i)) { this.set(x, y, z, B.ICE); n++; continue; } // (a melted hole: ice again for good)
       this.frozen.set(i, { x, y, z, t: this.t }); if (!this.memo.has(i)) this.memo.set(i, [x, y, z, B.WATER]); this.set(x, y, z, B.ICE); n++;

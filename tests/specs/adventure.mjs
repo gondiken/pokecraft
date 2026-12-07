@@ -1,7 +1,8 @@
 // Owner 2026-12-06 ("I want these missions to lead to each other ... like an adventure"): adventure.js' trail through Wobbleland.
 // A newcomer is told, "Where to go" shows the next step on top; freeing a step's friend = the friend tells where the next one is and the
 // arrow goes there by itself; done out of order = skipped; the last one = the end words. Real W walks toward the arrow. Owner
-// 2026-12-07: the ink river (only Mossback swims it), the marsh's end opening onto Scribble Castle's foot, the page's edge, with real W.
+// 2026-12-07: the ink rapids (only Mossback swims up them, real keys on its back), the marsh's end opening onto Scribble Castle's foot,
+// the Big Knot's cliffs and Toytown's shut gate, with real W.
 import { openGame, newGame, waitFor } from '../helpers.mjs';
 import { intoWobble } from './wobble.mjs';
 const frames = (page, n = 3) => page.evaluate(n => new Promise(r => { let k = 0; const f = () => (++k >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
@@ -30,18 +31,34 @@ export default async function ({ browser, base, t }) {
   await waitFor(page, () => /Ink Marsh/.test(window.pokecraft.nav.choice?.label || ''), null, 60000).catch(() => {});
   const c = await page.evaluate(() => ({ label: window.pokecraft.nav.choice?.label, toast: window.__toasts.find(m => m.startsWith('🗺️')) }));
   t.ok(/Ink Marsh \(9 \/ 10\)/.test(c.label || '') && /Marsh Landing/.test(c.toast || ''), `Mossback well again: the Ink Marsh next, Mossback ferries you to the Marsh Landing (${JSON.stringify(c)})`);
-  // owner 2026-12-07 ("why can't that river be crossed only with mossback ... why wouldn't the end of the ink marsh be the connection to
-  // that dig space?"): the ink river round the marsh. From the lake's shore the arrow says to ride Mossback; real W into the ink puffs you back
+  // owner 2026-12-07 ("why can't that river be crossed only with mossback ...", then "technically I could fly over it"): the ink rapids are
+  // the marsh's only door. From the lake in front of them the arrow says to ride Mossback; real W into them sweeps you back out, with words
   const arrow = () => page.evaluate(() => { const g = window.pokecraft, a = g.nav.choice?.target(g).aim(g.player.pos); return { x: a?.x, z: a?.z, text: a?.text?.('↓', 9) ?? '', guide: document.getElementById('guide')?.textContent || '' }; });
   const put = (x, y, z, yaw) => page.evaluate(([x, y, z, yaw]) => { const p = window.pokecraft.player; p.pos.set(x, y, z); p.vel.set(0, 0, 0); p.yaw = yaw; p.pitch = 0; window.__toasts = []; }, [x, y, z, yaw]);
-  const M = await page.evaluate(async () => { const m = await import('/src/inkmarsh.js'), h = await import('/src/bumpyhills.js'); return JSON.parse(JSON.stringify({ MOAT: m.MOAT, INK: m.INK, EXIT: m.EXIT, STEPS: h.STEPS_DOWN, FOOT: h.FOOT })); });
-  await put(M.MOAT.back[0], 21, M.MOAT.back[1], Math.PI); await frames(page, 3);
+  const M = await page.evaluate(async () => { const m = await import('/src/inkmarsh.js'), h = await import('/src/bumpyhills.js'), pl = await import('/src/pagelands.js'), hg = await import('/src/hurtgiant.js'); return JSON.parse(JSON.stringify({ R: m.RAPIDS, INK: m.INK, EXIT: m.EXIT, STEPS: h.STEPS_DOWN, FOOT: h.FOOT, T: pl.TOYTOWN, G: hg.GIANT, S: hg.STOPS })); });
+  const mid = (M.R.x0 + M.R.x1 + 1) / 2;
+  await put(mid, 21, M.R.z0 - 3.5, Math.PI); await frames(page, 3);
   const r1 = await arrow();
   await page.keyboard.down('w');
-  await waitFor(page, () => window.__toasts.some(m => m.startsWith('Ink!')), null, 60000).catch(() => {});
+  await waitFor(page, () => window.__toasts.some(m => /ink rapids/.test(m)), null, 60000).catch(() => {});
+  await frames(page, 30);
   await page.keyboard.up('w');
-  const r2 = await page.evaluate(() => { const g = window.pokecraft; return { z: +g.player.pos.z.toFixed(1), toast: window.__toasts.find(m => m.startsWith('Ink!')) }; });
-  t.ok(/Ride Mossback/.test(r1.text) && r2.toast && r2.z < M.MOAT.boxes[0].z0 + 0.5, `the ink river: the arrow says "${r1.text}", real W into the ink puffs you back (z ${r2.z}, "${r2.toast}")`);
+  const r2 = await page.evaluate(() => { const g = window.pokecraft; return { z: +g.player.pos.z.toFixed(1), toast: window.__toasts.find(m => /ink rapids/.test(m)) }; });
+  t.ok(/Ride Mossback/.test(r1.text) && r2.toast && r2.z < M.R.z1 - 2, `the ink rapids: the arrow says "${r1.text}", real W into them is swept back (z ${r2.z}, "${r2.toast}")`);
+  // Mossback swims you up: on its pad at home (real W), to the fort, out of its gate (real W), up the rapids onto the Marsh Landing
+  const pad = await page.evaluate(() => window.pokecraft.world.trials.giant.pad());
+  await put(pad.x - 2.2, 21, pad.z, -Math.PI / 2); await frames(page, 2);
+  const face = to => page.evaluate(q => { const p = window.pokecraft.player; p.yaw = Math.atan2(-(q.x - p.pos.x), -(q.z - p.pos.z)); }, to);
+  await face(pad); await page.keyboard.down('w');
+  await waitFor(page, () => !!window.pokecraft.player.carry, null, 30000).catch(() => {});
+  await page.keyboard.up('w');
+  await waitFor(page, () => window.pokecraft.world.trials.giant.state === 'docked' && !window.pokecraft.player.carry, null, 120000).catch(() => {});
+  await face({ x: M.G.gate.x - 1.5, z: M.G.z }); await page.keyboard.down('w');
+  await waitFor(page, () => !!window.pokecraft.player.carry, null, 30000).catch(() => {});
+  await page.keyboard.up('w');
+  await waitFor(page, () => { const g = window.pokecraft; return g.world.trials.giant.at === 'land' && !g.player.carry; }, null, 120000).catch(() => {});
+  const r2b = await page.evaluate(async () => { const g = window.pokecraft, m = await import('/src/inkmarsh.js'); return { at: g.world.trials.giant.at, inside: m.inWalls(g.player.pos), z: +g.player.pos.z.toFixed(1), toast: window.__toasts.find(x => /Marsh Landing/.test(x)) || '' }; });
+  t.ok(r2b.at === 'land' && r2b.inside, `Mossback with real keys: home -> the fort -> out of its gate -> up the rapids onto the Marsh Landing (${JSON.stringify(r2b)})`);
   // Rubbit freed: the marsh's end wall is gone; from Rubbit's spot the arrow leads out of it, and real W walks down the steps to the castle
   await page.evaluate(() => { const g = window.pokecraft; if (!g.beaten.includes('pw:wobble:inkclean')) g.beaten.push('pw:wobble:inkclean'); });
   await waitFor(page, () => /Scribble Castle/.test(window.pokecraft.nav.choice?.label || ''), null, 60000).catch(() => {});
@@ -56,13 +73,20 @@ export default async function ({ browser, base, t }) {
   const r5 = await arrow();
   t.ok(wall.every(b => b === 0) && /Out of the marsh/.test(r3.text) && r4.z > M.STEPS.z1 + 1 && r4.y < 12 && /Scribble Castle/.test(r4.zone) && /Landslide/.test(r5.text),
     `Rubbit freed: the end wall is gone (${wall}), the arrow says "${r3.text}", real W walks out and down the steps to the castle's foot (${JSON.stringify(r4)}), then "${r5.text}"`);
-  // the page ends round the castle: real W off the foot's south edge puffs you back onto it
-  await put(230.5, 11, M.FOOT.z1 - 1.5, Math.PI); await frames(page, 3);
-  await page.keyboard.down('w');
-  await waitFor(page, () => window.__toasts.some(m => /edge of the page/.test(m)), null, 60000).catch(() => {});
+  // owner 2026-12-07 (the square page): the castle's foot ends at the Big Knot's ice cliffs, and Clockwork Toytown's gate is shut: real W
+  // walks into them and stops; each says once what it is
+  await put(230.5, 11, M.FOOT.z1 - 3.5, Math.PI); await frames(page, 3);
+  await page.keyboard.down('w'); await frames(page, 60);
+  await waitFor(page, () => window.__toasts.some(m => /Big Knot/.test(m)), null, 30000).catch(() => {});
   await page.keyboard.up('w'); await frames(page, 2);
-  const r6 = await page.evaluate(() => { const g = window.pokecraft; return { z: +g.player.pos.z.toFixed(1), y: +g.player.pos.y.toFixed(1), toast: window.__toasts.find(m => /edge/.test(m)) }; });
-  t.ok(r6.toast && r6.z < M.FOOT.z1 + 1.5 && r6.y > 9, `off the page's edge: puffed back (${JSON.stringify(r6)})`);
+  const r6 = await page.evaluate(() => { const g = window.pokecraft; return { z: +g.player.pos.z.toFixed(1), y: +g.player.pos.y.toFixed(1), toast: window.__toasts.find(m => /Big Knot/.test(m)) }; });
+  t.ok(r6.toast && r6.z < M.FOOT.z1 + 1 && r6.y < 14, `the castle's foot ends at the Big Knot's cliffs: real W stops there (${JSON.stringify(r6)})`);
+  await put(M.T.x0 - 5.5, 11, (M.T.gate.z0 + M.T.gate.z1 + 1) / 2, -Math.PI / 2); await frames(page, 3);
+  await page.keyboard.down('w'); await frames(page, 60);
+  await waitFor(page, () => window.__toasts.some(m => /Toytown/.test(m)), null, 30000).catch(() => {});
+  await page.keyboard.up('w'); await frames(page, 2);
+  const r7 = await page.evaluate(() => { const g = window.pokecraft; return { x: +g.player.pos.x.toFixed(1), toast: window.__toasts.find(m => /Toytown/.test(m)) }; });
+  t.ok(r7.toast && r7.x < M.T.x0, `Clockwork Toytown's gate is shut: real W stops at it (${JSON.stringify(r7)})`);
   await page.evaluate(async () => { const g = window.pokecraft, { ADVENTURE } = await import('/src/adventure.js'); for (const s of ADVENTURE) if (!g.beaten.includes(s.key)) g.beaten.push(s.key); window.__toasts = []; });
   await waitFor(page, () => window.__toasts.some(m => m.startsWith('🎉')), null, 60000).catch(() => {});
   const e = await page.evaluate(() => ({ toast: window.__toasts.find(m => m.startsWith('🎉')), top: window.pokecraft.nav.rows().some(r => r.dest.group === 'quest') }));

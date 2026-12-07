@@ -2,7 +2,10 @@
 // (two free blocks over a solid one; up one block = a jump, any drop) with the steps as they are and as each one leaves them once done:
 //   - outside the massif you walk to patch 21 and the Landslide's mouth, never into a valley, onto the plateau or the summit
 //   - owner 2026-12-07: the foot is reached only through the Ink Marsh's far end once Rubbit is free (never from the rest of the hilltop,
-//     never with its end wall up; the ink river round the marsh is a rule, so the walk never steps on it)
+//     never with its end wall up; the ink rapids at the marsh's mouth push everyone back out, so the walk never steps in them)
+//   - owner 2026-12-07 (the square page): a creature that can do EVERYTHING (walk, jump, climb any wall it can grip, fly up to the cloud
+//     ceiling, swim) never gets from the Camp into the marsh, the castle's foot, the castle, Clockwork Toytown or the Big Knot but up the
+//     ink rapids (which push it back: tests/waysbots.mjs runRapids); with the rapids it gets into the marsh and no further
 //   - once dug: the first valley (patches 22, 23) and the crossing's south end, not the second valley
 //   - once pushed: the second valley (24, 25), never up onto the plateau (the Stone Fall is the only way up: climbed)
 //   - from the Stone Fall's top: the plateau (26) and the fan's grate, never the summit (27: only the fan's wind)
@@ -17,7 +20,8 @@ export async function checkHills() {
   const E = await wobbleEnv(), { w, B } = E, H = await import('../src/bumpyhills.js'), { HillsRun } = await import('../src/hillsrun.js');
   const { BLOCKS } = await import('../src/blocks.js'), L = E.L, M = await import('../src/inkmarsh.js');
   w.setLive = (x, y, z, id) => { if (w.inBounds(x, y, z)) w.data[w.index(x, y, z)] = id; };
-  const problems = [], out = {};
+  const problems = [], out = {}, P = await import('../src/pagelands.js'), R = M.RAPIDS;
+  const rapidsCell = (x, z) => x >= R.x0 && x <= R.x1 && z >= R.z0 && z <= R.z1;
   const solid = (x, y, z) => w.isSolid(x, y, z), free = (x, y, z) => !solid(x, y, z);
   const standable = (x, y, z) => solid(x, y - 1, z) && free(x, y, z) && free(x, y + 1, z);
   // every standing cell reachable from (x, y, z) within the box round the hills
@@ -29,7 +33,7 @@ export async function checkHills() {
       const [cx, cy, cz] = todo.pop();
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = cx + dx, nz = cz + dz;
-        if (nx < X0 || nx > X1 || nz < Z0 || nz > Z1 || M.moatCell(nx, nz)) continue;
+        if (nx < X0 || nx > X1 || nz < Z0 || nz > Z1 || rapidsCell(nx, nz)) continue;
         let ny = null;
         if (standable(nx, cy, nz)) ny = cy;
         else if (standable(nx, cy + 1, nz) && free(cx, cy + 2, cz)) ny = cy + 1; // (a jump: one block up)
@@ -91,8 +95,8 @@ export async function checkHills() {
   // no way round: ice on every face from ICE_FROM up but the Stone Fall's columns; tops over the cloud ceiling; away from the page's edge
   let bare = 0; const bares = [];
   for (let x = H.MASSIF.x0 - 1; x <= H.MASSIF.x1 + 1; x++) for (let z = H.MASSIF.z0 - 1; z <= H.MASSIF.z1 + 1; z++) for (let y = H.ICE_FROM; y <= H.SUMMIT.top; y++) {
-    const id = w.get(x, y, z); if (!solid(x, y, z)) continue;
-    const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !solid(x + dx, y, z + dz) && w.get(x + dx, y, z + dz) !== B.WATER);
+    const id = w.get(x, y, z); if (!w.inBounds(x, y, z) || !solid(x, y, z)) continue;
+    const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => w.inBounds(x + dx, y, z + dz) && !solid(x + dx, y, z + dz) && w.get(x + dx, y, z + dz) !== B.WATER);
     if (!open || BLOCKS[id]?.noGrip) continue;
     const cliff = x >= H.CLIMB.x0 && x <= H.CLIMB.x1 && z === H.CLIMB.face;
     const stand = !solid(x, y + 1, z); // (a top block: you stand on it, nothing to climb past it)
@@ -102,11 +106,50 @@ export async function checkHills() {
   if (bare) problems.push(`${bare} grippable blocks on the massif's faces from y ${H.ICE_FROM} up (${JSON.stringify(bares)})`);
   out.ceiling = w.flyCeiling;
   if (!(H.MASSIF.top >= w.flyCeiling + 2 && H.SUMMIT.top >= w.flyCeiling + 2)) problems.push(`the tops (${H.MASSIF.top}, ${H.SUMMIT.top}) are not over the cloud ceiling ${w.flyCeiling}`);
-  const edge = Math.min(H.MASSIF.x0, w.W - 1 - H.MASSIF.x1, H.MASSIF.z0 - 0, w.D - 1 - H.MASSIF.z1);
-  out.edge = { east: w.W - 1 - H.MASSIF.x1, south: w.D - 1 - H.MASSIF.z1 };
-  if (w.W - 1 - H.MASSIF.x1 < 8 || w.D - 1 - H.MASSIF.z1 < 8) problems.push(`the massif is ${edge} from the page's edge`);
+  out.edge = { east: w.W - 1 - H.MASSIF.x1 }; // (owner 2026-12-07: it reaches the page's east edge, which nobody grips: player.js wallsBeside)
+  // owner 2026-12-07: everything at once from the Camp (a superset of every creature): into free cells only; up or sideways only where you
+  // could fly (y <= the cloud ceiling) or hold on (a grippable block beside, inside the page); down always; never into the rapids
+  const ceil = w.flyCeiling, W = w.W, Dp = w.D, HH = 48, idx = (x, y, z) => (y * Dp + z) * W + x;
+  const hold = (x, y, z) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => { const a = x + dx, c = z + dz; if (a < 0 || c < 0 || a >= W || c >= Dp) return false; const id = w.get(a, y, c); return solid(a, y, c) && !BLOCKS[id]?.noGrip; });
+  function reachAll(sx, sy, sz, rapidsOpen) {
+    const seen = new Uint8Array(W * Dp * HH), q = new Int32Array(W * Dp * HH), par = new Int32Array(W * Dp * HH).fill(-1); let h = 0, t = 0, from = -1;
+    const push = (x, y, z) => { const i = idx(x, y, z); if (seen[i]) return; seen[i] = 1; par[i] = from; q[t++] = i; };
+    push(sx, sy, sz);
+    while (h < t) {
+      const i = q[h++], x = i % W, z = Math.floor(i / W) % Dp, y = Math.floor(i / (W * Dp)); from = i;
+      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) {
+        const nx = x + dx, ny = y + dy, nz = z + dz;
+        if (nx < 0 || nz < 0 || ny < 1 || nx >= W || nz >= Dp || ny >= HH || seen[idx(nx, ny, nz)] || solid(nx, ny, nz)) continue;
+        if (!rapidsOpen && rapidsCell(nx, nz) && ny >= R.w - R.deep + 1 && ny < R.roof) continue;
+        const up = dy > 0 || (dy === 0 && !solid(nx, ny - 1, nz)); // (a move that needs flying or holding on: not down, not onto ground)
+        if (up && !(ny <= ceil || hold(nx, ny, nz) || hold(x, y, z))) continue;
+        push(nx, ny, nz);
+      }
+    }
+    const got = { marsh: false, foot: false, castle: false, toytown: false, knot: false };
+    for (let k = 0; k < t; k++) {
+      const i = q[k], x = i % W, z = Math.floor(i / W) % Dp, y = Math.floor(i / (W * Dp));
+      if (y >= M.INK.y && M.inWalls({ x: x + 0.5, y, z: z + 0.5 })) { /* (Glowcap Caves run under it) */ if (!got.marsh && process.env.HC_PATH) { const path = []; for (let j = i; j >= 0 && path.length < 400; j = par[j]) path.push([j % W, Math.floor(j / (W * Dp)), Math.floor(j / W) % Dp]); console.log('PATH', JSON.stringify(path.reverse().filter((_, k, a) => k % 4 === 0 || k > a.length - 30))); } got.marsh = true; }
+      if (H.inFoot(x, z)) got.foot = true;
+      if (H.inMassif(x, z) && (y > H.MASSIF.top || H.inBox(H.VALLEY_A, x, z) || H.inBox(H.VALLEY_B, x, z))) got.castle = true;
+      const l = P.landAt(x, z);
+      if (l === 'toytown' && !P.inToyWall(x, z)) got.toytown = true;
+      if (l === 'knot') got.knot = true;
+    }
+    return { got, n: t };
+  }
+  const cy = L.heightAt(L.CAMP.x, L.CAMP.z) + 1, shut = reachAll(Math.floor(L.CAMP.x), cy, Math.floor(L.CAMP.z), false), open = reachAll(Math.floor(L.CAMP.x), cy, Math.floor(L.CAMP.z), true);
+  out.everything = { shut: shut.got, open: open.got, cells: shut.n };
+  const leak = Object.entries(shut.got).filter(([, v]) => v).map(([k]) => k);
+  if (leak.length) problems.push(`a creature that can do everything gets from the Camp into ${leak} without the ink rapids`);
+  if (!open.got.marsh) problems.push('even up the ink rapids the marsh cannot be reached (the test of the test)');
+  if (open.got.foot || open.got.castle || open.got.toytown || open.got.knot) problems.push(`up the rapids, with the marsh's end wall up, it also gets into ${Object.entries(open.got).filter(([k, v]) => v && k !== 'marsh').map(([k]) => k)}`);
+  for (const [name, at] of [['plateau', [Math.floor(H.FAN.start[0]), H.MASSIF.top + 1, Math.floor(H.FAN.start[2])]], ['foot', [Math.floor(H.SLIDE.start[0]), L.heightAt(H.SLIDE.start[0], H.SLIDE.start[2]) + 1, Math.floor(H.SLIDE.start[2])]]]) {
+    const r = reachAll(...at, true); out.everything[name] = r.got; // (the steps are done by now: the castle is open from its foot)
+    if (r.got.toytown || r.got.knot) problems.push(`from the castle's ${name} a creature that can do everything gets into ${r.got.toytown ? 'Toytown' : 'the Big Knot'}`);
+  }
   // the west side: the massif stands against Glowcap Caves' hill (owner 2026-12-07). Its top (y 20) must be under ICE_FROM, so a climber
-  // standing on it meets ice; the other sides are off the page
+  // standing on it meets ice
   out.caveTop = Math.max(...Array.from({ length: H.MASSIF.z1 - H.MASSIF.z0 + 1 }, (_, i) => L.heightAt(H.MASSIF.x0 - 1, H.MASSIF.z0 + i)));
   if (out.caveTop > H.ICE_FROM - 1) problems.push(`west of the massif the ground reaches ${out.caveTop}: a climb from it skips the ice`);
   out.steps = Object.fromEntries(Object.entries(steps).map(([k, v]) => [k, Object.keys(v).join('+')]));

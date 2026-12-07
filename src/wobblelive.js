@@ -7,7 +7,8 @@
 //   A2 scribble bugs (scribblebugs.js, pure rules): four round every patch not cleared yet; walk into one and it pops into colour.
 import * as THREE from 'three';
 import { sound } from './sound.js';
-import { PATCHES, CAMP_POT, patchKey, heightAt, FLOATERS, RIVER_UP, riverY, inCave, FLY_CEILING, PAGE, offPage } from './wobbleland.js';
+import { PATCHES, CAMP_POT, patchKey, heightAt, FLOATERS, RIVER_UP, riverY, inCave, FLY_CEILING, PAGE } from './wobbleland.js';
+import { TOYTOWN, BIG_KNOT, KNOT_TANGLE, SOON } from './pagelands.js'; // owner 2026-12-07: the square page's closed lands
 import { BugField, bugsFor } from './scribblebugs.js';
 import { curlLift } from './wobblelook.js';
 import { SkidMarks } from './skidmarks.js'; // Slippy Lake
@@ -26,7 +27,7 @@ import { FLOAT, REWIND, shutterBox, RING, BUBBLE, LR_FRIENDS } from './liftrewin
 import { CHARM, KINDS, LAMB_KEY } from './charm.js'; // step D (night 2026-11-29/30): Charm (B3: and the Goat Lane's lamb)
 import { BURROW, faceOf, FAMILY_KEY as MOLES_KEY } from './burrowrun.js'; // owner 2026-12-05: the Burrow Run (Dig) (B1: its mole family)
 import { GIANT, SORES, soreAt, healSpot, THAW, STOPS, FAMILY_KEY, inFortAt } from './hurtgiant.js'; // owner 2026-12-05: Heal's two places: the Hurt Giant (and its ending, overnight 2026-12-05)
-import { INK, geyserAt, inMarsh } from './inkmarsh.js'; // and the Ink Marsh
+import { INK, geyserAt, inMarsh, RAPIDS } from './inkmarsh.js'; // and the Ink Marsh
 import { teamMax } from './teamsize.js'; // (Rubbit joins your team, or your box: three in Wobbleland)
 import { HILLS_PIECES } from './hillslive.js'; // (A2 overnight 2026-12-05: Bumpy Hills' journey, before Earthworks: its packed earth is about its way)
 import { ABILITIES, senseLookOf, SENSE_LOOKS } from './abilities.js'; // (owner 2026-12-05: Sense's look by type)
@@ -394,7 +395,7 @@ class WayPlaces extends Piece {
 const FAR = 56; // (blocks: a place's models further away than this are not drawn)
 // the one line a creature without the ability is told, once a session (things.js THINGS[kind].why)
 function whyOnce(game, kind, text = THINGS[kind]?.why) { const id = 'thing:' + kind; if (!text || game.toldOnce?.has(id)) return; game.toldOnce?.add(id); game.ui?.toast(text); }
-const EARTH_KINDS = new Set(['soft', 'ground']), FIRE_KINDS = new Set(['thorns', 'icewall', 'water', 'falls', 'ice']);
+const EARTH_KINDS = new Set(['soft', 'ground']), FIRE_KINDS = new Set(['thorns', 'icewall', 'water', 'falls', 'ice', 'inkflow']);
 const WARM_COLOURS = [0xffd84a, 0xff3a2a, 0xff9a2a, 0xffe14a, 0x4aa8ff]; // 0 the key (gold), 1 red, 2 orange, 3 yellow, 4 cold blue
 function outlined(geo, colour) {
   const g = new THREE.Group();
@@ -2258,7 +2259,7 @@ class MarshLook extends Piece {
     const h = (i, a) => ((Math.sin(i * 12.9898 + a * 78.233) * 43758.5453) % 1 + 1) % 1;
     // the walls' skin (frozen ink): planes over both faces of each wall
     const skin = [], wy = I.top + 1 - y, wallFace = (x, z0, z1, side, h = wy) => skin.push([new THREE.PlaneGeometry(z1 - z0, h), [x, y + h / 2, (z0 + z1) / 2], 0x2a2140, [1, 1, 1], [0, side * Math.PI / 2, 0]]);
-    for (const x of [I.x0 - 1, I.x1 + 1]) for (const side of [-1, 1]) { const fx = side < 0 ? x - 0.02 : x + 1.02; wallFace(fx, I.z0, I.lowTo, side, I.lowTop + 1 - y); wallFace(fx, I.lowTo, I.z1 + 2, side); } // (low by the mouth)
+    for (const x of [I.x0 - 1, I.x1 + 1]) for (const side of [-1, 1]) { const fx = side < 0 ? x - 0.02 : x + 1.02; wallFace(fx, I.z0, I.z1 + 2, side); }
     skin.push([new THREE.PlaneGeometry(I.x1 - I.x0 + 3, wy), [(I.x0 + I.x1 + 1) / 2, y + wy / 2, I.z1 + 0.98], 0x2a2140, [1, 1, 1], [0, Math.PI, 0]], [new THREE.PlaneGeometry(I.x1 - I.x0 + 3, wy), [(I.x0 + I.x1 + 1) / 2, y + wy / 2, I.z1 + 2.02], 0x2a2140]);
     this.walls = new THREE.Mesh(mergedParts(skin), new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide }));
     // reeds (scribble strokes in clumps by the walls), puddles and the vents
@@ -2404,10 +2405,9 @@ class MarshLook extends Piece {
     else if (e.kind === 'spotted') whyOnce(this.game, 'rubbit', 'A little Rubbit is stuck in the spilled ink! Heal it.');
     else if (e.kind === 'freeing') snd('heal');
     else if (e.kind === 'moved') whyOnce(this.game, 'rubbitstill', 'Keep still while you heal Rubbit!');
-    else if (e.kind === 'river') { // (owner 2026-12-07: the ink river round the marsh; only Mossback swims it)
-      snd('piesplat'); this.s.puff({ x: e.x, y: INK.y + 0.6, z: e.z, colour: 0x2a1840 });
+    else if (e.kind === 'rapids') { // (owner 2026-12-07: the ink rapids, the marsh's only door: swept back out, told once in a while)
       const now = performance.now();
-      if (!(now < (this.riverT ?? 0))) { this.riverT = now + 3500; this.game.ui?.toast?.(this.game.world?.trials?.giant?.reunited ? 'Ink! Only Mossback can swim it. Ride on its back!' : 'Ink! Only Mossback can swim it, but Mossback is hurt.'); }
+      if (!(now < (this.riverT ?? 0))) { this.riverT = now + 6000; snd('piesplat'); this.game.ui?.toast?.(this.game.world?.trials?.giant?.reunited ? 'The ink rapids are too strong! Mossback can swim up them. Ride on its back!' : 'The ink rapids are too strong! Only a giant swimmer could get up them.'); }
     }
     else if (e.kind === 'freed') { this.freedT = this.clock; snd('flowerpop'); this.s.puff({ x: INK.pal[0], y: INK.y + 1, z: INK.pal[1], colour: 0xffffff }); this.freed(); }
   }
@@ -2591,25 +2591,48 @@ class Adventure extends Piece {
   }
   info() { return { adventure: this.step, adventureCount: adventureCount(this.game?.beaten || []) }; }
 }
-// Owner 2026-12-07 ("so many gigantic empty white spaces"): the page ends where nothing is drawn (wobbleland.js offPage). Going over its
-// edge (walking, jumping, flying) puffs you back to where you last stood on it.
-class PageEdge extends Piece {
-  constructor(scene) { super(scene); this.safe = null; this.told = 0; }
-  update(dt, p) {
-    const w = this.game.world;
-    if (!p || !w?.wobble || p.carry) return;
-    const x = Math.floor(p.pos.x), z = Math.floor(p.pos.z), off = x < 0 || z < 0 || x >= w.W || z >= w.D || offPage(x, z);
-    if (!off) { if (p.onGround) (this.safe ??= { x: 0, y: 0, z: 0 }, Object.assign(this.safe, { x: p.pos.x, y: p.pos.y, z: p.pos.z })); return; }
-    if (!this.safe) return;
-    this.s.puff({ x: p.pos.x, y: p.pos.y + 0.5, z: p.pos.z, colour: 0xf4efe0 });
-    p.pos.set(this.safe.x, this.safe.y, this.safe.z); p.vel?.set?.(0, 0, 0);
-    this.s.puff({ x: p.pos.x, y: p.pos.y + 0.5, z: p.pos.z, colour: 0xf4efe0 });
-    const now = performance.now();
-    if (now > this.told) { this.told = now + 4000; this.game.ui?.toast?.("That's the edge of the page!"); }
+// Owner 2026-12-07 (plans/chapter3-main.md section 8): the square page's lands that are not a journey yet, and the Ink Marsh's door.
+//   * the ink rapids (inkmarsh.js RAPIDS): a dark sheet of ink over the tunnel's water and foam streaks racing out of it at the current's
+//     speed, so you see why you are swept back (one mesh + one instanced mesh)
+//   * the Big Knot's tangle hanging over its hills (six closed scribble loops as one mesh, turning slowly; seen from far away)
+//   * walking up to Toytown's shut gate or the Big Knot's cliffs says what they are, once in a while
+const STREAKS = 40;
+class PageLands extends Piece {
+  constructor(scene) {
+    super(scene);
+    this.clock = 0; this.told = {};
+    const R = RAPIDS, w = R.x1 + 1 - R.x0, d = R.z1 + 1 - R.z0;
+    this.ink = new THREE.Mesh(new THREE.PlaneGeometry(w, d + 1.2).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2a1a3c, transparent: true, opacity: 0.86, depthWrite: false }));
+    this.ink.position.set(R.x0 + w / 2, R.w + 0.93, R.z0 + d / 2 - 0.6); this.ink.renderOrder = 2; this.group.add(this.ink);
+    this.foam = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.05, 1.4), new THREE.MeshBasicMaterial({ color: 0xd8c8ff }), STREAKS);
+    this.foam.frustumCulled = false; this.group.add(this.foam);
+    const T = KNOT_TANGLE, parts = [], rnd = (i, k) => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;
+    for (let c = 0; c < 6; c++) {
+      const pts = [];
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + c, r = T.r * (0.45 + 0.55 * rnd(c * 31 + i, 1)); pts.push(new THREE.Vector3(Math.cos(a) * r, (rnd(c * 17 + i, 2) - 0.5) * T.r * 1.3, Math.sin(a * (1 + (c % 3))) * r)); }
+      parts.push([new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 160, 0.55, 5, true), [0, 0, 0], c % 2 ? 0x2a2140 : 0x3c3458, [1, 1, 1], [rnd(c, 3) * 3, rnd(c, 4) * 3, 0]]);
+    }
+    this.tangle = new THREE.Mesh(mergedParts(parts), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    this.tangle.position.set(T.x, T.y, T.z); this.group.add(this.tangle);
   }
-  info() { return { pageSafe: this.safe ? [+this.safe.x.toFixed(2), +this.safe.z.toFixed(2)] : null }; }
+  update(dt, p) {
+    this.clock += dt;
+    const R = RAPIDS, d = this.dummy ??= new THREE.Object3D(), len = R.z1 + 2 - R.z0;
+    for (let i = 0; i < STREAKS; i++) {
+      const lane = (i * 0.618) % 1, s = ((this.clock * R.speed + i * 7.3) % len + len) % len;
+      d.position.set(R.x0 + 0.4 + lane * (R.x1 + 0.2 - R.x0), R.w + 0.97, R.z1 + 1 - s); d.updateMatrix(); this.foam.setMatrixAt(i, d.matrix);
+    }
+    this.foam.instanceMatrix.needsUpdate = true;
+    this.tangle.rotation.y = this.clock * 0.05; this.tangle.rotation.x = Math.sin(this.clock * 0.13) * 0.12;
+    if (!p) return;
+    const x = p.pos.x, z = p.pos.z, T = TOYTOWN, G = T.gate, now = performance.now();
+    const say = (k, text) => { if (!(now < (this.told[k] ?? 0))) { this.told[k] = now + 60000; this.game.ui?.toast?.(text); } };
+    if (x > T.x0 - 8 && x < T.x0 && z > G.z0 - 6 && z < G.z1 + 7) say('toytown', SOON.toytown);
+    if (BIG_KNOT.some(b => x > b.x0 - 6 && x < b.x1 + 7 && z > b.z0 - 6 && z < b.z1 + 7 && !(x >= b.x0 && x <= b.x1 + 1 && z >= b.z0 && z <= b.z1 + 1))) say('knot', SOON.knot);
+  }
+  info() { return { rapidsFoam: STREAKS, tangle: !!this.tangle, toldClosed: Object.keys(this.told) }; }
 }
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, BookSigns, Adventure, PageEdge, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, BookSigns, Adventure, PageLands, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
 
 export class WobbleLive {
   constructor(game, part) {
