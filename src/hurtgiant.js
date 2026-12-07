@@ -430,7 +430,7 @@ export class GiantRun {
       if (this.reunited && pos.y < G.y + 4) {
         const lane = pos.z >= 121.9 && pos.z < 160 && pos.x >= 208 && pos.x < 222, F = G.fort, byFort = pos.x > F.x0 - 4 && pos.x < F.x1 + 2 && pos.z > F.z0 - 2 && pos.z < F.z1 + 2, lake = pos.z <= 111.5 && pos.z > G.box.z0 - 6 && pos.x > G.box.x0 - 6 && pos.x < 224 && !byFort; // (not by the fort: its gate boards you)
         const want = lane && this.at !== 'land' ? 'land' : lake && this.at !== 'home' ? 'home' : null;
-        if (want && !(this.state === 'docked' && want === 'land')) {
+        if (want && this.state !== 'docked') { // (docked at the fort it waits for you: its gate boards you)
           this.to = want; this.legs = this.route(STOPS[want]); this.state = want === 'home' ? 'back' : 'ferry';
           ev.push({ kind: 'call', stop: want });
         }
