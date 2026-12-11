@@ -55,6 +55,7 @@ export function createBeing(game, { scene }) {
       const p = game.player;
       if (i == null) return being.back(say);
       if (!here() || game.inBattle || game.scribble?.fighting) return false;
+      if (game.friendGames?.play?.allowBe && !game.friendGames.play.allowBe(i)) return false; // (a live battle: a fainted creature can't come out; a wait between swaps)
       const c = squad()[i];
       if (!c) { if (say) toast('You need a creature in that place of your team!'); return false; }
       if (idx === i) return false;
@@ -74,7 +75,7 @@ export function createBeing(game, { scene }) {
     },
     back(say = true) {
       if (idx == null) return false;
-      if (game.inBattle || game.scribble?.fighting) return false; // (not in a fight: you are it until the fight is over)
+      if (game.inBattle || game.scribble?.fighting || game.friendGames?.play?.keepsBe) return false; // (not in a fight: you are it until the fight is over; nor in a live battle)
       drop(); idx = null; body = null;
       if (say) toast('You are you again!');
       game.ui?.renderHud?.();
