@@ -1463,6 +1463,8 @@ over the worlds; you are the **Wizard's ally**. Pieces so far:
 
 ## Eggs, hatching and raising (owner, 2026-10-20: its own wave, may get complicated)
 
+**Planned 2026-12-11 in `plans/eggs.md`** (not built; questions for the owner at its end).
+
 **Eggs:** found in chests and mission rewards, or left in a cozy home by two creatures of one type; carried in a
 team slot and hatched by walking; the baby is special from level 1: the home egg knows one move from a parent (more
 once there are more traits). Earlier note: no warmth, no "what it hears", no bond meter (they add special cases all
