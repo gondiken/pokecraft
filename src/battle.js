@@ -15,6 +15,8 @@ import { lookOf } from './guardiankit.js'; // owner 2026-11-09: a guardian's att
 import { RUSH } from './movekinds.js';
 import { exitFor } from './battleexit.js'; // owner 2026-11-07: Run or Give up, one object per battle
 import { battleLevel } from './difficulty.js'; // owner 2026-11-08: Easy / Normal / Hard (duels and co-op always Normal)
+import { makeCubeMesh, disposeCube } from './cubelook.js'; // owner 2026-12-11: your own Capture Cubes (a look only)
+import { cubeToThrow, cleanLook } from './craftcore.js';
 import { teamMax } from './teamsize.js'; // owner 2026-12-05: three in Wobbleland
 
 const PARTY_MAX = 6;
@@ -296,7 +298,7 @@ export class Battle {
       const choice = await this.choose([
         ...moves,
         { row: [
-          { label: trainer ? 'Cube' : `Cube x${g.cubes}`, value: { kind: 'catch' }, disabled: trainer || g.cubes <= 0, cls: 'primary' },
+          { label: trainer ? 'Cube' : `Cube x${g.cubes + (cubeToThrow(g.craft)?.n ?? 0)}`, value: { kind: 'catch' }, disabled: trainer || g.cubes + (cubeToThrow(g.craft)?.n ?? 0) <= 0, cls: 'primary' },
           { label: 'Switch', value: { kind: 'switch' }, disabled: !canSwitch },
           this.exit.button(), // Run (any battle against the game) or Give up (another player): battleexit.js
         ] },
@@ -341,6 +343,12 @@ export class Battle {
     g.scene.add(model);
     this.allyModel = model;
     this.allyHome = pos.clone();
+    const own = cleanLook(this.ally.cube); // owner 2026-12-11: a creature caught in your own cube pops out of it
+    if (own) {
+      const cube = makeCubeMesh(own, g.workshop?.guardianImg?.());
+      cube.position.copy(pos).add(new THREE.Vector3(0, 0.25, 0)); cube.scale.setScalar(1.6); g.scene.add(cube);
+      return tween(380, t => { model.scale.setScalar(easeOut(t)); cube.scale.setScalar(1.6 * (1 + t * 0.6)); cube.rotation.y = t * 4; cube.position.y = pos.y + 0.25 + t * 0.6; if (t >= 1) { g.scene.remove(cube); disposeCube(cube); } });
+    }
     return tween(300, t => model.scale.setScalar(easeOut(t)));
   }
 
@@ -633,9 +641,10 @@ export class Battle {
     if (action.kind === this.exit.action) return (await this.exit.use(this)) ?? this.foeTurn();
 
     if (action.kind === 'catch') {
-      g.cubes--;
+      const mine = cubeToThrow(g.craft); // owner 2026-12-11: your own design while you have any (a look only), else a plain one
+      if (mine) mine.n--; else g.cubes--;
       g.ui.renderHud();
-      if (await this.throwCube()) return 'caught';
+      if (await this.throwCube(mine && cleanLook(mine))) return 'caught';
       return this.foeTurn();
     }
 
@@ -1302,10 +1311,10 @@ export class Battle {
     return null;
   }
 
-  async throwCube() {
+  async throwCube(look = null) {
     const g = this.game;
     const target = this.foeModel;
-    const cube = makeCubeMesh();
+    const cube = makeCubeMesh(look, g.workshop?.guardianImg?.());
     const from = g.player.eyePos.clone().add(new THREE.Vector3(0, -0.3, 0));
     const to = this.foePos.clone().add(new THREE.Vector3(0, 0.6, 0));
     g.scene.add(cube);
@@ -1338,10 +1347,11 @@ export class Battle {
       sound.play('caught');
       g.book?.markCaught(this.foe.species);
       g.missions?.caught?.(this.foe); // T38c
-      g.scene.remove(cube);
+      g.scene.remove(cube); disposeCube(cube);
       tintModel(target, null);
       await this.say(`Gotcha! ${nameOf(this.foe)} was caught!`, 1600);
       const c = this.foe;
+      if (look) c.cube = look; // owner 2026-12-11: it remembers the cube it was caught in (its card shows it; it pops out of it in battles)
       if (g.party.length < Math.min(PARTY_MAX, teamMax(g))) { // (owner 2026-12-05: Wobbleland's team is three, teamsize.js)
         g.party.push(c);
       } else {
@@ -1352,7 +1362,7 @@ export class Battle {
     }
 
     sound.play('escape');
-    g.scene.remove(cube);
+    g.scene.remove(cube); disposeCube(cube);
     target.visible = true;
     tintModel(target, null);
     await tween(250, t => target.scale.setScalar(t));
@@ -1361,14 +1371,4 @@ export class Battle {
   }
 }
 
-function makeCubeMesh() {
-  const g = new THREE.Group();
-  const top = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.3), new THREE.MeshLambertMaterial({ color: 0xe33b3b }));
-  const bottom = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.3), new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
-  const band = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.32), new THREE.MeshLambertMaterial({ color: 0x222222 }));
-  const button = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), new THREE.MeshLambertMaterial({ color: 0xffffff }));
-  top.position.y = 0.075; bottom.position.y = -0.075; button.position.z = 0.16;
-  g.add(top, bottom, band, button);
-  return g;
-}
 

@@ -553,7 +553,7 @@ export class World {
   // May this cell become `id`? One rule for the player, touch, visitors and saved edits. Opening a chest is not
   // breaking it (cave chests; T23's key chests).
   editAllowed(x, y, z, id) {
-    if (BLOCKS[this.get(x, y, z)]?.fixed) return false; // T35: Bounce Blocks can't be broken or replaced by anybody
+    if (BLOCKS[this.get(x, y, z)]?.fixed && !(BLOCKS[this.get(x, y, z)].crafted && !this.realm && this.edits.has(this.index(x, y, z)))) return false; // T35: Bounce Blocks can't be broken or replaced by anybody (owner 2026-12-11: but a Picture World block YOU placed at home can)
     const chest = this.get(x, y, z) === B.CHEST && id === B.CHEST_OPEN;
     if (this.realm?.locked) return chest; // owner 2026-11-28: chapter 2's worlds (the Swirl, every Picture World) stay as they are: no breaking, no building
     return !this.protectedAt(x, y, z) || chest;
