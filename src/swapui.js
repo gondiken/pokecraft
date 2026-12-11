@@ -23,7 +23,8 @@ export function createSwapUi(game) {
   function renderMenu() {
     if (!isOpen() || !friend) return;
     const a = friend, hs = game.hideSeek;
-    const games = game.friendGames?.rows(a) || [];
+    const all = game.friendGames?.rows(a) || [];
+    const live = all.find(r => r.id === 'livebattle'), games = all.filter(r => r !== live); // owner 2026-12-11: in Wobbleland Battle = the live battle
     const near = !!hs?.nearby?.().includes(a);
     const tradeWhy = game.swaps.whyNot(a);
     note = el('p', { class: 'fm-note' }, '');
@@ -36,7 +37,7 @@ export function createSwapUi(game) {
       el('h2', {}, `👋 ${a.name}`),
       el('p', { class: 'fm-sub' }, 'What do you want to do?'),
       el('div', { class: `fm-list${games.length > 1 ? ' many' : ''}` },
-        choice('battle', '⚔️', 'Battle', 'Your creatures stay safe.', '', () => game.duels.challenge(a)),
+        live ? choice('battle', '⚔️', 'Battle', live.sub, live.why, live.go) : choice('battle', '⚔️', 'Battle', 'Your creatures stay safe.', '', () => game.duels.challenge(a)),
         choice('trade', '🔁', 'Trade', 'Swap creatures, or give a present.', tradeWhy, () => game.swaps.invite(a)),
         choice('hide', '🙈', 'Hide and seek', near ? '' : `Walk closer to ${a.name} first.`, near ? '' : `Walk closer to ${a.name} first!`, () => hs.invite(a)),
         ...games.map(r => choice(r.id, r.icon, r.name, r.sub, r.why, r.go, r.art))),

@@ -212,6 +212,8 @@ export function createFriendGames(game) {
     get play() { return s?.play ?? null; },
     get busy() { return !!s || !!asking || !!incoming || !!pending || !!returning; },
     get frozen() { return !!live()?.frozen; },
+    // a game that takes the buttons and taps for itself (the live battle: Dodge / Attack / Special); main.js then skips its own target and taps
+    get ownsInput() { return !!live()?.ownsInput; },
     get noRide() { return live() ? live().noRide : ''; },
     // While a game runs, E / the action button / a tap do the game's own thing and nothing else (main.js updateTarget and the tap):
     // null = no game; else `pick(hit)` keeps a picked player only when it is the friend and the game uses them (tag).

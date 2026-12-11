@@ -33,7 +33,8 @@ import './parkourrace.js'; // a Parkour race (the Obstacle Course, main world),
 import './bounceduel.js';  // Bounce-Back for two (the Mirror Palace's court),
 import './bumperduel.js';  // Bumper Cars for two (Playland's Funfair),
 import './joustduel.js';   // the Joust for two (the Castle's Tilt Yard),
-import './siegeduel.js';   // Shield Up! for two (the Castle's practice field)
+import './siegeduel.js';   // Shield Up! for two (the Castle's practice field),
+import './livebattle.js';  // the live battle (Wobbleland only: the friend menu's Battle there)
 import { createPlayTogether } from './playtogether.js';
 import { createSwaps } from './swaps.js'; // wave 17: gifts and trades
 import { createSwapUi } from './swapui.js'; // wave 17
@@ -859,13 +860,14 @@ function placeBlock(hit = target.block) {
 const tapRay = new THREE.Raycaster();
 // Owner 2026-11-08: a finger touching down: only a live part that wants it (a whack game: gymLive.tapsOnDown) acts now; true = done.
 function tapDown(x, y) {
-  if (!playing() || game.ui.asking || !game.gymLive.tapsOnDown()) return false;
+  if (!playing() || game.ui.asking || game.friendGames.ownsInput || !game.gymLive.tapsOnDown()) return false;
   tapRay.setFromCamera(new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1), camera);
   return game.gymLive.tap(tapRay.ray.origin, tapRay.ray.direction);
 }
 function tapAt(x, y) {
   if (!playing() || game.ui.asking) return; // T39b: a tap on the world never answers a question
   if (game.scribble.tap(x, y)) return; // chapter 3: in a scribble fight a tap picks a monster
+  if (game.friendGames.ownsInput) return; // the live battle: its buttons do everything (a tap on the world does nothing)
   tapRay.setFromCamera(new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1), camera);
   const { origin, direction } = tapRay.ray;
   const reach = REACH + 4;
@@ -1382,6 +1384,7 @@ function frame(now) {
     game.being.camera(camera, dt); // chapter 3: behind your creature, when you are one (does nothing anywhere else)
     game.scribble.update(dt, camera); // chapter 3 (?preview): the patch, the fight and its camera (does nothing without ?preview)
     if (game.scribble.fighting) highlight.visible = false;
+    else if (game.friendGames.ownsInput) { highlight.visible = false; game.ui.setPrompt(''); } // the live battle: the buttons are its own
     else if (!game.inBattle) updateTarget();
     game.weather.update(dt, now);
     updateSky(dt);
