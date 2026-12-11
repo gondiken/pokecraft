@@ -121,6 +121,9 @@ export default async function ({ browser, base, t }) {
   await standAt(B, 33);
   t.ok(await waitFor(A, () => window.pokecraft.hideSeek.state().compass.word === 'Cold'), 'far away the compass says Cold');
   const far = (await st(A)).compass.period;
+  const words = await A.evaluate(async () => { const m = await import('/src/hideseek.js'); return { r: m.HS.radius, w: [70, 45, 10].map(m.seekWord), p: [10, 40, 70].map(m.seekPeriod) }; });
+  t.ok(words.r >= 100 && words.w.join() === 'Freezing,Cold,Hot!' && words.p[0] < words.p[1] && words.p[1] < words.p[2],
+    `the play area is ${words.r} blocks round and the compass still tells 40 from 70 blocks away (${words.w.join(', ')})`);
   await standAt(B, 8);
   t.ok(await waitFor(A, () => /Hot/.test(window.pokecraft.hideSeek.state().compass.word)), 'close by it says Hot!');
   const near = (await st(A)).compass.period;
@@ -174,8 +177,9 @@ export default async function ({ browser, base, t }) {
   const fence = await B.evaluate(async () => {
     const g = window.pokecraft, s = g.hideSeek.state(), p = g.player.pos;
     const before = p.clone();
-    const out = before.clone(); out.x = s.center[0] + 41; out.z = s.center[1];
-    before.x = s.center[0] + 39; before.z = s.center[1];
+    const out = before.clone(); const R = (await import('/src/hideseek.js')).HS.radius;
+    out.x = s.center[0] + R + 1; out.z = s.center[1];
+    before.x = s.center[0] + R - 1; before.z = s.center[1];
     const pos = out.clone(), vel = { x: 3, z: 3, y: 0 };
     g.hideSeek.fence(pos, before, vel);
     const r1 = pos.distanceTo(before) < 0.001 && vel.x === 0;
