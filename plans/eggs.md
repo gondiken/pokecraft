@@ -1,0 +1,173 @@
+# Eggs: two creatures, a nest by your fireplace (plan, 2026-12-11, not built)
+
+Planning only: nothing here is built. Open questions for the owner are marked **(Q n)** and listed in section 9.
+
+## 0. What the owner decided (2026-12-11)
+
+The owner, on the first two drafts: "home eggs is the only one I like but one addition: this opens up after chapter 2 because wizard
+gives us a nest or sth that we can put in our home in front of fireplace, and then on the nest we can choose the two creatures. my only
+concern is the color mix and whether the game can handle that complication on top of everything else. if yes, the plan for the baby to
+be the first form of one parent and knows a move from another parent is perfect. maybe the nest disappears upon an egg hatching, and maybe
+we get new nests only: 1) upon clearing a region in wobbleland fully, 2) every month from the wizard. I think eggs don't have to
+contribute to the story massively, they're just a separate thing that just opens up in chapter 2's ending."
+
+So, compared with the first drafts:
+- **Dropped:** eggs from scribble patches and knots, the basket, the Wizard's nest at the Camp full of eggs, twin eggs with a friend.
+- **Kept:** two creatures make an egg; the baby is the first form of one parent's family and knows a move from the other parent; the egg's
+  lines rub off as you adventure.
+- **New:** the Wizard gives you a **nest** at the end of chapter 2; you put it by your fireplace; **one nest = one egg = one baby** (the
+  nest is used up when the egg hatches); more nests come from clearing a Wobbleland region fully and from the Wizard once a month.
+- Eggs are a separate thing, not part of the story. STORY.md and ROADMAP.md's older egg ideas are not followed (a pointer to this plan
+  is in ROADMAP.md).
+
+**The colour mix is not a complication** (the owner's worry): only the **egg's shell** shows both parents' colours, as two-colour stripes
+or swirls on one egg model (two `TYPE_COLORS`, one small shader or two materials, built once per egg). **The baby is not mixed**: it is
+its family's normal model in its normal colours, so battles, duels, the Book, trades, riding and photo mode see an ordinary creature with
+one extra move. Nothing anywhere else has to learn about mixing.
+
+## 1. The idea in one paragraph
+
+At the end of chapter 2 the Wizard gives you a **nest**. You put it in front of your fireplace at home. At the nest you choose **two of
+your creatures**; they snuggle into it and leave an **egg striped in both their colours**, then go back to your team. While you are out
+adventuring (battles, scribble fights, places, walking about), the egg's **pencil-thin lines rub off one by one**. When they are all gone,
+the egg rocks in its nest, and the next time you come home it **hatches** in front of the fire: a baby of one parent's family that already
+knows a move from the other parent. The nest is used up. Clear a whole Wobbleland region, or wait for the Wizard's monthly present, and you
+get another nest.
+
+## 2. How it opens: the end of chapter 2
+
+- **New Wizard's Allies:** right after the drawing board (studio.js `choose`, the chapter 2 ending's `celebrate` and toasts), one more
+  toast and the nest is yours: *"A present from me: a nest! Put it by the fire at home. Two creatures in it, and you'll see..."*
+  The hotbar gets the nest (section 3). That is the only words the feature has; everything else is seen.
+- **Players who are already Allies** (old saves): the next time they talk to the Wizard (his island in the Swirl or Inkpot Camp), he says
+  the same line and gives the nest, plus one nest for each Wobbleland region they already cleared fully (section 6), at most 4 today.
+- Nothing about eggs appears before that: no button, no chip, no Book line.
+
+## 3. The nest
+
+- **Not a block** (block ids are used up: CLAUDE.md "free are only 137-139", and those are spoken for). The nest is a **thing you hold**:
+  a count in the save (`eggs.nests`), shown as one more hotbar slot 🪺 with its ×n like the limited blocks, greyed at 0.
+- **Putting it down:** with the nest picked and the crosshair on the floor right in front of a Fireplace block (one of the four cells
+  beside it, the floor under it free), the action button says **"Put nest"**. It sits there as a model (twigs, straw, a soft glow from the
+  fire). Anywhere else the button stays dim; a tap says *"Put it right in front of a fireplace!"* (one line, the usual dim-button rule).
+- **Why the fireplace and not a full cozy home:** one look says where it goes, and a child who never finished a cozy home (T22 needs walls,
+  roof, door...) can still put a Fireplace down and play. (**Q1**: or only inside a finished cozy home, as you first said?)
+- **Picking it back up:** an empty nest (no egg in it) can be broken like a block and goes back into your hand. A nest with an egg cannot
+  (the egg would be lost); the line is *"Wait for your egg to hatch first!"*
+- **Saved** in the save's `eggs.placed` (`{ x, y, z, egg }`), **main world only** (realms and Picture Worlds have no homes, and
+  chapter 2's worlds are locked). A broken Fireplace leaves the nest where it is (no rule changes under your feet).
+- **Several nests at once:** if you hold more than one, you can put them by different fireplaces (or both sides of one), each with its own
+  egg. (**Q2**: or one nest down at a time?)
+- **Play together:** a friend visiting your world sees your nests and eggs (the `home` message pattern), cannot use them.
+
+## 4. Choosing the two creatures
+
+- Walk up to an empty nest: the action button says **"Choose two"** and opens a small panel: your team and box (the box's sort and Filter,
+  as everywhere), tap two. **Q3:** any two creatures (recommended: odd pairs are the fun), or only two that share a type?
+- Tap **Make an egg!**: both hop out by the nest (their real models), snuggle in for a moment with a little cloud of hearts, and hop back
+  into your team / box. **The egg appears at once**, striped in both parents' type colours. The parents are never used up or away.
+- **Never a parent:** Zenithar (legendary), your guardian (the part kit), and the same creature twice. A creature in a trade's escrow is
+  not in your box, so it cannot be picked anyway.
+- What the egg will be is decided right then, from the egg's uid (no later `Math.random`), and saved in the egg; it is hidden until it hatches.
+
+## 5. The egg, its lines and the hatch
+
+**What's inside (owner: "perfect"):**
+- **Its family:** the first form of one parent's family, half and half (walk `evolve` backwards: a Blazehound parent gives its first form).
+  A family with one form gives itself.
+- **A move from the other parent:** the baby knows one move the other parent knows: its strongest attack (or a help move if it has none),
+  **even of another type**: a Fire baby from a Fire + Ice pair can hatch knowing an Ice move. That is the reason to plan pairs. The Book
+  says *"Learned from Frostlet"*. Not a big move (T25: wild and young creatures never start with one); if the other parent knows only big
+  moves, the baby gets the other parent's family's first ordinary move.
+- **Its level (Q4):** recommended **level 5**: a real baby, first form, it evolves the usual way. Raising it is levelling it, helped by a
+  **"learns fast" boost: double XP until level 30** (the Coach Dex `xpBoost` idea, on the creature). Alternative: hatch at your team's
+  lowest level minus 10 (useful at once, but a level-60 first form would evolve the moment it battles).
+
+**The lines (raising the egg):** the egg wears **8 pencil lines**. Every adventure rubs some off, on every egg in your nests at once, from
+anywhere (one rule, one table in `eggs.js`):
+
+| Event (anywhere) | Lines | Already an event in |
+| --- | --- | --- |
+| Win any battle | 1 | main.js `onBattleEnd` |
+| Win a scribble fight in Wobbleland | 2 | scribble.js `finishExit` |
+| Finish a Wobbleland place, rescue a Camp friend, a hills step | 2 | campfriends.js `rescue`, hillsrun.js keys |
+| Walk, ride, fly or swim 300 blocks (summed) | 1 | main.js (player position each frame) |
+
+About 10-20 minutes of play. No clock that runs while the game is closed, no "come back in 2 hours", nothing that can go wrong: an egg
+never cools down and a lost battle takes nothing away. **While you are away** a small chip `🥚 3` (lines left; `🥚 ✓` when ready) sits by
+`#party-mini`, so the child knows when to go home; a tap on it opens "Where to go" with a 🪺 row to the nearest nest (T39a).
+
+**The hatch:** a ready egg rocks in its nest. Walk up to it (within 3 blocks, not in a battle, ask or panel): it rocks three times, cracks,
+and the baby pops out in a puff of both parents' colours. `ui.celebrate`: *"Your egg hatched! It's a Frostlet!"* It joins your team (or
+the box when the team is full), the Book marks it caught, and **the nest crumbles into a few twigs** (the nest is used up). Saved at once
+(`save(true)`): the egg and nest go, the creature comes, in one save.
+
+**Hatched by you:** the baby has a small 🥚 badge on its card and on its Book page *"Hatched by you. Parents: Blazehound and Frostlet."*
+(a traded one keeps it). **Q5:** also "always rideable if its kind can be" (wild ones 1 in 4)? It is a nice reason to hatch rather than catch,
+and costs one line at hatch time (`traits` gets `rideable` when `canHave`).
+
+## 6. Getting more nests
+
+- **Clearing a Wobbleland region fully** (owner's rule 1): the moment the last patch of a region is won (scribble.js, `regionState(beaten,
+  region)` gives `n === of`; Bumpy Hills by its own keys), the Wizard's toast: *"The whole lake is clean! Here, another nest."* `nests + 1`,
+  once per region (a mark key `pw:wobble:nest:<region>`, so a patch that scribbles itself back never gives a second one). Today that is
+  Puddle Meadow, Slippy Lake, Glowcap Caves and Bumpy Hills (4); every later region adds one by itself.
+- **Every month from the Wizard** (owner's rule 2): the first time you play in a new calendar month (by the device's date), the next talk
+  with the Wizard (island or Camp) gives a nest: *"A new month, a new nest!"* Saved as `eggs.month: 'YYYY-MM'`. No pile-up: a month you
+  didn't play is simply missed (**Q6**: or should missed months wait for you, up to 3?). Talking to him is the moment, so the child sees
+  where it came from. (**Q7**: or simply in your hand with a toast when you start the game?)
+- A child who never goes to Wobbleland still gets a nest a month.
+
+## 7. How to build it (for the builder session)
+
+**Files:**
+- `src/eggs.js` (pure; `SPECIES` / `MOVES` handed in, like `registerMoves`): `EGG` (`lines` 8, `walkPer` 300, `xpBoost` 2 until `fastTo`
+  30, `level` 5), `RUB` (the table above), `firstForm(species)`, `makeEgg(a, b, seed)` -> `{ uid, parents: [spA, spB], types: [colourA,
+  colourB], species, move, rubbed: 0 }`, `rub(eggs, event)` -> events (`rub`, `ready`), `linesLeft`, `hatchInto(egg, makeCreature)`,
+  `canParent(c)`, `monthKey(date)`, `loadEggs` (cleans: whole counts, known species and moves, junk dropped).
+- `src/eggslive.js`: `createEggs(game, { save })` -> `game.eggs`: the hotbar slot and "Put nest", the nest models and their eggs (drawn
+  only in the main world, within 40 blocks), "Choose two" and the panel, the snuggle, rubbing, the chip, the hatch scene, the Wizard's
+  gifts (studio.js `choose` and his talk call `game.eggs.gift(why)`), the region rule, `info()` for tests.
+- `src/eggprops.js`: the nest, the striped egg (two colours, its lines as thin strips hidden one by one), the crack, the twig crumble.
+  `tests/egg-preview.mjs` photographs them.
+
+**Save:** a new field **`eggs`** = `{ nests, placed: [{ x, y, z, egg | null }], month, got: [regions] }` (the region marks may also be
+keys in `beaten`). Creature fields (optional, old saves have none): `hatch: { parents: [a, b], by }`, `fast: true` (the XP boost, dropped at
+`fastTo`). `swapcore.js` `cleanCreature` keeps `hatch`. No `WORLD_VERSION` (the nest is no block) and no duel `VERSION` bump (a duel
+copies species, level and moves; the badge is a look).
+
+**Hooks (one line each, `game.eggs?.rub(...)`):** main.js `onBattleEnd` (a win), scribble.js first win (+ the region rule), campfriends.js
+`rescue`, hillslive.js step keys, main.js after `player.update` (distance while playing), studio.js `choose` and `talk` (the gifts),
+main.js `breakBlock` / `interact` (Put nest, Choose two, the hatch), `gainXp` (the `fast` boost).
+
+**Tests** (spec `eggs`, `EGGS_ONLY=rules|nest|egg|hatch|gifts|old|ipad`):
+- rules (Node): `firstForm` for every family, the same egg from the same seed, the other parent's move (another type, never a big move),
+  rubbing sums, month keys, `loadEggs` drops junk, never lost: a reload between any two steps keeps exactly one of nest / egg / creature.
+- nest (browser, real keys): the ending gives a nest, the slot, "Put nest" only in front of a fireplace (dim + its line elsewhere), break
+  an empty one back, a full one refuses.
+- egg / hatch: Choose two (team and box, Filter), the snuggle, the striped egg, a battle and a walk rub lines, the chip and the 🪺 row, the
+  hatch at home, the baby's move and badge, the nest gone, a reload.
+- gifts: a region cleared = a nest once, a patch scribbled back = none; a new month at the Wizard = a nest, the same month = none.
+- old: an Ally save gets its nests at the next talk. ipad: taps for everything.
+
+**Build order:** one session: the nest, two creatures, the egg, rubbing, the hatch and the gifts are small and need each other. Then (if
+wanted) the rideable rule and anything the questions add.
+
+## 8. Ideas left out (and why)
+
+- Eggs from scribble patches, a basket, the Camp's egg nest, twin eggs with a friend: dropped by the owner (2026-12-11).
+- A brand-new creature mixing both parents' bodies: a new kind of creature everywhere (models, battles, duels, Book, trades); the owner
+  liked "one family + the other's move" instead.
+- The parents staying over at home for a while: it takes two creatures out of play for no gain; the snuggle shows the pairing instead.
+- A hatching mini-game, warmth, a bond meter: special cases everywhere (the owner's older note).
+
+## 9. Questions for the owner
+
+1. **Where the nest goes:** in front of any Fireplace (recommended: a child without a finished cozy home can still play), or only inside a
+   finished cozy home?
+2. **Several nests down at once** (one egg each), or one at a time?
+3. **Which two:** any two creatures (recommended), or only two that share a type?
+4. **The baby's level:** level 5 with double XP until level 30 (recommended), or near your team's level?
+5. **Always rideable if its kind can be**, as a reason to hatch rather than catch?
+6. **Monthly nest:** a month you didn't play is missed (recommended, simple), or missed ones wait for you (up to 3)?
+7. **Monthly nest:** handed over when you talk to the Wizard (recommended: you see it come from him), or just in your hand when you start?
