@@ -1,4 +1,32 @@
-# Crafting: the Wizard's Workshop (plan v2, 2026-12-11; nothing built)
+# Crafting: the Wizard's Workshop (plan v3, 2026-12-11; first part built)
+
+## 0. Decided and built (v3, 2026-12-11 night)
+
+The owner's answers: "By throw cubes, I really meant unique capture cubes. like the ones we can design ourselves. I don't like the idea
+of aiming and throwing cubes to move first. not sure about treats either. keep it as an open item, but don't build that ... I like the
+idea of picture world blocks for home ... let's start building the mechanism + custom capture cubes and picture world blocks", then
+"yeah great, go for it with your suggestions". So section 5's aiming Throw Cube is **not** built, the cauldron's Treats (section 6) stay an
+**open item, not built**, and these suggestions were accepted and built:
+
+- **The workbench** stands under a cloth at Inkpot Camp (`src/workshoplive.js`, a Wobbleland piece). Holding paint, "Look!" there = the
+  Wizard's lesson (he hands you 1 gold, the panel opens on a first cube); the first cube made finishes it. After that the workshop opens
+  anywhere from the pause screen's More (`#workshop-btn`), and "Workshop!" at the bench.
+- **The pouch** (`src/craftcore.js`, save field `craft`): red / yellow / blue paint (5 from a cleared patch in the colour of its freed
+  creature, 1 from a popped scribble bug), gold (natural gold ore in your own world, only after the lesson) and a souvenir per Picture
+  World (1 per for-fun round, 3 per Boss win; once, 3 for each star you already held).
+- **Scribble bugs come back**: after the lesson, every cleared patch has 2 bugs again each time you come to Wobbleland (no day counter
+  exists, so "each visit" instead of "once a game day").
+- **Your own Capture Cubes** (`src/cubelook.js`, `src/workshop.js`): top, bottom and band colours (white, black, grey free; the others
+  need the paints that mix them, the Wizard's Tower's mixing rule), a pattern and a sticker (shapes, or your guardian's face). One make
+  = 1 gold + 1 paint per colour = 3 cubes. Up to 6 designs; you pick the one you throw. A look only: catching is exactly as before. A
+  caught creature remembers its cube (`c.cube`: its card shows it, it pops out of it in battle, a trade keeps it). Plain cubes stay free.
+- **Picture World blocks for home**: Castle Hedge, Mirror Pane, Foam, Star Grass, Trampoline, Bounce Block and the 13 worlds' wools,
+  made from souvenirs (+ paint for some). They are `limited` blocks (`blocks.js` `CRAFTED_BLOCKS`, `crafted: true`): only in your own
+  world, never in a gym or a realm; a placed one breaks back into your bag (`world.js` `editAllowed`). No new block ids.
+- Test: spec `workshop` (`WORKSHOP_ONLY=rules|unlock|design|battle|blocks|ipad|old`), screenshots in `plans/crafting/`.
+
+Not built yet: more recipes later (sections 6-7 left-overs), Treats.
+
 
 **v2, after the owner's first read (2026-12-11):** "ignore gift cubes. throw cubes sound cool, not sure what you mean by picture world
 blocks to build with at home. not sure about those tricky toys, because that could be quite difficult to manage in other worlds. looking
