@@ -213,11 +213,20 @@ export function sneakSenseLand(world, put, heightAt) {
 
 // The rules, one step after the player moved. set(x, y, z, id): a live block (LiveCells in the game: never solid inside you).
 // -> events [{ kind: 'spotted' | 'squint' | 'echo' | 'shake' | 'drop' | 'puffed' | 'lift' | 'landing' | 'gate' | 'look' | 'nap' | 'poof' | 'appear' | 'through', ... }]
+// a hut's watcher (2026-12-11, Clockwork Toytown: a watcher may also walk a beat (`path`, `speed`, `pause`, its clock starting at `phase`)
+// and have its own light (`angle`); a hut's sits still at the back as before)
+function hutWatcher(h) {
+  const w = h.watcher, path = w.path ?? [[w.x, w.z]];
+  const W = new Watcher({ id: h.id, path, range: w.range, angle: w.angle ?? SNEAK.angle, y: w.y, speed: w.speed ?? 1.1, pause: w.pause ?? 1.6 });
+  if (path.length === 1) Object.assign(W, { heading: w.heading, home: w.heading });
+  else { W.clock = w.phase ?? 0; W.set(W.at(W.clock)); }
+  return W;
+}
 export class SneakSenseRun {
   constructor(world, set) {
     this.w = world; this.set = set; this.t = 0; this.events = []; this.log = []; this.counts = {};
     const S = world.sneaksense;
-    this.huts = (S?.huts ?? []).map(h => ({ h, watcher: Object.assign(new Watcher({ id: h.id, path: [[h.watcher.x, h.watcher.z]], range: h.watcher.range, angle: SNEAK.angle, y: h.watcher.y }), { heading: h.watcher.heading, home: h.watcher.heading }), saw: -9, squint: false }));
+    this.huts = (S?.huts ?? []).map(h => ({ h, watcher: hutWatcher(h), saw: -9, squint: false, off: false }));
     this.walk = S?.walk ? { W: S.walk, watcher: new Watcher({ id: WALK.id, path: [[WALK.appear[0], WALK.appear[1]]], range: WALK.range, angle: SNEAK.angle, y: S.walk.g + 1 }), open: WALK.gates.map(() => false), door: false, kind: null, saw: -9, squint: false, inRoom: false } : null;
     this.bridges = (S?.bridges ?? []).map(b => ({ b, seed: 0, stones: [], on: new Map(), dropT: new Map(), armed: false }));
     this.seat = null; this.offT = -9; this.echo = null; this.speed = 0; this.last = null; this.calm = -9;
@@ -370,10 +379,12 @@ export class SneakSenseRun {
     this.last = { x: pos.x, z: pos.z };
     const calm = this.t - this.calm < SNEAK.calm;
     for (const H of this.huts) {
-      const r = H.h, near = Math.abs(pos.x - (r.x + 3.5)) < 12 && Math.abs(pos.z - (r.z + 4.5)) < 12;
-      if (!near) { H.squint = false; continue; }
+      const r = H.h, Z = r.zone;
+      if (H.watcher.path.length > 1 && !H.off) H.watcher.update(dt * (r.toy ? this.help.rate('toystreet') : 1)); // (Toytown's marchers walk their beats; step E: on the street's clock)
+      const near = Z ? pos.x >= Z.x0 && pos.x < Z.x1 + 1 && pos.z >= Z.z0 && pos.z < Z.z1 + 1 && pos.y < r.g + 5 : Math.abs(pos.x - (r.x + 3.5)) < 12 && Math.abs(pos.z - (r.z + 4.5)) < 12;
+      if (!near || H.off) { H.squint = false; continue; }
       const how = calm ? null : this.seen(H.watcher, p, sneaky);
-      if (how === 'seen') { H.saw = this.t; this.spotted(p, r.start, r.id, ev); }
+      if (how === 'seen') { H.saw = this.t; if (r.toy) this.help.miss('toystreet'); this.spotted(p, r.start, r.id, ev); }
       if ((how === 'squint') !== H.squint) { H.squint = how === 'squint'; if (H.squint) ev.push({ kind: 'squint', id: r.id }); }
     }
     if (this.walk) {
@@ -394,6 +405,8 @@ export class SneakSenseRun {
       if (!this.walkFreed && K.W.cage) this.stepPrisoner(p, dt, s, ev);
     }
   }
+  // 2026-12-11 (Toytown): a group of watchers stand still for good (`off`: the step is done) or watch again
+  setOff(ids, off) { for (const H of this.huts) if (ids.includes(H.h.id)) { H.off = !!off; H.watcher.stopped = !!off; if (off) H.squint = false; } }
   // B3: the prisoner back in its cage (caught, or you went away)
   cage() {
     const P = this.prisoner;

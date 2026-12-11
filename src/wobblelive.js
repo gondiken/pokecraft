@@ -29,6 +29,7 @@ import { BURROW, faceOf, FAMILY_KEY as MOLES_KEY } from './burrowrun.js'; // own
 import { GIANT, SORES, soreAt, healSpot, THAW, STOPS, FAMILY_KEY, inFortAt } from './hurtgiant.js'; // owner 2026-12-05: Heal's two places: the Hurt Giant (and its ending, overnight 2026-12-05)
 import { INK, geyserAt, inMarsh, RAPIDS } from './inkmarsh.js'; // and the Ink Marsh
 import { teamMax } from './teamsize.js'; // (Rubbit joins your team, or your box: three in Wobbleland)
+import { TOY_PIECES } from './toytownlive.js'; // (2026-12-11: Clockwork Toytown's tram, pendulum, clock and words)
 import { HILLS_PIECES } from './hillslive.js'; // (A2 overnight 2026-12-05: Bumpy Hills' journey, before Earthworks: its packed earth is about its way)
 import { ABILITIES, senseLookOf, SENSE_LOOKS } from './abilities.js'; // (owner 2026-12-05: Sense's look by type)
 import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big button's one aim rule
@@ -2668,12 +2669,11 @@ class PageLands extends Piece {
     if (!p) return;
     const x = p.pos.x, z = p.pos.z, T = TOYTOWN, G = T.gate, now = performance.now();
     const say = (k, text) => { if (!(now < (this.told[k] ?? 0))) { this.told[k] = now + 60000; this.game.ui?.toast?.(text); } };
-    if (x > T.x0 - 8 && x < T.x0 && z > G.z0 - 6 && z < G.z1 + 7) say('toytown', SOON.toytown);
     if (BIG_KNOT.some(b => x > b.x0 - 6 && x < b.x1 + 7 && z > b.z0 - 6 && z < b.z1 + 7 && !(x >= b.x0 && x <= b.x1 + 1 && z >= b.z0 && z <= b.z1 + 1))) say('knot', SOON.knot);
   }
   info() { return { rapidsFoam: STREAKS, tangle: !!this.tangle, toldClosed: Object.keys(this.told) }; }
 }
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, BookSigns, Adventure, PageLands, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, ...TOY_PIECES, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, BookSigns, Adventure, PageLands, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
 
 export class WobbleLive {
   constructor(game, part) {

@@ -1,10 +1,9 @@
 // Owner 2026-12-07 (plans/chapter3-main.md section 8, picture plans/wobble-layout-plan.png): Wobbleland is ONE square page (304 x 304)
 // and every part of it has a job. This file holds the parts that are not a journey yet, as data and terrain. Pure, Node-runnable (no
 // wobbleland.js import: wobbleland.js imports this file).
-//   * Clockwork Toytown (the next region, plans section 3), north-east: drawn, but its toy-block wall is shut (the Scribble froze its top:
-//     ice from 21 to 33, over the wings' cloud ceiling 26 and Scribble Castle's plateau, and nobody grips ice), its gate closed; the clock
-//     tower and toy towers stand over the wall. The wall runs along its west side (Doodle Downs, the cave hill) and its south side (the
-//     castle's plateau); north and east are the page's edge. Its journey is built later inside.
+//   * Clockwork Toytown, north-east: its toy-block wall (ice from 21 to 33, over the wings' cloud ceiling 26 and Scribble Castle's plateau,
+//     and nobody grips ice) along its west side (Doodle Downs, the cave hill) and its south side (the castle's plateau); north and east are
+//     the page's edge. Since 2026-12-11 its gate is open and the town inside is toytown.js (its journey).
 //   * The Big Knot (the last region), south-east round the castle's foot: thorny hills behind sheer ice cliffs to 30, its tangle hanging
 //     over them (wobblelive.js KnotSkyline).
 //   * Wobbly Woods (pine hills south of Slippy Lake, west of the Practice Book: walkable, part of the lake region) and the Cliff Ridge
@@ -34,7 +33,7 @@ export function landAt(x, z) {
   return null;
 }
 // the closed lands (nobody gets in until their journey is built): a spot saved there arrives at the Camp (realms.js keepPos)
-export const closedAt = (x, z) => { const l = landAt(x, z); return l === 'toytown' || l === 'knot' || l === 'ridge'; };
+export const closedAt = (x, z) => { const l = landAt(x, z); return l === 'knot' || l === 'ridge'; }; // (2026-12-11: Toytown is open: toytown.js)
 const smooth = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 const bump = (x, z) => 0.5 + 0.25 * Math.sin(x * 0.21 + z * 0.09) * Math.cos(z * 0.19 - x * 0.07) + 0.25 * Math.sin((x + z) * 0.13 + 1.7); // 0..1
 // the ground's height (wobbleland.js heightAt asks this first)
@@ -48,7 +47,7 @@ export function pageHeight(x, z) {
 }
 // Wobbly Woods' pines (wobbleland.js draws them with the lake's)
 export const WOOD_PINES = [[6, 236, 7], [18, 248, 6], [8, 262, 7], [26, 270, 6], [5, 286, 6], [20, 292, 7], [30, 240, 5], [14, 278, 6]];
-// The gate's live cells? None: it stays shut. The keep's words when you try to break it (world.keeps).
+// The keeps' words when you try to break it (world.keeps).
 export const SOON = { toytown: '🔒 Clockwork Toytown: the Wizard is still drawing it. Coming soon!', knot: '🔒 The Big Knot: the Scribble\'s biggest tangle. Coming soon!' };
 
 // The blocks (wobbleland.js wobbleLand, after the page's ground): Toytown's wall, gate and towers, the frozen tops of every closed wall.
@@ -58,21 +57,11 @@ export function pageLand(world, put) {
   // the toy-block wall along its open (west) side: stripes of wool, a closed gate of planks with a stone arch
   for (let x = T.x0; x <= T.x1; x++) for (let z = T.z0; z <= T.z1; z++) if (inToyWall(x, z)) for (let y = BASE + 1; y <= T.top; y++) {
     const gate = x < T.x0 + T.wall && z >= G.z0 && z <= G.z1 && y <= BASE + G.h;
-    put(x, y, z, gate ? (x === T.x0 ? B.PLANKS : B.STONE) : 21 + ((Math.floor(y / 3) + Math.floor(z / 6)) % 6));
+    put(x, y, z, gate ? B.AIR : 21 + ((Math.floor(y / 3) + Math.floor(z / 6)) % 6)); // (2026-12-11: the gate stands open: toytown.js builds the town inside)
   }
   for (let z = G.z0 - 1; z <= G.z1 + 1; z++) put(T.x0, BASE + G.h + 1, z, B.STONE_BRICKS);
   for (let y = BASE + 1; y <= BASE + G.h + 1; y++) { put(T.x0, y, G.z0 - 1, B.STONE_BRICKS); put(T.x0, y, G.z1 + 1, B.STONE_BRICKS); }
-  // the towers and the clock tower (seen over the wall): wool columns with a stepped roof
-  const tower = (x0, z0, w, top, wool, roof = 21) => {
-    for (let x = x0; x < x0 + w; x++) for (let z = z0; z < z0 + w; z++) for (let y = BASE + 1; y <= top; y++) put(x, y, z, wool);
-    for (let k = 1; k <= Math.ceil(w / 2); k++) for (let x = x0 - 1 + k; x <= x0 + w - k; x++) for (let z = z0 - 1 + k; z <= z0 + w - k; z++) put(x, top + k, z, roof);
-  };
-  for (const [x, z, w, top, wool] of T.towers) tower(x, z, w, top, wool);
-  const C = T.clock;
-  tower(C.x - 3, C.z - 3, C.w, C.top, B.STONE_BRICKS, 22);
-  for (let dz = -2; dz <= 2; dz++) for (let dy = -2; dy <= 2; dy++) put(C.x - 4, C.top - 4 + dy, C.z + dz, Math.hypot(dz, dy) <= 2.3 ? 20 : B.STONE_BRICKS); // (a white clock face looking west)
-  for (let dy = 0; dy <= 2; dy++) put(C.x - 5, C.top - 4 + dy, C.z, 35); // (its hands)
-  put(C.x - 5, C.top - 4, C.z + 1, 35); put(C.x - 5, C.top - 4, C.z + 2, 35);
+  // (2026-12-11: the town inside the wall, its houses and clock tower, are toytown.js' toytownLand: the old towers and clock are gone)
   // every closed wall freezes over from ICE_FROM up where it meets the open air (Toytown's wall, the ridge, the Big Knot's cliffs): nobody grips ice
   const ice = [];
   for (let x = 0; x < world.W; x++) for (let z = 0; z < world.D; z++) {
@@ -88,7 +77,6 @@ export function pageLand(world, put) {
     if (Math.abs(s) < 0.12) { const g = world.ground[x + z * world.W]; if (world.get(x, g, z) === B.GRASS) put(x, g, z, B.DO_INK); }
   }
   (world.keeps ??= []).push(
-    { name: 'toytown', protect: [{ x0: T.x0, x1: T.x1, y0: 0, y1: 47, z0: T.z0, z1: T.z1 }], wallText: SOON.toytown },
     ...BIG_KNOT.map((b, i) => ({ name: `bigknot${i}`, protect: [{ ...b, y0: 0, y1: 47 }], wallText: SOON.knot })));
   world.pageLands = { toytown: T, knot: BIG_KNOT, tangle: KNOT_TANGLE };
 }

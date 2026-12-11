@@ -108,6 +108,29 @@ Glowcap: a hill raised to 20 with the cave down in it; the world is 48 high, the
 | **Windy Heights** | the sky over the east (floating isles above the clouds) | cotton isles on strings, a weather vane | reached by **Climb** (a crag) or a **Zap** fan; **Sense** hidden cloud steps -> **Sprint** tumbling cloud bridges -> **Lift** a weathervane round to turn the wind -> **Fly** with the wind | gusts push everyone; heavy creatures (Rock, Metal) stand firm |
 | **The Big Knot** | the far south-east corner | the Scribble itself on the skyline, a huge tangle | the last journey: one step from every region, in a new order, and the Scribble's end (chapter 3's story: finishing its drawing) | all twists in turn |
 
+**Clockwork Toytown: built 2026-12-11 (first version; `src/toytown.js`, `src/toytownrun.js`, `src/toytownlive.js`, bots `tests/toytownbots.mjs`,
+spec `toytown`).** On the square page's Toytown box (x 224..303, z 0..86), through the gate in its west wall from Doodle Downs. Every
+step uses the ability's existing rule, nothing new to learn:
+1. **Tin Street (Sneak):** a lamp soldier and two marchers on beats; three side pockets to wait in. Walking straight down it, running, a
+   non-sneaker and a flier are always spotted; creeping pocket to pocket when the marcher has gone back past you gets through.
+2. **The Tin Tram (Zap):** zap the coil at its stop; the charge lasts 4 s and the tram needs about 11, so zap each of the three poles as it
+   comes by. Zapping once, or pressing Zap! while looking ahead, stalls it (puffed back to the stop).
+3. **The Toppling Tunnel (Rewind):** four gates topple shut as you come near; Rewind! turns one back, read its hand before walking under it.
+4. **The cog (Lift):** float it from its pedestal to the window and into its socket behind; a brass pendulum swings across the window on
+   the cog's own clock (it starts when you lift it), so dragging it straight over always meets the weight; wait at the window and go
+   right after the weight swings by. The socket opens the gatehouse.
+5. **The gatekeeper (Charm):** a big grumpy goat in the gatehouse; charm it while its eyes are on you.
+Then the Clock Square: the knot (patch 32, Grandtock) under the stopped clock, whose hands turn once it is free.
+
+Bot table (8 tries each, 60 / 20 fps): sneak skilled 8/8, kid 8/8, straight / running / non-sneaker / flier 0; zap skilled 8/8, a kid
+0.35 s late 8/8, once / mash / non-zapper 0; rewind skilled 8/8, kid 8/8, straight / non-rewinder 0; lift skilled 8/8, kid 8/8, straight
+/ slow-straight / non-lifter 0; charm skilled 8/8, mash / pressing while it turns / non-charmer 0.
+
+Guesses (owner, please say): the Rewind step's skill is thin (a rusher who rewinds each gate as it shuts also gets through: only
+walking on without rewinding fails); the team is 3 in Wobbleland, so the five steps need box swaps ("Find one"); the gatekeeper is a
+goat (Charm's grumpy kinds); the gate is open from the start (no step before it); the fight twist (moving floors) and an ending friend
+are not built.
+
 ## 4. Build order (each one session; each with naive / skilled bots, real keys, an iPad run and a perf probe)
 
 1. **Done:** the bigger page, the Practice Pages, the arrow round them, perf measured.

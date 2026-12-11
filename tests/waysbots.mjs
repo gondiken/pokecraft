@@ -1499,7 +1499,7 @@ export async function runSneak({ fps = [60, 20], tries = 3 } = {}) {
   const without = { mind: B.mind, flier: B.flier, climber: B.climber, sprinter: B.sprinter, digger: B.digger, pusher: B.pusher, burner: B.burner, slime: B.slime, passer: B.passer, zapper: B.zapper, grower: B.grower, onFoot: null }; // (Antsy, the squeezer, is Tiny: it sneaks)
   const check = (key, won, want, what) => { out[key] = won; if (want === 'always' && !won) problems.push(`${key}: did not ${what}`); if (want === 'never' && won) problems.push(`${key}: ${what}`); };
   // the watch huts: in along the west wall to the chest
-  for (const h of Sw.huts) {
+  for (const h of Sw.huts.filter(q => !q.toy)) { // (2026-12-11: Toytown's are tests/toytownbots.mjs)
     const rows = { ...Object.fromEntries(Object.entries(sneakers).map(([k, v]) => [k, [v, {}, 'always']])), camoRun: [B.camo, { run: true }, 'never'], camoStraight: [B.camo, { straight: true }, 'any'], ...Object.fromEntries(Object.entries(without).map(([k, v]) => [k, [v, {}, 'never']])) };
     for (const [name, [body, how, want]] of Object.entries(rows)) for (const f of fps) {
       const res = play(E, { body, start: h.start.slice(0, 3), yaw: 0, phase: 0, fps: f, secs: 10, brain: hutBrain(h, how), won: nearChest(h.chest) });
@@ -1638,7 +1638,7 @@ export async function runLift({ fps = [60, 20], tries = 4 } = {}) {
   const check = (key, won, want, what) => { out[key] = won; if (want === 'always' && !won) problems.push(`${key}: did not ${what}`); if (want === 'never' && won) problems.push(`${key}: ${what}`); };
   const r = LR.FLOAT.r, bowlOpen = id => (E2, tr) => !!tr.liftrewind.bowls.find(b => b.b.id === id)?.open;
   // the pens and the ice shelf: up out of the pen (or off the shelf), across, down onto the bowl, Drop!
-  for (const S of L.stones.filter(q => !q.maze)) {
+  for (const S of L.stones.filter(q => !q.maze && !q.toy)) {
     const b = L.bowls.find(q => q.id === S.id), h = S.home, pen = LR.PENS.find(q => q.id === S.id);
     const high = pen ? h.y + 3.7 : h.y + 0.6;
     const pts = [[h.x, high, h.z], [b.x, high, b.z], [b.x, b.y + 0.25, b.z]];
@@ -1916,7 +1916,7 @@ export async function runCharm({ fps = [60, 20], tries = 6 } = {}) {
   }
   // sealed: with every grumpy one in its place no air cell next to a chest can be reached from outside its place (even through a
   // one-high gap: a squishy creature's), and with all stepped aside it can
-  for (const G of Cw.groups) {
+  for (const G of Cw.groups.filter(q => q.chest)) { // (Toytown's gate has no chest)
     const q = E.w.needPlaces.find(n => n.id === G.id).box, [cx, cy, cz] = G.chest;
     const reach = open => { // flood over air cells (one high is enough) from the box's rim
       const W = E.w, seen = new Set(), st = [], key = (x, y, z) => `${x},${y},${z}`, air = (x, y, z) => { const id = W.get(x, y, z); return !id || (open && id === E.CH.PROP) || id === E.B_WATER; };

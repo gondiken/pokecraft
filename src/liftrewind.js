@@ -278,6 +278,7 @@ export class LiftRewindRun {
     this.bowls = (L?.bowls ?? []).map(b => ({ b, stone: null, open: false }));
     this.clocks = (L?.clocks ?? []).map(c => ({ c, state: 'armed', due: null, last: null, end: null }));
     this.groups = (L?.groups ?? []).map(g => ({ g, things: g.things.map(c => this.clocks.find(q => q.c === c)), triggered: false }));
+    for (const G of this.groups) for (const C of G.things) C.G = G;
     this.maze = L?.maze ?? null;
     this.held = null;
     this.help = new WaysHelp(); // B2 (step E): 'glassmaze' = the shutters' clock, 'clockbridge' = the planks' clock (wayshelp.js)
@@ -289,15 +290,26 @@ export class LiftRewindRun {
   reset() {
     for (const S of this.stones) { S.pos = { ...S.s.home }; S.state = S.s.bubble && this.freed.has(S.s.friend) ? 'free' : 'rest'; S.vy = 0; S.bowl = null; }
     if (this.ring) this.ring.state = this.freed.has(this.ring.friend) ? 'free' : 'frozen';
-    for (const B0 of this.bowls) { B0.stone = null; if (B0.open) this.shutCase(B0); B0.open = false; for (const [x, y, z] of B0.b.case.front) this.set(x, y, z, B.GLASS); }
+    for (const B0 of this.bowls) { B0.stone = null; if (B0.open) this.shutCase(B0); B0.open = false; for (const [x, y, z] of B0.b.case.front) this.set(x, y, z, B0.b.case.block ?? B.GLASS); }
     for (const G of this.groups) this.heal(G);
+    for (const S of this.stones) if (S.fixed) this.fix(S.s.id, true); // (2026-12-11, Toytown: a step done stays done)
     this.held = null;
   }
   // the maze's own clock: from when its stone was last lifted out of its start cup (so the shutters always meet a stone rushed straight
   // through at the same moment: shut)
   mazeT() { return this.help.clock('glassmaze', this.t) - (this.mazeC0 ?? 0); } // (B2: through wayshelp: = t - t0 on Normal with no misses)
   get bridgeT() { return this.help.clock('clockbridge', this.t); } // B2: the Clock Bridge's own clock (its planks' hands; = t on Normal with no misses)
-  tOf(C) { return C.c.group === BRIDGE.id ? this.bridgeT : this.t; } // a clockwork thing's clock
+  tOf(C) { return C.c.group === BRIDGE.id ? this.bridgeT : C.G?.g.help ? this.help.clock(C.G.g.help, this.t) : this.t; } // a clockwork thing's clock (2026-12-11: a 'run' group's own, `help`)
+  // 2026-12-11 (Toytown, a step done for good): a stone sits in its bowl for good (its case open, it can't be lifted out), or not
+  fix(id, on) {
+    const S = this.stones.find(q => q.s.id === id), B0 = this.bowls.find(q => q.b.id === id);
+    if (!S || !B0) return;
+    S.fixed = !!on;
+    if (on) { if (this.held === S) this.held = null; S.pos = { x: B0.b.x, y: B0.b.y, z: B0.b.z }; S.state = 'rest'; S.vy = 0; S.bowl = B0; B0.stone = S; B0.open = true; for (const [x, y, z] of B0.b.case.front) this.set(x, y, z, B.AIR); }
+    else if (S.bowl) { this.leaveBowl(S); S.pos = { ...S.s.home }; }
+  }
+  // 2026-12-11 (Toytown): a group's clockwork stands still and open for good (`off`: its step is done), or works again
+  setOff(id, off) { const G = this.groups.find(q => q.g.id === id); if (!G) return; G.off = !!off; this.heal(G); }
   // B2: the endings. setFreed: from the save (a load, "Start this world over"); isFreed
   setFreed(id, on) {
     if (on) this.freed.add(id); else this.freed.delete(id);
@@ -308,7 +320,10 @@ export class LiftRewindRun {
   nearRing(pos) { const g = this.ring; return !!g && !!pos && Math.hypot(pos.x - g.x, pos.z - g.z) <= RING.near && pos.y > TOP + 0.5 && pos.y < TOP + 3.5; }
   ringAim(eye, dir, reach) { const g = this.ring; if (!g || g.state !== 'frozen') return null; const h = aimBall(eye, dir, g, RING.r, reach ?? REWIND.reach); return h ? { ...h, target: g } : null; }
   shutters(t = this.mazeT()) { const M = this.maze; return M ? M.shutters.map((_, k) => shutterBox(k, t, M.g, M)) : []; }
-  boxesNear(S) { return S.s.maze ? this.shutters() : []; }
+  boxesNear(S) { return S.s.maze ? this.shutters() : S.s.boxes ? S.s.boxes(this.stoneClock(S)) : []; } // (2026-12-11: a stone's own moving things, Toytown's pendulum)
+  // 2026-12-11: the clock of a stone's own moving things (Toytown's pendulum): it starts when the stone is lifted off its home, so a stone
+  // rushed straight over always meets them at the same moment (like the Glass Maze's shutters); its place's kind help clock (`help`)
+  stoneClock(S) { const id = S.s.help ?? S.s.id; return this.help.clock(id, this.t) - (S.c0 ?? 0); }
   // what the big button would do now. -> { kind: 'lift' | 'drop' | 'rewind', word, target } or null
   aimed(p, abilities) { return this.aimedRay(p.eyePos, p.forward, abilities); }
   aimedRay(eye, dir, abilities, reach) {
@@ -326,7 +341,7 @@ export class LiftRewindRun {
   pick(eye, dir, reach, pref = () => false) {
     const hits = [];
     for (const S of this.stones) { // (owner 2026-12-05: a float stone is small: aimed at with the aim rule's slack, aimrule.js)
-      if (S.state === 'free') continue; // (B2: a popped bubble)
+      if (S.state === 'free' || S.fixed) continue; // (B2: a popped bubble; 2026-12-11: a cog fixed in its socket)
       const h = aimBall(eye, dir, S.pos, FLOAT.r + 0.15, reach ?? (S.s.bubble ? BUBBLE.reach : FLOAT.reach)); // (B2: the bubble is high up: a longer reach)
       if (h) hits.push({ kind: 'stone', target: S, t: h.t, off: h.off });
     }
@@ -360,6 +375,7 @@ export class LiftRewindRun {
       const S = a.target;
       if (this.held) this.drop('drop');
       if (S.bowl) this.leaveBowl(S);
+      if (S.s.boxes && S.pos.x === S.s.home.x && S.pos.y === S.s.home.y && S.pos.z === S.s.home.z) S.c0 = this.help.clock(S.s.help ?? S.s.id, this.t); // (2026-12-11: its things' clock starts)
       if (S.s.maze && S.pos.x === S.s.home.x && S.pos.y === S.s.home.y && S.pos.z === S.s.home.z) { this.mazeT0 = this.t; this.mazeC0 = this.help.clock('glassmaze', this.t); } // (the maze's clock starts)
       const eye = p?.eyePos ?? { x: S.pos.x, z: S.pos.z + 5 }, dx = S.pos.x - eye.x, dz = S.pos.z - eye.z;
       S.state = 'held'; S.vy = 0; S.off = null; S.liftT = this.t; S.axis = Math.abs(dx) >= Math.abs(dz) ? 'x' : 'z'; S.plane = S.pos[S.axis]; S.from = S.pos.y;
@@ -401,7 +417,7 @@ export class LiftRewindRun {
     ev.push({ kind: why, id: S.s.id, x: from.x, y: from.y, z: from.z, bubble: !!S.s.bubble });
   }
   leaveBowl(S) { const B0 = S.bowl; S.bowl = null; if (!B0) return; B0.stone = null; B0.open = false; this.shutCase(B0); this.events.push({ kind: 'empty', id: B0.b.id }); }
-  shutCase(B0) { for (const [x, y, z] of B0.b.case.front) this.set(x, y, z, B.GLASS); }
+  shutCase(B0) { for (const [x, y, z] of B0.b.case.front) this.set(x, y, z, B0.b.case.block ?? B.GLASS); }
   settle(S, ev) { // a stone that came to rest: in a bowl?
     for (const B0 of this.bowls) {
       const b = B0.b;
@@ -466,7 +482,7 @@ export class LiftRewindRun {
       }
     }
     for (const S of this.stones) {
-      if (S.state === 'held' || S.state === 'free') continue; // (B2: a freed bubble is gone for good)
+      if (S.state === 'held' || S.state === 'free' || S.fixed) continue; // (B2: a freed bubble is gone for good)
       if (S.state === 'rest') {
         if (S.bowl || (S.pos.x === S.s.home.x && S.pos.y === S.s.home.y && S.pos.z === S.s.home.z)) continue;
         if (Math.hypot(pos.x - S.pos.x, pos.z - S.pos.z) > FLOAT.home) { this.home(S, ev, 'home'); continue; } // (the world heals)
@@ -490,6 +506,7 @@ export class LiftRewindRun {
   stepClocks(p, ev) {
     const pos = p.pos, back = REWIND.back;
     for (const G of this.groups) {
+      if (G.g.kind === 'run') { this.stepRun(G, p, ev); continue; } // (2026-12-11: Toytown's Toppling Tunnel)
       const g = G.g, t = g.kind === 'bridge' ? this.bridgeT : this.t; // (B2: the bridge's planks on their own clock)
       // what sets a group off (it is already too late when you get there)
       if (!G.triggered) {
@@ -499,7 +516,7 @@ export class LiftRewindRun {
           go = !inside && Math.hypot(pos.x - g.door.x, pos.z - g.door.z) < REWIND.near && Math.abs(pos.y - (g.g + 1)) < 3 && (pos.x - g.door.x) * g.face[0] + (pos.z - g.door.z) * g.face[1] > 0;
         } else if (g.kind === 'span') { const P = SPAN.plat; go = pos.y > TOP + 0.5 && pos.y < TOP + 3 && pos.x >= P.x1 - 2.2 && pos.x < SPAN.x0 + 0.5 && pos.z >= P.z0 && pos.z < P.z1 + 1; }
         else if (g.kind === 'bridge') { const R = BRIDGE; go = pos.y > TOP + 0.5 && pos.y < TOP + 3 && pos.x >= R.landing.x0 && pos.x < R.landing.x1 + 1 && pos.z >= R.z0 && pos.z < R.z1 + 1; }
-        if (go) { G.triggered = true; for (const C of G.things) { C.state = 'up'; C.due = t + C.c.lead; } ev.push({ kind: 'trigger', id: g.id }); }
+        if (go) { G.triggered = true; for (const C of G.things) { C.state = 'up'; C.due = C.c.near != null ? Infinity : t + C.c.lead; } /* (2026-12-11: `near` = it waits until you come that close) */ ev.push({ kind: 'trigger', id: g.id }); }
       }
       for (const C of G.things) {
         if (C.state === 'replay' && t >= C.end) {
@@ -545,6 +562,42 @@ export class LiftRewindRun {
       if (!this.nearRing(pos)) { Rg.state = 'frozen'; ev.push({ kind: 'ringlost' }); }
       else if (this.t - Rg.from >= RING.cast) { Rg.state = 'free'; this.freed.add(Rg.friend); this.help.won('clockbridge'); ev.push({ kind: 'freed', id: Rg.friend, x: Rg.x, y: Rg.y, z: Rg.z }); }
     }
+  }
+  // 2026-12-11 (Toytown): a group of kind 'run': clockwork things along a way. Stepping into `trigger` sets them off (each `lead` s
+  // later it happens); a thing that happens while you stand in it (`crush`) or that you were too late for (`late` s after its turn back
+  // ran out, while you are in the `area`) puffs you back to `back` [x, y, z, yaw] and the group is as built again; reaching `end` = done
+  // (a 'won' event); walking out of the area heals it. `off` (the step done for good): never set off.
+  stepRun(G, p, ev) {
+    const g = G.g, pos = p.pos, t = this.help.clock(g.help, this.t), back = REWIND.back, inB = (b, pad = 0) => pos.x >= b.x0 - pad && pos.x < b.x1 + 1 + pad && pos.z >= b.z0 - pad && pos.z < b.z1 + 1 + pad && pos.y < g.g + 5;
+    if (G.off) return;
+    const puff = why => {
+      const b = g.back;
+      p.pos.set(b[0], b[1], b[2]); p.vel?.set?.(0, 0, 0); if (p.yaw != null) p.yaw = b[3]; p.climbing = false;
+      this.heal(G); this.help.miss(g.help); G.why = why; G.puffs = (G.puffs ?? 0) + 1; // (toytownlive.js says why)
+      ev.push({ kind: 'puffed', id: g.id, why, x: b[0], y: b[1], z: b[2] });
+    };
+    if (!G.triggered && inB(g.trigger)) { G.triggered = true; G.won = false; for (const C of G.things) { C.state = 'up'; C.due = C.c.near != null ? Infinity : t + C.c.lead; } /* (2026-12-11: `near` = it waits until you come that close) */ ev.push({ kind: 'trigger', id: g.id }); }
+    if (!G.triggered) return;
+    for (const C of G.things) {
+      if (C.state === 'up' && C.due === Infinity) { const b = C.c.box, dx = Math.max(b.x0 - pos.x, 0, pos.x - b.x1 - 1), dz = Math.max(b.z0 - pos.z, 0, pos.z - b.z1 - 1); if (Math.hypot(dx, dz) < C.c.near) C.due = t + (C.c.lead ?? 0); }
+      if (C.state === 'replay' && t >= C.end) {
+        if (t < C.due) { C.state = 'up'; this.cells(C, true); ev.push({ kind: 'back', id: C.c.id }); }
+        else { C.state = 'down'; C.last = C.due; }
+      }
+      if (C.state === 'up' && t >= C.due) {
+        if (g.crush && C.c.cells.some(([x, y, z]) => p.overlapsBlock?.(x, y, z) ?? (Math.floor(pos.x) === x && Math.floor(pos.z) === z))) { puff('crush'); return; }
+        C.state = 'down'; C.last = Math.max(C.due, t - 0.05); this.cells(C, false);
+        ev.push({ kind: 'happen', id: C.c.id, what: C.c.kind, k: C.c.k ?? 0, x: (C.c.box.x0 + C.c.box.x1) / 2, y: C.c.box.y0, z: (C.c.box.z0 + C.c.box.z1) / 2 });
+      }
+      if (C.state === 'down' && !C.lateSaid && t - C.last >= back) { C.lateSaid = true; ev.push({ kind: 'late', id: C.c.id }); }
+      if (C.state !== 'down') C.lateSaid = false;
+    }
+    if (inB(g.end)) { this.heal(G); this.help.won(g.help); ev.push({ kind: 'won', id: g.id }); return; } // (healed: it waits, not set off, until you step in again)
+    if (!inB(g.area)) { this.heal(G); return; }
+    // too late: a thing ahead of you (along `dir`) down past its turn back (it can never be turned back now): puffed back
+    const d = g.dir ?? [-1, 0], ahead = C => ((C.c.box.x0 + C.c.box.x1) / 2 - pos.x) * d[0] + ((C.c.box.z0 + C.c.box.z1) / 2 - pos.z) * d[1] > 0;
+    const stuck = G.things.some(C => C.state === 'down' && ahead(C) && t - C.last >= back + (g.late ?? 0));
+    if (stuck) puff('late');
   }
   // a clockwork thing's hand: how far round (0..1; 1 = the top: it happens) and how it looks ('still' | 'run' | 'ghost' | 'late')
   dial(C) {

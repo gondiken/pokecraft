@@ -24,6 +24,8 @@ export const ADVENTURE = [
     tip: 'Mossback: "Someone is stuck at the end of the Ink Marsh! Only I can swim up the ink rapids. Ride on my back to the Marsh Landing!"' },
   { id: 'hills', place: 'hills', label: 'Scribble Castle', key: 'pw:wobble:patch27',
     tip: 'Rubbit: "I rubbed the end wall away! The steps behind it go down to the Scribble\'s castle. Dig in, and its biggest knot is on the top."' },
+  { id: 'toytown', place: 'toytown', label: 'Clockwork Toytown', key: 'pw:wobble:patch32', // (2026-12-11; GUESS: who says it)
+    tip: 'From the castle\'s top you can see a town of toys, north of Doodle Downs. Its big clock has stopped! Its gate is in the wall.' },
 ];
 export const ADVENTURE_DONE = 'You freed everyone the Scribble trapped! Wobbleland is safe again.';
 
