@@ -8,6 +8,7 @@
 //   carry:        what is left of a rush / dodge's speed when it ends (a slider skids on)
 //   overshoot:    how far a slipping monster's charge goes past its aim (its red line is drawn that much longer)
 //   sight(type):  how far a creature of this type lights the dark round itself (Infinity = no dark: you see everything)
+//   climb(type):  the highest step a creature of this type gets up in a fight here (null = the fight's own FIGHT.climb)
 import { TYPE_ABILITIES } from './abilities.js';
 
 export class GroundRule {
@@ -17,6 +18,7 @@ export class GroundRule {
   carry() { return 0; }
   overshoot() { return 0; }
   sight() { return Infinity; }
+  climb() { return null; }
   // how far something moving at speed `s` goes before it stops if it lets go now (the bots and the skid marks read it)
   stopDist() { return 0; }
 }
@@ -58,4 +60,15 @@ export class Dark extends GroundRule {
   senses(type) { return KEEN.includes(type); }
 }
 
-export const GROUND = { ice: new Ice(), dark: new Dark() };
+// High ground (Bumpy Hills / Scribble Castle; plans/chapter3-world.md section 6, the gap list of plans/chapter3-main.md section 7): the
+// fight's rings there have rocks two blocks high. A step of two is a wall for everyone (FIGHT.climb), and a stomp reaches only its own
+// height, so up on a rock a stomp from below misses. **Sky** and **Drake** creatures flap up a two-block step (`high`), so they (and Sky /
+// Drake monsters) get up there; nobody else does. Moving is plain (everyone keeps their grip).
+export const FLAP = ['sky', 'drake'];
+export class High extends GroundRule {
+  constructor(o = {}) { super({ id: 'high', high: 2.05, ...o }); }
+  flaps(type) { return FLAP.includes(type); }
+  climb(type) { return this.flaps(type) ? this.high : null; }
+}
+
+export const GROUND = { ice: new Ice(), dark: new Dark(), high: new High() };

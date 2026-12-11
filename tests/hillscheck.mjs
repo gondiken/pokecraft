@@ -94,11 +94,12 @@ export async function checkHills() {
   if (!patchAt(r4, 27)) problems.push('on the summit, patch 27 cannot be reached');
   // no way round: ice on every face from ICE_FROM up but the Stone Fall's columns; tops over the cloud ceiling; away from the page's edge
   let bare = 0; const bares = [];
+  const rocks = new Set(H.HIGH_ROCKS.flatMap(P => P.rocks.flatMap(R => R.cells.map(([x, z]) => x + ',' + z)))), rockCell = (x, z) => rocks.has(x + ',' + z);
   for (let x = H.MASSIF.x0 - 1; x <= H.MASSIF.x1 + 1; x++) for (let z = H.MASSIF.z0 - 1; z <= H.MASSIF.z1 + 1; z++) for (let y = H.ICE_FROM; y <= H.SUMMIT.top; y++) {
     const id = w.get(x, y, z); if (!w.inBounds(x, y, z) || !solid(x, y, z)) continue;
     const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => w.inBounds(x + dx, y, z + dz) && !solid(x + dx, y, z + dz) && w.get(x + dx, y, z + dz) !== B.WATER);
     if (!open || BLOCKS[id]?.noGrip) continue;
-    const cliff = x >= H.CLIMB.x0 && x <= H.CLIMB.x1 && z === H.CLIMB.face;
+    const cliff = x >= H.CLIMB.x0 && x <= H.CLIMB.x1 && z === H.CLIMB.face || rockCell(x, z); // (a high-ground rock in a ring: two blocks over the ring, nothing to reach)
     const stand = !solid(x, y + 1, z); // (a top block: you stand on it, nothing to climb past it)
     if (!cliff && !stand) { bare++; if (bares.length < 6) bares.push([x, y, z, id]); }
   }

@@ -55,6 +55,14 @@ export const HILL_PATCHES = [
   { id: 27, x: 259, z: 97, size: 'knot', region: 'hills', species: ['geodrake', 'kitegale', 'thunderwolf'], grumble: 'stompasaur', last: true, pot: 0x6a4a2a },
 ];
 const RING = 10; // (wobbleland.js RING: the fight's ring)
+// The fights' high-ground twist (groundrules.js High; the gap list of plans/chapter3-main.md section 7): three cobble rocks two blocks
+// high in every hills patch's ring (a plus of five cells each, ROCK.r from its middle, turned by its id), so a step of two is a wall for
+// everyone but Sky and Drake creatures, who flap up; up there a stomp from below misses. [{ id, cells: [[x, z]], x, z }] per patch
+export const ROCK = { r: 8.5, n: 3, h: 2 };
+export const HIGH_ROCKS = HILL_PATCHES.map(p => ({ id: p.id, rocks: Array.from({ length: ROCK.n }, (_, i) => {
+  const a = p.id * 0.9 + i * 2 * Math.PI / ROCK.n, x = Math.round(p.x + Math.cos(a) * ROCK.r), z = Math.round(p.z + Math.sin(a) * ROCK.r);
+  return { x, z, cells: [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => [x + dx, z + dz]) };
+}) }));
 export const STEPS = ['dig', 'push', 'climb', 'zap'];
 export const hillsKey = step => `pw:wobble:hills:${step}`;
 export const inBox = (b, x, z) => x >= b.x0 && x < b.x1 + 1 && z >= b.z0 && z < b.z1 + 1;
@@ -123,6 +131,8 @@ export function hillsLand(world, put) {
   // the Swinging Fan: the grate on the ground at the summit's foot, the coil (solid, a model shows it)
   for (let x = Math.floor(FAN.x - FAN.amp - FAN.half); x <= Math.floor(FAN.x + FAN.amp + FAN.half); x++) for (let z = FAN.z0; z <= FAN.z1; z++) put(x, MASSIF.top, z, B.STONE_BRICKS);
   put(FAN.coil[0], FAN.coil[1], FAN.coil[2], B.HOUSE_PROP);
+  // the high-ground rocks in the patches' rings (on the ring's flat ground: two cobble blocks over its top)
+  for (const P of HIGH_ROCKS) for (const R of P.rocks) for (const [x, z] of R.cells) { const g = hillsHeight(x, z); for (let k = 1; k <= ROCK.h; k++) put(x, g + k, z, B.COBBLE); }
   // the steps down from the Ink Marsh's end to the foot (stone bricks on a stone column; inkmarsh.js opens the wall over them)
   for (let z = STEPS_DOWN.z0; z <= STEPS_DOWN.z1; z++) for (let x = STEPS_DOWN.x0; x <= STEPS_DOWN.x1; x++) {
     const y = STEPS_DOWN.top - (z - STEPS_DOWN.z0);

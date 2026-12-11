@@ -265,8 +265,9 @@ export class ScribbleFight {
     const tryTo = (nx, nz) => {
       const probe = 0.32, d = len2(nx - f.x, nz - f.z) || 1;
       const px = nx + (nx - f.x) / d * probe, pz = nz + (nz - f.z) / d * probe;
-      const y = this.g.stand(nx, nz, f.y), yp = this.g.stand(px, pz, f.y);
+      const up = this.climbOf(f), y = this.g.stand(nx, nz, f.y, up), yp = this.g.stand(px, pz, f.y, up);
       if (y == null || yp == null) return false;
+      if (y > f.y + FIGHT.climb) this.emit({ kind: 'flap', side: f.side, x: nx, y, z: nz }); // (Bumpy Hills: a Sky / Drake creature flapped up a rock)
       f.x = nx; f.z = nz; f.y = y;
       return true;
     };
@@ -297,6 +298,8 @@ export class ScribbleFight {
     if (stopped && !grip) { f.vel.x *= 0.3; f.vel.z *= 0.3; } // (a slide that hits a wall or the ring stops there)
     return stopped;
   }
+  // the highest step f gets up here: the ground's rule (groundrules.js High: Sky / Drake flap up two blocks), else FIGHT.climb
+  climbOf(f) { return this.g.rule?.(f.x, f.z, f.y)?.climb?.(f.type) ?? FIGHT.climb; }
   carryOf(f, kind) { return this.g.rule?.(f.x, f.z, f.y)?.carry(kind, f.type) ?? 0; }
   inRing(x, z, pad = 0) { return len2(x - this.C.x, z - this.C.z) < this.R - 0.2 - pad; }
   // a straight flight from a to b (3D) stops at the first solid block: the share of the way it gets
@@ -312,7 +315,7 @@ export class ScribbleFight {
     for (let s = 0.25; s <= len; s += 0.25) {
       const x = f.x + dx * s, z = f.z + dz * s;
       if (!this.inRing(x, z, f.r)) return s - 0.25;
-      const ny = this.g.stand(x, z, y);
+      const ny = this.g.stand(x, z, y, this.climbOf(f));
       if (ny == null) return Math.max(0, s - 0.5);
       y = ny;
     }
@@ -648,6 +651,7 @@ export class ScribbleFight {
     if (t.kind === 'line') { f.charging = { dx: t.dx, dz: t.dz, left: t.len, hit: false }; this.emit({ kind: 'rush', f }); return; }
     this.emit({ kind: 'thud', f, t });
     if (you.safeT <= 0 && this.inTell(t, you.x, you.y, you.z, you.r)) this.hit(f, you, FIGHT.foePower, f.type, slow, t.kind === 'ring' ? 'stomp' : 'lob');
+    else if (t.kind === 'ring' && you.y >= t.y + FIGHT.stompDy && len2(you.x - t.x, you.z - t.z) < t.r + you.r * 0.5) this.emit({ kind: 'tooHigh', f: you }); // (high ground: a stomp under you misses)
   }
   // what the HUD and the pad show
   pad() {

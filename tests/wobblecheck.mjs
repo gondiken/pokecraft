@@ -141,12 +141,15 @@ export async function checkWobble() {
   }
   out.span = Math.round(Math.max(...L.PATCHES.filter(p => p.region === 'meadow').map(p => Math.hypot(p.x - L.CAMP.x, p.z - L.CAMP.z))));
   if (out.span > 60) problems.push(`the farthest patch is ${out.span} from the Camp`);
-  // nothing built (trees, the flower, the house...) stands in a ring or in the Camp: every block above the ground there is air
+  // nothing built (trees, the flower, the house...) stands in a ring or in the Camp: every block above the ground there is air (but Bumpy
+  // Hills' high-ground rocks: bumpyhills.js HIGH_ROCKS, the fights' twist, ROCK.h blocks of cobble on purpose)
+  const HR = await import('../src/bumpyhills.js'), rocks = new Set(HR.HIGH_ROCKS.flatMap(P => P.rocks.flatMap(R => R.cells.map(([x, z]) => x + ',' + z))));
   for (const p of [...L.PATCHES.map(q => ({ x: q.x, z: q.z, r: L.RING })), { x: L.CAMP.x, z: L.CAMP.z, r: L.CAMP.r - 1, camp: true }]) {
     let n = 0;
     for (let x = p.x - p.r; x <= p.x + p.r; x++) for (let z = p.z - p.r; z <= p.z + p.r; z++) {
       if (Math.hypot(x + 0.5 - p.x - 0.5, z + 0.5 - p.z - 0.5) > p.r || (p.camp && Math.abs(x - L.STAIR.x) <= 3 && z >= L.STAIR.z - 6)) continue;
-      for (let y = w.ground[x + z * W] + 1; y < (L.inCave(x, z) ? L.CAVE.roof - 1 : H); y++) if (w.get(x, y, z) !== B.AIR) n++; // (Glowcap Caves: the canopy is the ring's roof)
+      const rock = rocks.has(x + ',' + z) ? HR.ROCK.h : 0;
+      for (let y = w.ground[x + z * W] + 1 + rock; y < (L.inCave(x, z) ? L.CAVE.roof - 1 : H); y++) if (w.get(x, y, z) !== B.AIR) n++; // (Glowcap Caves: the canopy is the ring's roof)
     }
     if (n) problems.push(`${p.camp ? 'the Camp' : `the ring at ${p.x}, ${p.z}`} has ${n} blocks standing in it`);
   }

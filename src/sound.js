@@ -398,6 +398,17 @@ const SOUNDS = {
   statup: () => notes([523, 784], 0.08, { len: 0.12, type: 'triangle', vol: 0.28 }),
   statdown: () => notes([523, 330], 0.08, { len: 0.12, type: 'triangle', vol: 0.28 }),
   snooze: () => notes([440, 392, 330], 0.14, { len: 0.2, type: 'triangle', vol: 0.18 }),
+  // Wobbleland's endings (the gap list of plans/chapter3-main.md section 7: they reused 'win'): one warm "free!" tune every rescue shares
+  // (a rising run and a bell, the Scribble's spell breaking), plus a small sound for HOW each friend comes free
+  rescue: () => { notes([392, 523, 659, 784, 1047], 0.08, { len: 0.2, type: 'triangle', vol: 0.26 }); bell(1568, 0.45, 1.1, 0.16); bell(2093, 0.6, 0.9, 0.1); },
+  icecrack: () => { [2600, 1900, 3200].forEach((f, i) => noise({ at: i * 0.05, freq: f, len: 0.05, vol: 0.28, q: 2.5 })); notes([2349, 1760, 2637], 0.05, { len: 0.12, type: 'triangle', vol: 0.12 }); noise({ at: 0.18, freq: 5000, len: 0.3, vol: 0.12, q: 0.6 }); },
+  molesfree: () => { noise({ freq: 400, len: 0.18, vol: 0.3, q: 0.7 }); noise({ at: 0.12, freq: 650, len: 0.14, vol: 0.22, q: 0.7 }); [[900, 0.25], [1500, 0.4], [1650, 0.5]].forEach(([f, at]) => tone(f, { at, len: 0.07, type: 'triangle', vol: 0.16, slide: f * 0.5 })); },
+  thornsnap: () => { [0, 0.06, 0.13].forEach((at, i) => noise({ at, freq: 3500 - i * 600, len: 0.03, vol: 0.25, q: 2 })); [784, 988, 1319].forEach((f, i) => tone(f, { at: 0.2 + i * 0.07, len: 0.16, vol: 0.2 })); },
+  bubblefree: () => { noise({ freq: 2600, len: 0.05, vol: 0.25, q: 1.2 }); tone(700, { len: 0.12, type: 'sine', vol: 0.2, slide: 700 }); tone(1400, { at: 0.12, len: 0.1, type: 'sine', vol: 0.12, slide: 500 }); },
+  ringafree: () => { for (let i = 0; i < 6; i++) bell(i % 2 ? 1568 : 1319, i * 0.06, 0.4, 0.12); },
+  baa: () => { tone(520, { len: 0.38, type: 'sawtooth', vol: 0.08, slide: -90 }); tone(530, { at: 0.06, len: 0.3, type: 'triangle', vol: 0.12, slide: -120 }); },
+  purr: () => { for (let i = 0; i < 7; i++) tone(95 + (i % 2) * 8, { at: i * 0.06, len: 0.06, type: 'triangle', vol: 0.18 }); tone(880, { at: 0.45, len: 0.12, vol: 0.12, slide: 300 }); },
+  inkwash: () => { noise({ freq: 900, len: 0.35, vol: 0.2, q: 0.5 }); tone(330, { at: 0.1, len: 0.3, vol: 0.16, slide: 500 }); },
 };
 
 function loadOn() {

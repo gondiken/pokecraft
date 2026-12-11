@@ -294,14 +294,36 @@ a nearer fog in Wobbleland, or hiding the book's models until you are close to i
 
 ### What didn't make it
 
-- **Bumpy Hills' high-ground fight twist** (A2 skipped it).
-- **Step E for the Ink Marsh.**
-- The guide arrow does not lead to the moles' den or to Budling (one line tells you instead).
-- No new sounds: the endings reuse existing ones.
-- Mossback's little one is Mossback's three meshes made smaller; a real baby model would read better.
-- After Mossback's ending, the fort's ice walls still offer "Burn!" (the generic "any ice" rule; nothing to melt).
+- ~~**Bumpy Hills' high-ground fight twist** (A2 skipped it).~~ Built 2026-12-11, see "Gaps fixed" below.
+- ~~**Step E for the Ink Marsh.**~~ Built 2026-12-11.
+- ~~The guide arrow does not lead to the moles' den or to Budling (one line tells you instead).~~ Built 2026-12-11.
+- ~~No new sounds: the endings reuse existing ones.~~ Built 2026-12-11.
+- ~~Mossback's little one is Mossback's three meshes made smaller; a real baby model would read better.~~ Built 2026-12-11.
+- ~~After Mossback's ending, the fort's ice walls still offer "Burn!" (the generic "any ice" rule; nothing to melt).~~ Fixed 2026-12-11.
 - The Camp draws one Magmole for the mole family.
 - Play together: every ending is per player, as every Wobbleland place is.
+
+### Gaps fixed (2026-12-11)
+
+- **High ground** (groundrules.js `High`, `GROUND.high`; bumpyhills.js `HIGH_ROCKS`): every Bumpy Hills ring (21-27) has three cobble
+  rocks two blocks high. A step of two is a wall, so only **Sky** and **Drake** creatures (and Sky / Drake monsters) flap up them (a puff
+  and a whoosh); up there a stomp from below misses ("Too high!"). Shots still fly straight and stop at the rock, so it is cover too.
+  Moving outside a fight is unchanged (the rule keeps everyone's grip). The rocks sit 8.5 from the middle: at 5.5 and 7.5 they got in
+  the skilled bot's way (patches 21, 23, 25 lost fights), at 8.5 it wins every fight on all seven patches and mashing still loses. The bots
+  do not climb the rocks, so how much they help a Sky / Drake team is not measured yet.
+- **The Ink Marsh on Easy / Hard** (`MarshRun.help`, wayshelp.js id `inkmarsh`): only the ink's drain runs at the place's rate (Easy up to
+  16 % slower, Hard 5 % faster); all three fainted = a miss, the island or Rubbit = won. The geysers keep the real time: on their own clock
+  the bot that never dodges got across 3/6 on Easy and 2/6 on Hard (lucky splashes), so their rhythm stays the same on every level.
+  `PC_DIFFICULTY=easy|hard WAYS_PLACES=marsh node tests/waysbots.mjs`: naive rows 0 on every level, skilled and kid always.
+- **The guide arrow**: by the Burrow Run, to the face you dig in at, then (inside) to the face the worm pokes out of, never straight at
+  the den; at the Sunflower Steps, to the first sunflower, the next one while you ride, and Budling's ball from the last head ("Heal
+  Budling now!" while it glows).
+- **Ending sounds** (sound.js): `rescue` (one shared "free!" tune), plus how each friend comes free: `molesfree`, `bubblefree` (Puzzlet),
+  `ringafree` (Ringaling), `baa` (the lamb), `purr` (the Hushcoon), the Echobat's own cry, `thornsnap` (Budling), `icecrack` (Mossback's
+  little one), `inkwash` (Rubbit).
+- **Mossback's little one** is its own model: a short round shell with pale plates and a leaf sprout, stubby legs, a big head with big
+  shiny eyes, pink cheeks and an egg-tooth.
+- **The Ice Fort's walls** stop offering "Burn!" once the little one is free (`GiantRun.quietFort`: a things.js entry with no kind).
 
 ## 8. One layout for the whole page (owner 2026-12-07, proposal, not built)
 

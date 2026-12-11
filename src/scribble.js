@@ -664,6 +664,8 @@ body.scribbling #hotbar, body.scribbling #cubes, body.scribbling #party-mini, bo
       else if (e.kind === 'thud') { burst(e.f.type, e.t.x, e.t.y, e.t.z, e.t.r, 0.35, 0.6); sound.play('hit'); }
       else if (e.kind === 'blocked') burst(e.type, e.x, e.y - 0.5, e.z, 0.6, 0.25, 0.8);
       else if (e.kind === 'buff') say(e.def ? 'Tough!' : 'Power up! Don\'t get hit!', 1);
+      else if (e.kind === 'flap') { burst('sky', e.x, e.y + 0.3, e.z, 0.8, 0.35, 0.5); sound.play('whoosh'); } // (Bumpy Hills: a Sky / Drake creature flaps up a rock)
+      else if (e.kind === 'tooHigh') floatText(e.f.x, e.f.y + h + 0.3, e.f.z, 'Too high!', 'heal'); // (up on a rock a stomp from below misses)
       else if (e.kind === 'grumbleBonk') floatText(e.f.x, e.f.y + h + 0.3, e.f.z, 'Bonk!', 'miss');
       else if (e.kind === 'speedUp') floatText(e.f.x, e.f.y + h + 0.3, e.f.z, 'Speed up!', 'heal');
       else if (e.kind === 'braced') { floatText(e.f.x, e.f.y + h + 0.3, e.f.z, 'Blocked!', 'super'); sound.play('boing'); }

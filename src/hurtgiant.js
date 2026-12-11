@@ -222,12 +222,29 @@ export class GiantRun {
     if (!this.R || !!v === this.reunited) return;
     this.R.reunited = !!v;
     for (const [x, y, z] of THAW.cells) this.set(x, y, z, v ? B.AIR : B.HOUSE_PROP);
+    this.quietFort(v);
     const P = this.w.needPlaces;
     if (P) { for (const q of this.places) { const i = P.indexOf(q); if (v && i >= 0) P.splice(i, 1); else if (!v && i < 0) P.push(q); } }
     if (v) {
       this.resetThaw(); this.shells = THAW.shells.length;
       if (this.state === 'hurt') { this.healed = SORES.map(() => true); this.order = []; this.state = 'well'; this.atk = null; this.casting = null; this.cur = -1; }
     } else { this.reset(); this.resetThaw(); }
+  }
+  // well for good: the fort's own ice walls have nothing left to melt, so they stop offering "Burn!" (any other ice keeps things.js'
+  // one rule). A things.js entry with no THINGS kind = nothing to act on and no why line; taken away again if it ever goes back.
+  quietFort(v) {
+    const w = this.w, F = GIANT.fort;
+    if (!w?.index) return;
+    w.things ??= new Map();
+    for (let x = F.x0; x <= F.x1; x++) for (let z = F.z0; z <= F.z1; z++) {
+      if (x !== F.x0 && x !== F.x1 && z !== F.z0 && z !== F.z1) continue;
+      for (let y = SURFACE + 1; y <= F.top; y++) {
+        if (!w.inBounds(x, y, z)) continue;
+        const i = w.index(x, y, z), th = w.things.get(i);
+        if (v && !th) w.things.set(i, { kind: 'quiet', fort: true });
+        else if (!v && th?.fort) w.things.delete(i);
+      }
+    }
   }
   get nHealed() { return this.healed.filter(Boolean).length; }
   // what the big button would act on now: the glowing thorn, from its side, within reach; or the frozen little one (a burner in the

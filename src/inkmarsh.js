@@ -22,6 +22,7 @@
 //   * The ink is the real HP, so a team that walks in hurt has less time.
 import { B } from './blocks.js';
 import { GIANT, STOPS, padOf, inFortAt } from './hurtgiant.js'; // (the way to the marsh is on Mossback's back)
+import { WaysHelp } from './wayshelp.js';
 
 // lane: the marsh between its walls (x0..x1 inclusive cells; walls at x0 - 1 and x1 + 1; z0..z1 its walls' run, the south wall z1 + 1;
 // walls to `top` all round; owner 2026-12-07: no low part any more, the only door is the rapids);
@@ -115,6 +116,12 @@ export class MarshRun {
     this.teamOf = null; this.youOf = null; this.swapTo = null; this.rest = null;
     this.own = [0, 1, 2].map(() => ({ hp: 100, maxHp: 100 })); this.ownYou = 0;
     this.acc = new WeakMap(); // (the part of a point of HP not taken yet: HP stays whole)
+    // step E (the gap list of plans/chapter3-main.md section 7): the marsh's rate 'inkmarsh' (wayshelp.js: Easy / Hard and the kind help)
+    // runs ONLY the ink's drain (Easy: the ink takes your HP up to 16 % slower, Hard 5 % faster). The geysers stay on the real time: on
+    // their own clock a walker who never dodges got lucky with the splashes on Easy AND Hard (tests/waysbots.mjs runMarsh noDodge 3/6 and
+    // 2/6), so their rhythm is the same on every level. A heal's wash, its rest and Rubbit's freeing are your creature's: real time too.
+    // All three fainted = a miss; reaching the island (or freeing Rubbit) = won. Normal with no misses = bit for bit as before.
+    this.help = new WaysHelp();
     this.reset();
   }
   reset() {
@@ -165,15 +172,16 @@ export class MarshRun {
     this.t += dt;
     const ev = this.events; this.events = [];
     if (!this.R) return ev;
-    const t = this.t, pos = p.pos, here = inMarsh(pos) && !this.clean;
+    const t = this.t, rate = this.help.rate(INK.id), pos = p.pos, here = inMarsh(pos) && !this.clean;
     if (inWalls(pos)) this.inAt = t;
     if (!p.carry && inRapids(pos) && !(t - (this.inAt ?? -9) < 3)) ev.push({ kind: 'rapids' }); // (swept back out on the way in: the words say who can get up; sliding out of the marsh says nothing)
     if (!this.clean && !this.seen && pos.z > INK.ink1 + 0.6 && Math.hypot(pos.x - INK.pal[0], pos.z - INK.pal[1]) < INK.spot) { this.seen = true; ev.push({ kind: 'spotted' }); }
     if (this.freeing) {
       if (Math.hypot(pos.x - this.freeing.x, pos.z - this.freeing.z) > 0.8 || !byPal(pos)) { this.freeing = null; ev.push({ kind: 'moved' }); }
-      else if (t >= this.freeing.at) { this.freeing = null; this.setClean(true); ev.push({ kind: 'freed' }); }
+      else if (t >= this.freeing.at) { this.freeing = null; this.setClean(true); this.help.won(INK.id); ev.push({ kind: 'freed' }); }
     }
     if (here && !this.wasIn) ev.push({ kind: 'enter' });
+    if (!here && this.wasIn && !this.clean && pos.z > INK.ink1) this.help.won(INK.id); // (across the ink, onto Rubbit's island)
     this.wasIn = here;
     const team = this.team();
     if (this.casting && t >= this.casting.at) {
@@ -183,7 +191,7 @@ export class MarshRun {
     }
     if (here && !this.casting && this.restUntil > 0 && t >= this.restUntil && t - dt < this.restUntil) ev.push({ kind: 'ready' }); // (owner 2026-12-06: say it is back)
     if (!here) return this.done(ev);
-    for (const c of team) this.hurt(c, this.maxOf(c) * dt / INK.life);
+    for (const c of team) this.hurt(c, this.maxOf(c) * (rate === 1 ? dt : dt * rate) / INK.life);
     // the geysers: a splash on you adds ink (once a splash)
     const r = INK.r + 0.3;
     INK.rows.forEach((z, i) => {
@@ -204,6 +212,7 @@ export class MarshRun {
       p.pos.set(INK.mouth[0], INK.y, INK.mouth[1]); p.vel?.set?.(0, 0, 0); p.yaw = Math.PI; p.climbing = false; p.carry = null;
       if (this.rest) this.rest(team); else for (const c of team) c.hp = this.maxOf(c);
       for (const c of team) this.acc.set(c, 0);
+      this.help.miss(INK.id);
       ev.push({ kind: 'fainted' });
       this.reset(); this.wasIn = false;
     } else if (team[this.you()] && team[this.you()].hp <= 0) { // the creature you are fainted: into the next one with HP
@@ -221,5 +230,5 @@ export class MarshRun {
   }
   // tests: every creature at fraction f of its HP (the one you are at `youF`)
   setAll(f, youF = f) { this.team().forEach((c, i) => { c.hp = Math.max(1, Math.round(this.maxOf(c) * (i === this.you() ? youF : f))); this.acc.set(c, 0); }); }
-  info() { return { clean: this.clean, freeing: !!this.freeing, meter: +this.meter.toFixed(3), hp: this.team().map(c => c.hp), you: this.you(), casting: !!this.casting, rest: +this.restLeft().toFixed(2), ready: this.ready(), inMarsh: this.wasIn }; }
+  info() { return { clean: this.clean, freeing: !!this.freeing, meter: +this.meter.toFixed(3), hp: this.team().map(c => c.hp), you: this.you(), casting: !!this.casting, rest: +this.restLeft().toFixed(2), ready: this.ready(), inMarsh: this.wasIn, help: this.help.info() }; }
 }

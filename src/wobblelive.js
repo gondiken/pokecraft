@@ -20,7 +20,7 @@ import { DIG_PATCH } from './earthworks.js';
 import { windAt, RAPID, WIND, WIND_LOOK } from './fireice.js';
 import { bouldersAt, smudgeAt } from './slipthrough.js';
 import { ZAP, SLAM, TOP as SKY_TOP } from './zapsprint.js'; // step D (night 2026-11-29/30): Zap and Sprint
-import { HEAL, SUN, wellFor, BUD, budBall } from './growheal.js'; // step D (night 2026-11-29/30): Heal (Grow was taken out, owner 2026-12-05) (B4: Budling's ending)
+import { HEAL, SUN, wellFor, BUD, budBall, STEPS } from './growheal.js'; // step D (night 2026-11-29/30): Heal (Grow was taken out, owner 2026-12-05) (B4: Budling's ending)
 import { B } from './blocks.js';
 import { ECHO, HUSH, WALK, TOP, WALK_KEY, ECHO_KEY } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense (B3: and their endings)
 import { FLOAT, REWIND, shutterBox, RING, BUBBLE, LR_FRIENDS } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind (B2: + their endings)
@@ -394,6 +394,9 @@ class WayPlaces extends Piece {
 // the creature you are can dig and looks at soft earth). Without the ability a tap on soft earth says why once (THINGS.why).
 const FAR = 56; // (blocks: a place's models further away than this are not drawn)
 // the one line a creature without the ability is told, once a session (things.js THINGS[kind].why)
+// an ending's sounds (the gap list of plans/chapter3-main.md section 7): how this friend comes free now, then the "free!" tune every
+// rescue shares (sound.js 'rescue')
+function endingSound(how) { try { if (how) sound.play(how); setTimeout(() => { try { sound.play('rescue'); } catch { /* optional */ } }, how ? 380 : 0); } catch { /* optional */ } }
 function whyOnce(game, kind, text = THINGS[kind]?.why) { const id = 'thing:' + kind; if (!text || game.toldOnce?.has(id)) return; game.toldOnce?.add(id); game.ui?.toast(text); }
 const EARTH_KINDS = new Set(['soft', 'ground']), FIRE_KINDS = new Set(['thorns', 'icewall', 'water', 'falls', 'ice', 'inkflow']);
 const WARM_COLOURS = [0xffd84a, 0xff3a2a, 0xff9a2a, 0xffe14a, 0x4aa8ff]; // 0 the key (gold), 1 red, 2 orange, 3 yellow, 4 cold blue
@@ -953,6 +956,17 @@ class GrowHeal extends Piece {
   offer(p) { return offerOf(this.run?.aimed(p, p.be?.abilities ?? [])); }
   tapOffer(o, d) { const p = this.game.player; return this.run && p?.be ? offerOf(this.run.aimedRay(o, d, p.be.abilities, HEAL.reach + o.distanceTo(p.eyePos))) : null; }
   use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
+  // the guide arrow while Budling is caught (the gap list of plans/chapter3-main.md section 7): on the ground to the first sunflower,
+  // riding one to the next, riding the last one to Budling's ball (its gold glow says when)
+  aim(pos) {
+    const R = this.run, A = STEPS.area, L = R?.last;
+    if (!R || !L || R.bloomed || !pos || pos.x < A.x0 - 6 || pos.x > A.x1 + 7 || pos.z < A.z0 - 6 || pos.z > A.z1 + 7) return null;
+    const S = R.seat, z = STEPS.z + 0.5;
+    if (S?.f === L && L.healed != null) { const b = budBall(L, STEPS.z); return { x: b.x, z: b.z, text: (a, m) => (R.budGlow() ? '🌱 Heal Budling now!' : '🌱 Heal Budling when it glows') }; }
+    const next = S ? R.flowers[S.f.k + 1] : R.flowers[0];
+    if (!next) return null;
+    return { x: next.x + 0.5, z, text: (a, m) => (S ? `🌻 Next sunflower ${a} ${m}m` : `🌱 Budling is stuck up high! Ride the sunflowers ${a} ${m}m`) };
+  }
   hit(block) { return !!this.run && this.run.tapped(block, this.game.player?.be?.abilities ?? []); } // (a tap on a wilted door: act on it, or why once)
   tap(origin, dir) { // a tap on a sunflower (the ray from the camera: a bit more reach, the camera may be behind you)
     const p = this.game.player;
@@ -1097,7 +1111,7 @@ class GrowHeal extends Piece {
     else if (e.kind === 'budcast') snd('heal');
     else if (e.kind === 'budstop') whyOnce(this.game, 'budstop', 'Keep still while you heal!');
     else if (e.kind === 'flick') { snd('boing'); whyOnce(this.game, 'budflick', 'Ouch! The thorns flicked you off. Heal only when it glows!'); }
-    else if (e.kind === 'freed') { this.freeT = this.clock; snd('win'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0xffd21a }, 1); rescueHere(this.game, BUD.id); }
+    else if (e.kind === 'freed') { this.freeT = this.clock; endingSound('thornsnap'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: 0xffd21a }, 1); rescueHere(this.game, BUD.id); }
   }
   info() { return this.run ? { growheal: this.run.info(), glowing: this.run.flowers.map(f => this.run.healGlow(f)), glowDrawn: this.sunGlow?.visible ? this.ringN ?? 0 : 0, budDrawn: !!this.budModel?.visible, thornsDrawn: this.thorns?.visible ? this.thorns.count : 0 } : {}; }
 }
@@ -1147,6 +1161,19 @@ class BurrowLook extends Piece {
   near(p) { return this.run?.aimed(p, p.be?.abilities ?? [])?.word ?? null; }
   offer(p) { return offerOf(this.run?.aimed(p, p.be?.abilities ?? [])); }
   tapOffer(o, d) { const p = this.game.player; return this.run && p?.be ? offerOf(this.run.aimedRay(o, d, p.be?.abilities ?? [], BURROW.reach + o.distanceTo(p.eyePos))) : null; }
+  // the guide arrow while the mole family is trapped (the gap list of plans/chapter3-main.md section 7): near the hill, to the face you dig
+  // in at; inside, to the face the worm pokes out of (the same clue you see: never straight at the den, which is the naive way); after a
+  // dig, while no face is ready, to the last face it showed
+  aim(pos) {
+    const R = this.run, W = this.s.world.burrow;
+    if (!R || !W || R.freed || !pos) return null;
+    if (pos.x < W.x0 - 8 || pos.x > W.x1 + 9 || pos.z < W.z0 - 8 || pos.z > W.z1 + 10) { this.wormAt = null; return null; }
+    const inside = pos.x >= W.x0 && pos.x < W.x1 + 1 && pos.z >= W.z0 && pos.z < W.z1 + 1 && pos.y < W.f + 2;
+    if (!inside) { this.wormAt = null; const c = W.cells.find(q => q.parent == null) ?? W.cells[0]; return { x: c.x + 0.5, z: c.z + 0.5, text: (a, m) => `🐭 Moles trapped in the hill! Dig in ${a} ${m}m` }; }
+    const f = R.faces().find(q => q.worm), c = f && W.cells[f.k];
+    if (c) this.wormAt = { x: c.x + 0.5, z: c.z + 0.5 };
+    return this.wormAt ? { ...this.wormAt, text: (a, m) => (m < 2 ? '🪱 Dig where the worm is!' : `🪱 The worm ${a} ${m}m`) } : null;
+  }
   use(p) { return !!this.run && this.run.use(p, p.be?.abilities ?? []); }
   hit(block) { return !!this.run && this.run.tapped(block, this.game.player?.be?.abilities ?? []); } // (E / a tap on its earth: dig it, or why once)
   tap(origin, dir) { // a tap on the earth you can dig (the ray from the camera: a bit more reach, the camera may be behind you)
@@ -1238,7 +1265,7 @@ class BurrowLook extends Piece {
     else if (e.kind === 'caught') { snd('boing'); whyOnce(this.game, 'burrow' + e.why, e.why === 'scribble' ? 'Scribble! That way was a dead end. Dig where the worm is!' : 'The earth fell back in! Keep digging.'); }
     else if (e.kind === 'reach') { snd('win'); const [x, z] = this.s.world.burrow.chest; this.s.puff({ x: x + 0.5, y: this.s.world.burrow.f + 1, z: z + 0.5, colour: 0xffd84a }, 1); }
     else if (e.kind === 'freed') { // B1: the mole family is free: saved at once (they wait at the Camp), the way through the hill opens for good
-      const W = this.s.world.burrow; this.freedT = this.clock; snd('flowerpop');
+      const W = this.s.world.burrow; this.freedT = this.clock; endingSound('molesfree');
       for (const [x, z] of W.moles) this.s.puff({ x, y: W.f + 0.6, z, colour: 0xff8a3a });
       for (const c of W.cells.filter(q => !q.dead).filter((q, i) => i % 5 === 0)) this.s.puff({ x: c.x + 0.5, y: W.f + 1, z: c.z + 0.5, colour: 0x8a5a32 });
       rescueHere(this.game, 'moles');
@@ -1442,8 +1469,8 @@ class SneakSense extends Piece {
     else if (e.kind === 'fidget') whyOnce(this.game, 'cagestill', 'Keep still by the cage! The lock only comes undone slowly.');
     else if (e.kind === 'uncaged') { snd('padglow'); this.palGrey0 = this.clock; this.game.ui?.toast?.('Hushcoon is out! Sneak it out of the back door before Snoozle wakes.'); }
     else if (e.kind === 'woke') { snd('whistle'); this.game.ui?.toast?.('Snoozle woke up! Hushcoon is back in its cage.'); }
-    else if (e.kind === 'freed') { snd('win'); this.palFreeT = this.clock; rescueHere(this.game, 'lanternwalk'); }
-    else if (e.kind === 'found') { snd('win'); this.batFreeT = this.clock; this.s.puff({ x: e.x, y: TOP + 1.5, z: e.z, colour: 0x9fe8ff }, 1); rescueHere(this.game, 'echopath'); }
+    else if (e.kind === 'freed') { endingSound('purr'); this.palFreeT = this.clock; rescueHere(this.game, 'lanternwalk'); }
+    else if (e.kind === 'found') { try { sound.cry('echobat', 'sound'); } catch { /* optional */ } endingSound(null); this.batFreeT = this.clock; this.s.puff({ x: e.x, y: TOP + 1.5, z: e.z, colour: 0x9fe8ff }, 1); rescueHere(this.game, 'echopath'); }
   }
   // B3: the endings' drawing. The saved keys are the truth (a load, "Start this world over")
   endings(dt, p, far) {
@@ -1669,7 +1696,7 @@ class LiftRewind extends Piece {
     else if (e.kind === 'heavy' && e.what === 'ringaling') whyOnce(this.game, 'lrringaling', 'Ringaling is stuck in a stopped moment. Only a Time creature can turn it back.');
     else if (e.kind === 'heavy') whyOnce(this.game, e.what);
     // B2: the endings
-    else if (e.kind === 'freed') { this.endT[e.id] = this.clock; snd(e.id === 'glassmaze' ? 'flowerpop' : 'swirlwarp'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: e.id === 'glassmaze' ? 0xdff4ff : 0xffd84a }, 1); rescueHere(this.game, e.id); }
+    else if (e.kind === 'freed') { this.endT[e.id] = this.clock; endingSound(e.id === 'glassmaze' ? 'bubblefree' : 'ringafree'); this.s.puff({ x: e.x, y: e.y, z: e.z, colour: e.id === 'glassmaze' ? 0xdff4ff : 0xffd84a }, 1); rescueHere(this.game, e.id); }
     else if (e.kind === 'winding') { snd('ticktock'); this.say('lrwinding', 'Stay by Ringaling while time turns back!'); }
     else if (e.kind === 'ringlost') { snd('miss'); this.say('lrringlost', 'Time stopped again! Stay by Ringaling until it is free.'); }
     else if (e.kind === 'ringfar') this.say('lrringfar', 'Too far! Turn Ringaling back from the last plank.', 2.5);
@@ -1958,7 +1985,7 @@ class Charm extends Piece {
     else if (e.kind === 'won') { snd('win'); (this.wonAt ??= {})[e.id] = this.clock; this.s.puff({ x: P.x, y: top, z: P.z, colour: 0xff3d7f }, 1); }
     else if (e.kind === 'grump') { snd('twinbonk'); this.word = { i: qi, t: this.clock }; this.s.puff({ x: P.x, y: top + 0.3, z: P.z, colour: 0x5a5a64 }); whyOnce(this.game, 'charmwait', 'Hmph! Charm it when it looks at you.'); }
     else if (e.kind === 'hmph') { snd('twinbonk'); this.word = { i: qi, t: this.clock }; whyOnce(this.game, 'grump'); }
-    else if (e.kind === 'freed') { this.lambFreeT = this.clock; this.s.puff({ x: this.gate.position.x, y: this.gate.position.y, z: this.gate.position.z, colour: 0x5a5a64 }, 1); rescueHere(this.game, 'goatlane'); } // (B3: the gate bursts; saved at once)
+    else if (e.kind === 'freed') { endingSound('baa'); this.lambFreeT = this.clock; this.s.puff({ x: this.gate.position.x, y: this.gate.position.y, z: this.gate.position.z, colour: 0x5a5a64 }, 1); rescueHere(this.game, 'goatlane'); } // (B3: the gate bursts; saved at once)
   }
   // B3: the Goat Lane's ending. The saved key is the truth (a load, "Start this world over"); the gate's tangle; the lamb hops out, then
   // off to the Camp in a pink puff; the first time you come near it, one line
@@ -2036,10 +2063,24 @@ class GiantLook extends Piece {
     // back once free), the ice shells round it (one box each, see-through), the frost guard (scribbled shards circling, its gaps open), the
     // flame (instanced flecks along the line from you), the steam and frost bursts (this.s.puff)
     this.babyMat = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x8fa6bf });
+    // its own baby model (the gap list of plans/chapter3-main.md section 7: it was Mossback's three meshes made small): a short round
+    // shell with soft pale plates and one leaf sprouting on top, stubby legs, a big head with big shiny eyes, pink cheeks and a little
+    // egg-tooth on its snout, a tiny tail (in Mossback's units, drawn at BABY_SCALE)
     this.baby = new THREE.Group(); this.babyHead = new THREE.Group(); this.babyTail = new THREE.Group();
-    this.babyHead.position.set(4.0, 1.0, 0); this.babyHead.add(new THREE.Mesh(this.head.geometry, this.babyMat));
-    this.babyTail.position.set(-4.1, 0.55, 0); this.babyTail.add(new THREE.Mesh(this.tail.geometry, this.babyMat));
-    this.baby.add(new THREE.Mesh(this.body.geometry, this.babyMat), this.babyHead, this.babyTail); this.baby.scale.setScalar(BABY_SCALE);
+    const bShell = [[sph, [0, 1.0, 0], 0x9fb08f, [3.0, 2.0, 2.6]], [new THREE.CylinderGeometry(1, 1, 0.3, 24), [0, 0.42, 0], 0x7d7a62, [3.1, 1, 2.7]],
+      [new THREE.ConeGeometry(0.35, 1.1, 8), [0.2, 3.35, 0], 0x6fbf4a, [1, 1, 1], [0.3, 0, -0.25]], [sph, [0.55, 3.55, 0.1], 0x86d45e, [0.55, 0.14, 0.32], [0.2, 0, -0.5]]];
+    for (const [x, z] of [[0, 0], [-1.3, -1.0], [1.2, 1.0], [-1.2, 1.1], [1.2, -1.0]]) bShell.push([sph, [x, 1.7 + (1 - Math.hypot(x / 3, z / 2.6)) * 0.95, z], 0xbcc9a6, [0.75, 0.35, 0.65]]); // soft plates
+    for (const [x, z] of [[1.6, -1.6], [1.6, 1.6], [-1.6, -1.6], [-1.6, 1.6]]) bShell.push([cyl, [x, 0.3, z], 0xb4b08c, [0.7, 0.8, 0.7]], [sph, [x + 0.2, -0.05, z], 0xa8a47f, [0.8, 0.28, 0.75]]); // stubby legs
+    this.babyHead.position.set(2.7, 1.1, 0);
+    this.babyHead.add(new THREE.Mesh(mergedParts([[cyl, [0.35, 0.1, 0], 0xb4b08c, [0.7, 0.9, 0.7], [0, 0, -1.1]], [sph, [1.25, 0.55, 0], 0xbab690, [1.35, 1.2, 1.25]],
+      [sph, [1.85, 0.85, -0.6], 0xffffff, [0.42, 0.46, 0.32]], [sph, [1.85, 0.85, 0.6], 0xffffff, [0.42, 0.46, 0.32]],
+      [sph, [2.12, 0.85, -0.64], 0x15151a, [0.22, 0.27, 0.16]], [sph, [2.12, 0.85, 0.64], 0x15151a, [0.22, 0.27, 0.16]],
+      [sph, [2.27, 0.99, -0.58], 0xffffff, [0.07, 0.08, 0.06]], [sph, [2.27, 0.99, 0.7], 0xffffff, [0.07, 0.08, 0.06]],
+      [sph, [2.05, 0.35, -0.85], 0xff9cb8, [0.22, 0.12, 0.14]], [sph, [2.05, 0.35, 0.85], 0xff9cb8, [0.22, 0.12, 0.14]],
+      [new THREE.ConeGeometry(0.1, 0.3, 6), [2.6, 0.45, 0], 0xfffbe8, [1, 1, 1], [0, 0, -Math.PI / 2]]]), this.babyMat));
+    this.babyTail.position.set(-2.9, 0.5, 0);
+    this.babyTail.add(new THREE.Mesh(mergedParts([[new THREE.ConeGeometry(0.35, 0.9, 8), [-0.4, 0, 0], 0xb4b08c, [1, 1, 1], [0, 0, Math.PI / 2]]]), this.babyMat));
+    this.baby.add(new THREE.Mesh(mergedParts(bShell), this.babyMat), this.babyHead, this.babyTail); this.baby.scale.setScalar(BABY_SCALE);
     this.group.add(this.baby);
     this.ice = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xcfeeff, emissive: 0x3a6a8a, transparent: true, opacity: 0.38, depthWrite: false }), THAW.shells.length);
     this.shards = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }), 96);
@@ -2236,7 +2277,7 @@ class GiantLook extends Piece {
     else if (e.kind === 'cold') whyOnce(this.game, 'giantcold', 'Your fire needs a moment to catch again.');
     else if (e.kind === 'shell') { snd('flowerpop'); this.s.puff({ x: THAW.x, y: THAW.y + 0.6, z: THAW.z, colour: 0xffffff }); }
     else if (e.kind === 'refroze') whyOnce(this.game, 'giantrefroze', 'The cold came back in. The ice froze again!');
-    else if (e.kind === 'freed') { snd('win'); this.s.puff({ x: THAW.x, y: THAW.y, z: THAW.z, colour: 0x7dffb0 }, 1); this.freed(); }
+    else if (e.kind === 'freed') { endingSound('icecrack'); this.s.puff({ x: THAW.x, y: THAW.y, z: THAW.z, colour: 0x7dffb0 }, 1); this.freed(); }
     else if (e.kind === 'landed') { snd('doorchime'); whyOnce(this.game, 'giantlanding', "The Marsh Landing, at the Ink Marsh's mouth! The gold glow by Mossback's head rides you home."); }
   }
   info() {
@@ -2409,7 +2450,7 @@ class MarshLook extends Piece {
       const now = performance.now();
       if (!(now < (this.riverT ?? 0))) { this.riverT = now + 6000; snd('piesplat'); this.game.ui?.toast?.(this.game.world?.trials?.giant?.reunited ? 'The ink rapids are too strong! Mossback can swim up them. Ride on its back!' : 'The ink rapids are too strong! Only a giant swimmer could get up them.'); }
     }
-    else if (e.kind === 'freed') { this.freedT = this.clock; snd('flowerpop'); this.s.puff({ x: INK.pal[0], y: INK.y + 1, z: INK.pal[1], colour: 0xffffff }); this.freed(); }
+    else if (e.kind === 'freed') { this.freedT = this.clock; endingSound('inkwash'); this.s.puff({ x: INK.pal[0], y: INK.y + 1, z: INK.pal[1], colour: 0xffffff }); this.freed(); }
   }
   info() {
     if (!this.run) return {};
