@@ -1434,7 +1434,7 @@ over the worlds; you are the **Wizard's ally**. Pieces so far:
 - **Battling beside the Wizard:** two against one, using the co-op giant battle's `'friend'` side (T29) with the
   Wizard's creature in it.
 - **Scribbled zones** appear in places you already know (our world and the Picture Worlds), so old places get new life.
-- **Simple crafting** (from the backlog): the Wizard's workshop, e.g. crafting Capture Cubes. **Planned in `plans/crafting.md`** (2026-12-11: the workbench, the cauldron with the owner's mixing idea, unlocked at Inkpot Camp after chapter 2).
+- **Simple crafting** (from the backlog): the Wizard's workshop, e.g. crafting Capture Cubes. **Planned in `plans/crafting.md`** (2026-12-11, v2: a no-cheat rule, Throw Cubes, Treats from the cauldron, Picture World blocks for home; unlocked at Inkpot Camp after chapter 2).
 - **Mixing (owner, 2026-10-28; idea):** make your own potions, a magic or chemistry workshop where mixing two or three
   things leads to something cool and fun (a colour change, a bounce, a glow, a tiny creature friend...). Fits chapter 3's
   "making things" side, next to crafting. Not a size-changing potion world (that idea was dropped).

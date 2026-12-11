@@ -1,257 +1,235 @@
-# Crafting: the Wizard's Workshop (plan, 2026-12-11; nothing built)
+# Crafting: the Wizard's Workshop (plan v2, 2026-12-11; nothing built)
 
-Owner 2026-12-11: "let's plan crafting in detail, ideally fitting into the game in a way that we'd enjoy doing so. it doesn't have to be
-part of the story, but it should be sth that naturally (not forcefully) gets unlocked upon finishing chapter 2."
+**v2, after the owner's first read (2026-12-11):** "ignore gift cubes. throw cubes sound cool, not sure what you mean by picture world
+blocks to build with at home. not sure about those tricky toys, because that could be quite difficult to manage in other worlds. looking
+at cauldron too, it could get really tricky because it could help us cheat our way in the rest of the game. while I like cauldron idea, we
+need to be very careful. you need to plan better also what can be crafted."
 
-Builds on: `STORY.md` chapter 3 ("**His workshop:** he teaches you to make things yourself, like Capture Cubes (he made the first ones,
-after all)"), `ROADMAP.md` chapter 3 ("Simple crafting", the owner's **Mixing** idea of 2026-10-28: "a magic or chemistry workshop where
-mixing two or three things leads to something cool and fun (a colour change, a bounce, a glow, a tiny creature friend...)", not a
-size-changing potion world), the backlog ("simple crafting: logs -> planks, stone -> stone bricks, gold -> Capture Cubes", "bouncy and fast
-blocks you place", "a buddy that follows you"), and `plans/chapter3-world.md` section 9 ("the Wizard's workshop at Inkpot Camp: cleared
-patches leave paint drops (never star-shaped); paint + blocks make Capture Cubes, Wobbleland's coloured blocks to build with at home, later
-potions; `wizardtower.js` `mixPaint` is a start"). Open questions are marked **(Q n)** and listed in section 11.
+So this version starts from **one rule** (section 1), checks **every idea against every kind of challenge in the game** (sections 2 and
+3), and only then lists what can be made (sections 4-7). Gift Cubes, the toys and every potion that changes how you move or fight are out.
 
-## 1. The idea in one paragraph
+Builds on: `STORY.md` chapter 3 ("**His workshop:** he teaches you to make things yourself, like Capture Cubes"), `ROADMAP.md` chapter 3
+(simple crafting; the owner's **Mixing** idea of 2026-10-28), the backlog ("gold -> Capture Cubes", "bouncy blocks you place") and
+`plans/chapter3-world.md` section 9 (the workshop at Inkpot Camp, paint drops from cleared patches, `wizardtower.js` `mixPaint`). Open
+questions are marked **(Q n)** and listed in section 11.
 
-After the Wizard comes out of his tower he has a little **workshop at Inkpot Camp**: a workbench and a cauldron over the campfire. The
-first time you pop a scribble patch, **paint drops** splash out; the Wizard asks you to bring them over and shows you how he made the very
-first Capture Cube. From then on you collect a few **things** while you play (paint drops in Wobbleland, gold nuggets and gems at home, one
-**souvenir** from each Picture World you won), and make two kinds of things with them:
+## 1. The rule: crafting never helps you past a challenge
 
-- **At the workbench, things that last:** Capture Cubes, a Gift Cube to wrap a present for a friend, special blocks to build with at home
-  (bouncy, mirror, foam and hedge blocks from the Picture Worlds), and **souvenir toys** that bring a Picture World's trick home (a
-  bubble wand, a pencil that draws bridges, a kite).
-- **At the cauldron, potions that do something fun for a few minutes:** jump higher, float down like a feather, glow in the dark, leave a
-  rainbow trail, call creatures of one type, have your lead creature walk beside you. **The colour you mix decides what it does** (the
-  tower's paint mixing, which every ally already learned on floor 3), and **stirring is a small skill**: pour at the sparkle for a perfect
-  potion that lasts twice as long. It never fails.
+A crafted thing may only touch three things:
 
-No menus to grind, no timers, nothing taken away. Making a thing takes a few seconds; finding the recipes is the fun.
+1. **Collecting creatures in the open world** (finding and catching wild creatures: the Book),
+2. **Building at home** (in the main world, where you can already build anything),
+3. **Making things yourself** (the workshop itself is the fun).
 
-## 2. How it unlocks (naturally, after chapter 2)
+It may **never**:
 
-The game already has the right moment: chapter 2 ends with "Something scribbly is still out there... I will need your help again", and
-the **Paper Door** to Wobbleland opens only for the Wizard's Ally. Wobbleland is where the Wizard now lives (Inkpot Camp), so the workshop
-is simply there, and its first ingredient (paint) only exists there.
+- change how you or your creature **moves, jumps, flies, swims, sees or reaches** (that is what every skill place, Picture World and
+  Wobbleland ability place tests);
+- change a **battle's numbers** or a **scribble fight** (no heals, no boosts, no extra moves);
+- work **inside a challenge**: a Picture World, the Swirl, a gym's box, the Champion's Tower, the Wizard's Tower, Wobbleland's ability
+  places, the Practice Book or a scribble ring;
+- **make a reward that something else gives**: badges, stars, keys, gems (a Treasure home needs 15 *mined* gems), mission blocks (Star
+  Block, Rainbow Brick, Giant Trophy: only from Champion missions), creatures from conditions (night, golden hour, homes, friends,
+  perches, Picture Worlds, Wobbleland).
 
-1. **Before you are the Ally:** nothing. No button, no tab, no hint (the paint drops cannot exist yet: Wobbleland is closed).
-2. **First visit to Inkpot Camp:** a workbench and a cauldron stand by the Camp, covered with a cloth (a model, no blocks). Tapping it: the
-   Wizard says "My workshop! It's a mess. Bring me some colour and I'll show you." One line, nothing else.
-3. **First patch cleared** (or the first scribble bug popped): it splashes **paint drops** of its colour (a little burst that flies into
-   you, a 🎨 chip counts up). The guide arrow's next stop is the Wizard (only once).
-4. **The lesson (about 30 s):** the cloth comes off. The Wizard: "Watch. Gold for the shell, paint for the magic." He hands you 1 gold
-   nugget (so nobody is stuck), you put the gold and the paint on the board, a **Capture Cube** pops out, "+3 Capture Cubes". The workshop
-   is open; the Book gets its **🧪 Workshop** tab; gold ore now also drops a nugget.
-5. **Then the cauldron, a little later:** the first time you hold paint drops of **two** colours, the Wizard calls you over again ("Two
-   colours! Let's mix."), you drop them in, stir, pour: your first potion (whatever colour you made). From here on everything is found by
-   trying.
-6. **At home:** after your first potion the Wizard says "Got a fireplace at home? Hang a pot over it." Any **Fireplace** you placed in
-   the main world (T22) now has a cauldron over it (a model, drawn only for you; the block stays a Fireplace). The workbench travels with
-   you: it is a panel you open anywhere, once you know it. **(Q 1)**
+Every candidate below is checked against this rule before it is planned, and the spec gets a `nocheat` part that tries each crafted thing
+in each kind of challenge (section 9).
 
-Old saves: an Ally who has already cleared patches gets the lesson on their next visit to the Camp (the paint they "would have had" is
-not given back: they start with the lesson's paint). Players who are not yet Allies see nothing different.
+## 2. Where the challenges are (what a crafted thing could break)
 
-## 3. The things you collect (the Pouch)
-
-A small pouch of **things** (save field `craft.pouch`, counts per thing; shown in the Workshop tab and as a 🎒 line on the workbench).
-Kept small on purpose: a child can name them all. Everything is found in play that already exists; nothing new to grind.
-
-| Thing | Where it comes from | Why there |
+| Challenge | What it tests | What would break it |
 | --- | --- | --- |
-| 🔴 🟡 🔵 **Paint drops** (red, yellow, blue) | Wobbleland: a cleared patch splashes 5 of its colour the first time; each scribble bug popped 1; the bugs come back round cleared patches once a game day **(Q 2)**; later, the Scribble's leaks into our world | Chapter 3's colour: you are taking colour back from the Scribble. Only the three primaries; every other colour is mixed (the tower's rule) |
-| 🪙 **Gold nugget** | Breaking natural gold ore (always 1; the old 35 % cube chance stays) | The backlog's "gold -> Capture Cubes" |
-| 💎 **Gems** | The Sunstone / Ruby / Sapphire you already mined (`blockCounts`): using one at the workbench uses that block | They are already limited; no second counter |
-| ❄️ **Snowball** | Breaking natural snow (1 in 3) | One cold thing for the cold potions |
-| 🌸 **Petals** | Breaking natural flower bushes (1 in 2) | One soft thing for the gentle potions |
-| 🎁 **Souvenirs** (one kind per Picture World) | Winning a round of that world's skill game **just for fun** after its star (1), its Boss rematch (3) | The reason to go back to chapter 2's worlds once chapter 2 is over, without changing them |
+| Gyms, the Tower, rematches | battles; some gyms' climbs (Cloud, Saucer), sneaking (Dojo), parkour (Course) | battle boosts, movement, placing blocks in a gym (already refused: `protect`) |
+| Picture Worlds (13) | aim, timing, dexterity per world; the owner's "naive kid must fail" bots | movement, extra light, anything placed or carried in (they are locked keeps) |
+| The Wizard's Tower | painting puzzles; the hardest battle | battle boosts, paint for free |
+| Wobbleland: ability places, journeys, the Practice Book | one ability with skill each; no shortcut ("fliers stop at the cloud ceiling", "nobody builds") | movement, light in Glowcap Caves (darkness is its twist), anything that does an ability's job |
+| Scribble fights | dodging, timing, kinds | heals, boosts, light (the `Dark` rule) |
+| Collecting | finding creatures (biomes, conditions, rare ones) | making rare or conditioned creatures common |
+| Homes | building rooms; 15 mined gems for a Treasure home | making gems |
+| Missions | building, finding treasure, rare blocks as rewards | making mission blocks |
 
-Souvenirs (one per world, never star-shaped; the owner's rule that only the Wizard's star is a star):
+## 3. Every idea, checked
 
-| World | Souvenir |
+| Idea | Verdict | Why |
+| --- | --- | --- |
+| Capture Cubes (gold + paint) | **in** | the story's lesson; cubes are plentiful, so it changes nothing (Q 4) |
+| **Throw Cube** | **in** | the owner liked it; it only changes how a wild battle *starts*, and only in the open world (section 5) |
+| **Treats** from the cauldron (call a common creature) | **in, with limits** | collecting only; conditioned and rare creatures never come to a treat (section 6) |
+| **Home blocks** from the Picture Worlds | **in, main world only** | you can already build a pillar to anywhere in the main world, and every gym and the Tower refuse placed blocks (section 7) |
+| Gift Cube | out | the owner (2026-12-11) |
+| Toys (bubble wand, pencil, kite, lantern) | out | the owner: hard to manage in other worlds; each would be a shortcut somewhere |
+| Bouncy / feather / zoom potions | out | movement: they would climb Fizz Ledges, the Drip Tower, sky gyms |
+| Glow potion | out | Glowcap Caves' darkness and the `Dark` fight rule are challenges |
+| Heal / boost potions | out | battle numbers (and a duel `VERSION` bump) |
+| A "buddy" potion (your lead creature walks beside you) | **maybe, later** | looks only; but it is better as a plain feature than a potion (Q 7) |
+| Crafted gems | out | a Treasure home needs mined gems |
+| Crafted mission blocks | out | missions' rewards |
+| Crafted Wobbleland coloured blocks | out | they are a shader look, not blocks; a new block needs an id and **all 256 are taken** |
+| Creature statues / a trophy shelf at home | **idea for later** | looks only, but needs a new "objects at home" system (Q 8) |
+
+## 4. The workshop and how it unlocks
+
+**Where:** the Wizard's workbench and a cauldron over the campfire at **Inkpot Camp** (Wobbleland), the place the Wizard lives now.
+Both are models (no block ids). After the lesson the workbench is also a panel you can open anywhere outside a challenge (pause screen,
+More, 🧪 Workshop); the cauldron only at the Camp **(Q 1)**.
+
+**Unlock, naturally after chapter 2** (Wobbleland exists only for the Wizard's Ally, and so does its paint):
+
+1. Before you are the Ally: nothing, no button, no tab.
+2. First visit to the Camp: the bench and the cauldron stand under a cloth. Tap: "My workshop! It's a mess. Bring me some colour."
+3. Your first cleared scribble patch splashes **paint drops** of its colour (a little burst flies into you; a 🎨 chip counts up).
+4. **The lesson** (about 30 s): the cloth comes off, the Wizard gives you one gold nugget so nobody is stuck, you lay gold and paint on
+   the board, **3 Capture Cubes** pop out. The 🧪 Workshop tab appears in the Book; from now on gold ore also drops a nugget.
+5. The first time you have paint of two colours, he calls you to the cauldron ("Two colours! Let's mix.") and you make your first treat.
+
+Old saves: an Ally who already cleared patches gets the lesson on their next visit to the Camp.
+
+**The workbench board:** the tower's 3 x 3 canvas, with the same taps (tap a thing in your pouch, tap a square). The shape is the
+recipe: things laid out roughly the shape of what you make (a cube = gold round a drop of paint). Known recipes show faintly to copy;
+**Make again** (and x5) after the first time. A right shape you were never told still works and its page pops into the Book.
+
+**The things you collect (the pouch, save field `craft.pouch`)**, kept small:
+
+| Thing | Where from |
 | --- | --- |
-| Giant House | a crumb (the crumbs already there) |
-| Pirate Seas | a gold coin |
-| Atlantis | a glow scale |
-| Race Track | a rubber tyre |
-| Ball Stadium | a lace |
-| Funfair | candyfloss |
-| Surprise Party | a ribbon |
-| Sketchbook | pencil shavings |
-| Castle | a horseshoe |
-| Portal House | a swirl spark |
-| Bubble Well | a bar of soap |
-| Cube Planets | stardust |
-| Mirror Palace | a mirror shard |
+| 🔴 🟡 🔵 **Paint drops** (only the three primaries; the rest are mixed) | a cleared patch splashes 5 of its colour the first time; a popped scribble bug 1; the bugs come back round cleared patches once a game day **(Q 2)** |
+| 🪙 **Gold nugget** | breaking natural gold ore (always 1; its old 35 % Capture Cube chance stays) |
+| 🎁 **Souvenirs** (one kind per Picture World: a horseshoe, a mirror shard, a bar of soap...) | winning a round of that world's game **for fun** after its star (1), or its Boss rematch (3) **(Q 3)**; used only for that world's home block |
 
-**For fun stays "nothing saved" inside the world** (no key, bow, light, gate change): the souvenir goes to the pouch, nothing else.
-This is a small change to the owner's "for fun saves nothing new" rule of 2026-10-28, so it is **(Q 3)**.
+## 5. The Throw Cube
 
-## 4. The workbench (things that last)
+**What:** a Capture Cube you throw at a wild creature **in the world**, before any battle. Today you start a wild battle by walking into
+a creature or pressing E next to it; several kinds make that their little game (a Ninja creature blinks away if you rush it, a Parkour one
+hops away, a Racer dashes, a Portal one pops off, a Tiny one peeks and hides). A Throw Cube is a second way in, and **an aim skill**.
 
-**How it plays:** the board is the Wizard's 3 x 3 drawing grid, the same look and taps as the tower's canvas (tap a thing in the pouch,
-tap a square). **The shape is the recipe:** the things laid out roughly look like what you make (a cube is a ring of gold round a drop of
-paint; a kite is a diamond of petals). A recipe you know shows as a faint drawing on the board to copy; once made, a **Make again** button
-does it in one tap (and "x5"). A shape nobody told you about still works if it is right: the board glows when the shape matches a recipe,
-and a new recipe page pops into the Book ("You found: Bounce Block!"). Wrong shapes simply do nothing (the board stays as it is).
+**How it plays:**
+- Hold a Throw Cube in the hotbar's last slot (the Throw Cube icon, `x n`). The big button says **Throw!** while a wild creature is within
+  `THROW.reach` (about 12 blocks) and in front of you.
+- Hold and let go, like the Pirate Seas' cannons and the Ball Stadium's kicks: the longer you hold, the further it flies; it flies in a
+  real arc from your hand, the way you look (white dots show the arc while you hold, only for the first few throws **(Q 5)**).
+- **Hit** (the cube touches the creature's body): the cube bursts open round it, the battle starts, and **the creature is too surprised
+  to run, and you move first in round 1** (the Shadow Dojo's sneak attack rule, `surprise: true`, already in battle.js). Nothing else in
+  the battle changes: the catch chance is the usual one.
+- **Miss:** the cube bounces and rolls; it is not lost (walk over it to pick it up, or it pops back into your hand after 3 s). Creatures
+  that notice things (the gaits above) react to a miss as if you had rushed them, so a careless throw scares a shy one off.
+- Moving creatures are the hard part: a wanderer walks on while the cube flies, a Racer dashes, a hopper hops. Easy to understand
+  (aim, throw), hard to master (leading a moving target from far away).
 
-**What you can make (first set, ids append-only):**
+**Where:** anywhere with wild creatures in the open: the main world, the Dream, the Swirl's open decks and Wobbleland's open land. **Never**
+in a gym box, at people (trainers, leaders, Bosses, crews, the Wizard: the button never says Throw! at them), in a scribble ring, or at a
+creature that belongs to a game (Orbikits, Glowfish, Gloomies, scribble bugs, Camp friends).
+A disguised Camo creature hit by a Throw Cube is revealed and surprised (a reward for spotting it).
 
-| Makes | Needs (shape) | Notes |
+**Made from:** 1 gold nugget + 1 paint drop -> 2 Throw Cubes (a plain cube is 1 gold + 1 paint -> 3, so a throw costs a little more).
+
+**Cheat check:** it gives no new creature (only those already there), no battle number, no movement; it trades one small skill (walking
+up slowly) for another (aiming). The surprise only gives the first move in a *wild* battle.
+
+## 6. The cauldron: Treats
+
+The owner likes the cauldron but it must not help cheat. So the cauldron makes **one kind of thing: Treats** that call a wild creature to
+you. It never makes anything for you or your team.
+
+**The one rule a child already knows:** the cauldron's colour is the mix of the paint drops you put in, exactly the tower's floor-3
+mixing (`mixPaint`: red + yellow = orange, yellow + blue = green, red + blue = purple, all three = brown). **The treat's colour decides
+which creatures like it.**
+
+**Making one (about 10 s):** tap up to three paint drops in; each plops in and the brew changes colour at once. **Stir** in circles (stick,
+mouse or finger); the bubbles climb from dull to bright. **Pour!** any time after one full swirl gives the treat; **pour when the bubbles
+sparkle gold** and it is a **perfect treat** (below). Never fails. Bots prove it: mashing Pour or stirring wildly is perfect under 10 % of
+the time, a steady stirrer who pours at the sparkle always, at 60 and 20 fps; Easy / Hard widen or narrow the sparkle (`kindHelp` /
+`Difficulty`).
+
+**Using one:** in the main world, put it down (the big button: **Put treat**) where you stand: a little bowl, a model, never a block. Within
+about 30 s a wild creature that likes that colour comes from the edge of view, sniffs, and eats it (then it is a normal wild creature:
+battle it, catch it, throw a cube at it, or leave it). One treat down at a time; walking 30 blocks away takes it back into your pouch.
+
+**Who comes (the limits):**
+- only a creature that **already spawns at that spot** by the normal biome tables (`SPAWNS[biome]`), at its normal level;
+- **never** one with a condition (night, dawn / dusk golden hour, evening, a friend near, perches, homes, nooks), a Picture World or
+  Wobbleland creature, a "big evolved form after you got further" (`wildafter`), or the legendary;
+- only in the main world (not in the Dream, the Swirl, a Picture World or Wobbleland), outside every gym box and the Tower;
+- **colour -> types:** each main-world type likes exactly one of the seven colours (a data table `TREAT_TYPES`, chosen by the type's own
+  colour: red likes Fire, blue likes Water and Ice, green likes Grass and Bug, and so on); if no type of that colour spawns here: "Nobody
+  here likes purple", and the treat stays in your pouch.
+- **A perfect treat** brings, if it can, a creature of that colour **you have not caught yet** (the Book's Caught list); otherwise any.
+
+**Cheat check:** it never makes a rare or conditioned creature common, never works where a challenge is, and the creature it calls is an
+ordinary wild one at its ordinary level. What it changes on purpose: filling the Book's common creatures is quicker for a child who is
+missing one type **(Q 6)**.
+
+**The Book:** the Workshop tab shows the seven colour swatches; tap one to see the types that like it (with the type chips the Book already
+has), and a ✓ on each type whose common creatures you have all caught.
+
+## 7. Home blocks from the Picture Worlds
+
+**What it means:** each Picture World has blocks you only see there, like the Mirror Palace's mirror glass, the Castle's hedge, the
+Funfair's trampoline, the Bubble Well's foam and Cube Planets' star grass. Today you cannot build with them; you can only look. The
+workbench lets you make **a few of that world's blocks** from its souvenir and paint, and **place them in the main world**, where you
+already build: your home, your own castle with a hedge maze, a mirror room, a trampoline park.
+
+| Block | Made from | At home |
 | --- | --- | --- |
-| **3 Capture Cubes** | 1 gold + 1 paint drop of any colour | The lesson. Cubes are plentiful by now, so this is the story's gift more than a need **(Q 4)** |
-| **Gift Cube** | 1 gold + 1 red + 1 ribbon (Surprise souvenir) | Wraps a creature, cubes or blocks as a **present** for a friend (wave 17's parcels); the friend unwraps it with the Surprise creatures' gift-box pop |
-| **Throw Cube** | 2 gold + 1 blue + 1 swirl spark | Throw it at a wild creature in the world (aim, like the Castle's throws): a hit starts the battle and the creature is too surprised to run (Ninja's blink, Parkour's hop-away). A miss bounces back to you. "Catching live" from `plans/chapter3.md` **(Q 5)** |
-| **Bounce Block** x4 | 2 slime-green (yellow + blue) + 1 rubber tyre | The Dream's block (87), jump on it to launch; the backlog's "bouncy blocks" |
-| **Trampoline** x2 | 2 candyfloss + 1 red | The Funfair's (hold Jump to bounce higher) |
-| **Mirror Pane** x4 | 1 mirror shard + 1 yellow | The Mirror Palace's glass; light bounces off it |
-| **Foam** x8 | 1 bar of soap + 1 blue | The Bubble Well's foam |
-| **Star Grass** x8 | 1 stardust + 1 yellow + 1 blue | Cube Planets' grass |
-| **Hedge** x8 | 1 horseshoe + 2 yellow + 2 blue | The Castle's hedge, for your own maze |
-| **Picture wools** x8 | 1 souvenir + 1 paint | Each Picture World's wool colour (they already exist as blocks) |
-| **Bubble Wand** (a toy) | 1 soap + 2 blue + 1 gold | Blow a bubble anywhere at home and ride it up, the Bubble Well's rule (one dip in water = one bubble) |
-| **Doodle Pencil** (a toy) | 2 pencil shavings + 1 gold | Draw a bridge over a gap at home, the Sketchbook's Draw! (limited ink, the line fades after a minute: never an edit) |
-| **Kite** (a toy) | 4 petals + 1 lace | Jump off a high place and glide down slowly (the backlog's Glider), holding the kite |
-| **Glow Lantern** (a toy) | 1 glow scale + 1 Sunstone | Carried, it lights round you like a glowing creature (caves, night) |
+| Hedge x8 | 1 horseshoe + 2 green | a leafy wall: build your own maze |
+| Mirror Pane x4 | 1 mirror shard + 1 yellow | a shiny glass block (only a look; it bounces light only in the Gallery's game) |
+| Foam x8 | 1 bar of soap + 1 blue | a soft white block |
+| Star Grass x8 | 1 stardust + 1 green | a starry grass block |
+| Trampoline x2 | 1 candyfloss + 1 red | hold Jump to bounce higher |
+| Bounce Block x4 | 1 swirl spark + 1 green | jump on it to launch (the Dream's block) |
+| that world's wool x8 (13 colours) | 1 souvenir + 1 paint | the Picture Worlds' wool colours |
 
-**Blocks made here are `limited`** (the T20 rule: `game.blockCounts`, shown x n in the Blocks panel, `getMore: 'Make more in the
-Workshop!'`) **(Q 6)**. **Toys** are kept in a toy row on the workbench (one each, never used up), and you hold one in the hotbar's last slot like
-a block; each toy is an object with `use(p)` and `allowed(place)`.
+They are `limited` blocks (the T20 rule: a count, `x n` in the Blocks panel, "Make more in the Workshop!"), **placeable only in the main
+world** (`editAllowed` already refuses every edit in the Picture Worlds, the Swirl, Wobbleland, every gym and the Tower).
 
-**No new block ids:** the world stores blocks as one byte and all 256 ids are taken (CLAUDE.md "Ids are used up"). Every block the
-workshop makes already exists; the only work is checking each one behaves outside its own world (the Bounce Block launches anywhere,
-the Mirror Pane is only a look outside the Gallery, the Trampoline's bounce is in `Player`), and adding it to `PLACEABLE` as limited.
-Wobbleland's "wonky coloured blocks" (chapter3-world.md) are a shader look, not blocks, so they cannot be taken home without a new id;
-they are left out. A two-byte world would free hundreds of ids but is its own big task, not part of this plan.
+**Cheat check:** the only ones that move you are the Trampoline and the Bounce Block. In the main world a child can already build a pillar
+of dirt to any height (sky gyms are *meant* to be reached by a pillar on their pad), and every gym box refuses placed blocks, so they
+add fun, not a shortcut. Each block must be checked to behave the same outside its own world (the spec places each and tests it).
 
-## 5. The cauldron (mixing potions)
+**No new block ids:** the world stores one byte per block and all 256 ids are taken, so the workshop makes only blocks that exist. (A
+two-byte world would free more, but it is a big task of its own.)
 
-**The one rule a child already knows:** the cauldron's colour is the mix of the paint drops you put in, **exactly the tower's floor-3
-mixing** (`wizardtower.js` `mixPaint`: red + yellow = orange, yellow + blue = green, red + blue = purple, all three = brown). **The
-colour decides what the potion does.** An extra thing (a snowball, petals, a souvenir) gives that colour a twist. So "what does green
-do?" is found by trying, and the Book's page for green shows it with a ? for the twists you have not found.
+## 8. What does not change
 
-**How it plays (about 10 s):**
+No `WORLD_VERSION` bump (the bench, cauldron and treat bowls are models), no duel `VERSION` bump (no battle items), no change inside any
+challenge. Before the Wizard's Ally nothing is different. Capture Cubes from gold ore, chests and battles work as before.
 
-1. **Drop things in:** tap a paint drop in the pouch (up to three drops) and at most one extra thing; each one flies in with a plop and
-   the brew changes colour at once (you SEE the mix, like on the canvas).
-2. **Stir:** drag in circles (the stick in circles, or the mouse / finger round the pot). The brew starts to swirl and bubble; the bubbles
-   climb from dull to bright.
-3. **Pour!** (the big button): any time after the first full swirl you get the potion. **Pour when the bubbles sparkle gold** (a short
-   moment that comes round as you keep stirring, a little shorter for the potions with an extra thing) and it is a **perfect potion**: it
-   glows, and it lasts twice as long. Pouring at any other moment still gives the potion. Stirring wildly makes the sparkle come round too
-   fast to catch; a steady stir is the trick. **Easy to understand** (stir, pour), **hard to master** (the perfect pour).
-
-Rules from the house style: a miss is never a fail (the potion still comes), the timing is one closed form of the stir's own clock
-(1/120 s sub-steps, the same at 60 and 20 fps), Easy / Normal / Hard widen or narrow the sparkle through `kindHelp` / `Difficulty`, and
-bots prove it: **pouring at random or mashing Pour is perfect under 10 % of the time; a steady stirrer who pours at the sparkle always**.
-
-**The potions (first set; every mix makes something):**
-
-| Colour | Potion | What it does (3 minutes, 6 if perfect) | With an extra thing |
-| --- | --- | --- | --- |
-| 🔴 red | **Zoom Juice** | You walk and run x1.3 | + tyre: x1.5 on paths and sand only (Racer!) |
-| 🟡 yellow | **Glow Tonic** | Light round you like a glowing creature (caves, night) | + glow scale: twice as far |
-| 🔵 blue | **Bubble Burp** | Every jump blows a little bubble (just for fun; friends see them) | + soap: a bubble you can stand on for 2 s once a jump |
-| 🟠 orange | **Bouncy Brew** | Jumps go 1.6x as high (the Dream's feel) | + candyfloss: a bounce on landing, like a trampoline |
-| 🟢 green | **Buddy Brew** | Your lead creature walks (swims, flies) beside you, sits when you stop, tap to pet (the backlog's buddy) | + petals: it brings you a flower now and then |
-| 🟣 purple | **Feather Fizz** | You float down slowly from any height | + stardust: in water you float up like a cork |
-| 🟤 brown (all three) | **Call Soup** | Wild creatures of one type come more often (the type of the extra thing's world; plain = the commonest type round you); the Book's "where to find" made easy | + any souvenir: that world's type, in the main world too, for the Book |
-| a twist that does not fit | **Hiccup Fizz** | You hiccup and hop now and then for a minute (silly, harmless, never in a skill place) | |
-
-**Where potions work:** the main world, the Dream and Wobbleland's open land. **Never** in a Picture World, a gym's box, the Practice
-Book or a Wobbleland ability place (a box in `world.needPlaces`), a battle or a scribble fight: there the potion pauses (its time stands
-still) and a small 🧪 chip says "Paused here". This keeps the owner's rule: **the obvious shortcut never beats a skill challenge** (a
-Bouncy Brew must never climb a Picture World or the Drip Tower). Only one potion at a time; a new one replaces the old. The time left is
-saved, so a reload keeps it.
-
-**Not in the first set on purpose:** battle potions (a heal or a boost in a battle would be the monster-game "items" the owner wants us
-to avoid copying, and would need a duel `VERSION` bump), a colour change of your creature (the owner said "no more custom design
-features"), size changes (dropped by the owner). **(Q 7)**
-
-## 6. The Workshop tab in the Book
-
-A fourth tab, **🧪 Workshop**, after ⭐ Stars (only once the lesson is done):
-
-- the pouch (what you have, and one line on where each thing comes from: "Pop scribble bugs", "Break gold ore", "Win the Bubble Well's
-  games for fun");
-- the workbench recipes as drawings (found ones in colour with their shape; unfound ones as grey silhouettes of what they make, with
-  the Wizard's one-line hint, e.g. "Something bouncy... a tyre might help");
-- the cauldron's seven colours as round swatches: found potions with their name and what they do, unfound ones as "?".
-
-Counts like the Book's other tabs ("Recipes 6 / 14", "Potions 3 / 8"), so a child can see there is more to find.
-
-## 7. Playing together
-
-- **Presents:** the Gift Cube wraps a creature, cubes, blocks or a potion for a friend (one `addParcel` per kind; wave 17's save rules
-  already make sure nothing is lost or doubled).
-- **Seen by friends:** your potion's look (bubbles, glow, a buddy walking beside you, a rainbow of bubbles) goes in play together's
-  `state` as one small number; nothing else.
-- **Later, a cauldron for two:** both stir one pot (each their own circles); a pour at the sparkle by both makes **two** perfect potions,
-  one each. Not in the first build.
-- The workshop, pouch and potions are each player's own; a visiting friend uses their own pouch at your fireplace.
-
-## 8. What it does not change
-
-- No new block ids, no `WORLD_VERSION` bump (no world block changes; the cauldron and workbench are models; toys draw with meshes or
-  `setLive`), no duel `VERSION` bump (no battle items).
-- Chapter 2's worlds stay locked and unchanged; only "for fun" rounds and rematches also hand out a souvenir **(Q 3)**.
-- Nothing appears before the Wizard's Ally; Normal is bit for bit the old game for everyone else.
-- Capture Cubes from gold ore, chests and battles work as before.
-
-## 9. How to build it (for the builder)
-
-Object-oriented, one registry per idea (the house style: a new thing = one entry, nothing else knows it):
+## 9. How to build it
 
 | File | What |
 | --- | --- |
-| `src/craftcore.js` | Pure, Node-runnable: `THINGS` (append-only ids: `paint_r`, `paint_y`, `paint_b`, `gold`, `snow`, `petal`, souvenirs `sv_<world>`; gems point at `blockCounts`), `addThing`, `Pouch` (`add` / `take` / `has` / `clean`), `RECIPES` / `addRecipe({ id, station: 'bench', shape, makes })` (append-only ids), `matchShape(board)` (a shape match allows moving it on the board), `loadCraft` / `cleanCraft` (save field **`craft`** = `{ pouch, known: [recipe ids], potions: [colours found], brew: { id, left, perfect }, lesson }`) |
-| `src/brews.js` | Pure: `Brew` (base class: `start(game)`, `stop(game)`, `tick(dt)`, `allowed(place)`, `look`), `BREWS` by colour + twists (`addBrew`), `brewColour(drops)` = `mixPaint`, `Stir` (the stir's clock, the swirl, `sparkleAt(t)`, `pour(t)` -> `{ perfect }`, 1/120 s sub-steps, `kindHelp` / `Difficulty` levers) |
-| `src/toys.js` | `Toy` (base: `use(p)`, `allowed(place)`), `TOYS` (`addToy`): the Bubble Wand reuses `bubbles.js` `BubbleField`, the Doodle Pencil `tracing.js` `drawStep` with `setLive`, the Kite `Player`'s fall cap, the Lantern `caveLight.uLantern` |
-| `src/workshop.js` | `createWorkshop(game, { save })` -> `game.workshop`: the `#workshop` panel (the 3 x 3 board, the pouch, Make again; the cauldron view: drops, stir, Pour!), the lesson, the drops' pop and chip, Book tab hook |
-| wobblelive.js `Workshop` piece | The Camp's bench and cauldron models, the cloth, the Wizard's lines; `offer(p)` = "Workshop!" by the bench |
-| homeui.js / gymLive hook | A cauldron model over each of your Fireplaces in the main world; `near` / `use` opens the cauldron view |
-| Hooks | `breakBlock` (gold, snow, petals; the same spot as the Restaurant's `broke`), `scribble.js` `onWin` and wobblelive.js bug pop (paint), `ForFun` / Boss rematch win (souvenirs), `Player` (`jumpK`, `fallK`, `speedK` already exists), `creatures.env` (Call Soup), `book.js` `BOOK_TABS`, swapcore.js `addParcel` |
+| `src/craftcore.js` | Pure: `THINGS` (append-only ids), `Pouch`, `RECIPES` / `addRecipe({ id, station, shape, makes })` (append-only), `matchShape(board)`, `loadCraft` / `cleanCraft`; save field **`craft`** = `{ pouch, known, lesson }` |
+| `src/treats.js` | Pure: `TREAT_TYPES` (colour -> types), `treatColour(drops)` = `mixPaint`, `Stir` (the stir's clock, `sparkleAt`, `pour` -> `{ perfect }`, 1/120 s sub-steps), `treatCandidates(world, pos, colour, caught, perfect)` (only unconditioned `SPAWNS` entries of that biome; never `wildafter`, never legendary) |
+| `src/throwcube.js` | Pure: `THROW` (reach, hold -> speed, gravity, body radius), `throwArc`, `hitOf(arc, creatures)`; `canThrowAt(game, wild)` (the "never" list of section 5 as data) |
+| `src/workshop.js` | `createWorkshop(game, { save })` -> `game.workshop`: the `#workshop` panel (board, pouch, Make again; the cauldron view), the lesson, the paint chip, the Book's 🧪 tab |
+| wobblelive.js `Workshop` piece | the Camp's bench, cauldron, cloth, the Wizard's lines |
+| Hooks | `breakBlock` (gold), `scribble.js` `onWin` and the bug pop (paint), `ForFun` / Boss rematch wins (souvenirs), creatures.js (a treat's caller; a thrown cube's hit -> `startBattle({ surprise: true })`), blocks.js `PLACEABLE` (the limited home blocks) |
 
-**Where potions pause:** one function `brewAllowed(game)` = not in a battle / scribble fight, `world.realm?.parent` empty (not a Picture
-World), not inside a gym box, not in `world.needPlaces` or the Practice Book (`inBook`). Each `Brew` can narrow it (`allowed`).
+**Tests:** spec `workshop`: `rules` (Node: shapes, pouch, save cleaning, `tests/stirbots.mjs`, `tests/throwbots.mjs`: a kid throwing
+straight at a moving creature from far misses most, leading it hits; 60 / 20 fps), `unlock` (a non-Ally sees nothing; the cloth, the drops,
+the lesson with real keys), `bench`, `treats` (only unconditioned creatures come; a perfect treat brings an uncaught one; refused in every
+place but the main world), `throw` (real keys and the iPad: hit, miss, a surprised first move; never at people or game creatures),
+`blocks` (each home block placed and working in the main world, refused elsewhere), **`nocheat`** (every crafted thing tried in a Picture
+World, the Swirl, a gym box, the Tower, the Wizard's Tower, a Wobbleland ability place, the Practice Book, a scribble ring: nothing
+happens), `old`, `ipad`.
 
-**Tests:** spec `workshop` with parts `rules` (Node: shapes, pouch, save cleaning, the stir clock at 60 / 20 fps, `tests/stirbots.mjs`:
-random / mash / fast stir under 10 % perfect, steady always), `unlock` (a non-Ally sees nothing; an Ally: the cloth, the first patch's
-drops, the lesson with real keys, the tab), `bench` (every recipe from its shape, Make again, limited blocks placed, a reload), `brews`
-(every potion's effect, paused in a Picture World / the Drip Tower / a gym, a Bouncy Brew never climbs the Drip Tower or a Fizz Ledge,
-the time saved), `home` (the fireplace cauldron), `toys`, `ipad` (taps on the board, finger circles stir, the round button pours), `pair`
-(a Gift Cube present, a friend sees your bubbles), `old` (an Ally save with patches cleared gets the lesson; a pre-Ally save unchanged).
+## 10. Build order (each one session)
 
-## 10. Build order (each one session; each ends with the spec green, real keys and an iPad run)
+1. **The pouch and the lesson:** `craftcore.js`, paint drops, gold nuggets, the Camp's bench, the lesson, Capture Cubes, the Book tab.
+2. **The Throw Cube** (with its bots and the iPad).
+3. **The cauldron and Treats** (with the stir bots and the `nocheat` part).
+4. **Souvenirs and home blocks.**
 
-1. **Things and the pouch:** `craftcore.js`, the save field, paint drops from patches and bugs, gold / snow / petals, the 🎨 chip, the
-   Book tab (pouch only). Small.
-2. **The workbench and the lesson:** the Camp's covered bench, the Wizard's lesson, the 3 x 3 board, Capture Cubes, Bounce Block,
-   Trampoline, Gift Cube (with its parcel).
-3. **The cauldron:** stir and pour with bots, the seven colours' potions without twists, pausing in skill places, the home fireplace.
-4. **Souvenirs:** one per world from for-fun rounds and rematches (one line in each world's win hook), the twists, the souvenir blocks.
-5. **Toys,** one at a time, Bubble Wand first (it reuses the most), then the Kite, the Lantern, the Doodle Pencil.
-6. **Throw Cube** (needs its own aim and the battle's "surprised" start; reuse the Shadow Dojo's surprise attack).
-7. **For two:** the cauldron for two.
-
-Eggs (a separate thread is planning them) may add a recipe or two here later (say, a cosy nest block); the registries make that one
-entry each.
+Eggs are planned in their own thread; a recipe or two may come from there later (one registry entry each).
 
 ## 11. Questions for the owner
 
-1. **Where is the workbench?** Proposed: the Wizard's bench at Inkpot Camp, then a panel you open anywhere; the cauldron only at the Camp
-   and over your own Fireplaces at home. Or should the workbench also be a place (only the Camp and home)?
-2. **Paint drops after every patch is cleared:** should the scribble bugs come back round cleared patches once a game day (proposed), or
-   should paint come from somewhere new (the Scribble's leaks into our world, when those are built)?
-3. **Souvenirs from chapter 2's worlds:** OK that a for-fun round gives one souvenir (and a Boss rematch three)? It changes "for fun saves
-   nothing new" a little (nothing inside the world changes).
-4. **Capture Cubes:** does your son ever run short? If not, the cube recipe stays only the Wizard's lesson and the special cubes (Gift,
-   Throw) carry the workbench.
-5. **The Throw Cube** (hit a wild creature in the world to start a battle it cannot run from): wanted? It is the first real aim skill in
-   catching.
-6. **Which home blocks matter most** to your son to build with: bouncy ones, the Picture World blocks (mirror, foam, hedge, star grass,
-   the worlds' wools), or something else (they must be blocks that exist already)?
-7. **Battle potions** (a heal or a boost inside a battle): left out on purpose. Keep them out?
-8. **Potion length:** 3 minutes (6 if perfect). Longer, shorter?
-9. **The first set:** 14 workbench recipes and 8 potions. Too many to start with, or about right?
+1. **Workbench anywhere?** Proposed: after the lesson, a panel you open anywhere outside a challenge; the cauldron only at the Camp. Or
+   both only at the Camp?
+2. **Paint once every patch is cleared:** the scribble bugs come back round cleared patches once a game day (proposed), or something else?
+3. **Souvenirs:** OK that a for-fun round of a Picture World gives one souvenir and a Boss rematch three? (Nothing else in the world
+   changes.)
+4. **Capture Cubes:** does your son ever run short? If not, the plain cube is only the lesson.
+5. **Throw Cube's aim dots:** show the arc's white dots only for the first few throws (proposed), always, or never?
+6. **Treats** make the Book's common creatures quicker to find (never rare ones). Is that welcome, or too much help?
+7. **A buddy** (your lead creature walking beside you, looks only): wanted as its own small feature?
+8. **Later idea:** creature statues or a trophy shelf at home (looks only, needs a new "things at home" system). Interested?
