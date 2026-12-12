@@ -17,6 +17,15 @@ export const TOYTOWN = { x0: 224, x1: 303, z0: 0, z1: 86, wall: 3, top: 33, gate
   clock: { x: 262, z: 42, w: 7, top: 44 },
   towers: [[238, 14, 5, 34, 21], [254, 10, 5, 36, 23], [284, 18, 6, 33, 27], [242, 66, 5, 35, 29], [282, 64, 6, 37, 25], [298, 42, 4, 32, 31]] }; // [x, z, w, top, wool]
 export const BIG_KNOT = [{ x0: 251, x1: 303, z0: 221, z1: 303 }, { x0: 210, x1: 250, z0: 255, z1: 303 }];
+// 2026-12-12: the Big Knot's journey (bigknot.js) is dug into its hills: its yards' floors (the rest stays hills; their walls freeze over
+// from ICE_FROM like every closed wall). `nest` = the flattened hilltop where the Scribble waits (33: over the wings' ceiling 26)
+export const KNOT_YARDS = {
+  thorn: { x0: 254, x1: 300, z0: 224, z1: 250, floor: BASE },   // the Thorn Yard (through the Thorn Gate from the castle's foot)
+  ledge: { x0: 268, x1: 300, z0: 279, z1: 302, floor: BASE },   // the Ink Ledge (over the Ink Pit)
+  nestyard: { x0: 214, x1: 249, z0: 286, z1: 302, floor: BASE }, // the Nest Yard (out of the Thorn Gates' tunnel)
+  nest: { x0: 212, x1: 248, z0: 258, z1: 285, floor: 33 },       // the Scribble's Nest
+};
+const knotFloor = (x, z) => { for (const b of Object.values(KNOT_YARDS)) if (x >= b.x0 && x < b.x1 + 1 && z >= b.z0 && z < b.z1 + 1) return b.floor; return null; };
 export const KNOT_PEAK = { x: 276, z: 274, top: 39, r: 46 }; // its hills rise from the cliffs' 30 to the peak; the tangle hangs over it
 export const KNOT_TANGLE = { x: 276.5, y: 52, z: 274.5, r: 13 }; // (wobblelive.js KnotSkyline: seen from the castle, the foot and the meadow)
 export const WOODS = { x0: 0, x1: 35, z0: 224, z1: 303 };
@@ -33,7 +42,7 @@ export function landAt(x, z) {
   return null;
 }
 // the closed lands (nobody gets in until their journey is built): a spot saved there arrives at the Camp (realms.js keepPos)
-export const closedAt = (x, z) => { const l = landAt(x, z); return l === 'knot' || l === 'ridge'; }; // (2026-12-11: Toytown is open: toytown.js)
+export const closedAt = (x, z) => landAt(x, z) === 'ridge'; // (2026-12-11: Toytown is open: toytown.js; 2026-12-12: the Big Knot too, bigknot.js)
 const smooth = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 const bump = (x, z) => 0.5 + 0.25 * Math.sin(x * 0.21 + z * 0.09) * Math.cos(z * 0.19 - x * 0.07) + 0.25 * Math.sin((x + z) * 0.13 + 1.7); // 0..1
 // the ground's height (wobbleland.js heightAt asks this first)
@@ -41,6 +50,7 @@ export function pageHeight(x, z) {
   const l = landAt(x, z);
   if (l === 'toytown') return BASE;
   if (l === 'ridge') return RIDGE.top + Math.round(2 * bump(x, z));
+  if (l === 'knot' && knotFloor(x, z) != null) return knotFloor(x, z);
   if (l === 'knot') return CLIFF_TOP + Math.round((KNOT_PEAK.top - CLIFF_TOP) * Math.max(0, 1 - Math.hypot(x - KNOT_PEAK.x, z - KNOT_PEAK.z) / KNOT_PEAK.r) + 1.5 * bump(x, z));
   if (l === 'woods') { const rise = smooth(1, 16, Math.min(z - WOODS.z0, WOODS.x1 - x)); return BASE + Math.round(7 * rise * (0.35 + 0.65 * bump(x, z))); }
   return null;
@@ -48,7 +58,7 @@ export function pageHeight(x, z) {
 // Wobbly Woods' pines (wobbleland.js draws them with the lake's)
 export const WOOD_PINES = [[6, 236, 7], [18, 248, 6], [8, 262, 7], [26, 270, 6], [5, 286, 6], [20, 292, 7], [30, 240, 5], [14, 278, 6]];
 // The keeps' words when you try to break it (world.keeps).
-export const SOON = { toytown: '🔒 Clockwork Toytown: the Wizard is still drawing it. Coming soon!', knot: '🔒 The Big Knot: the Scribble\'s biggest tangle. Coming soon!' };
+export const SOON = { toytown: '🔒 Clockwork Toytown: the Wizard is still drawing it. Coming soon!', knot: '🧶 The Big Knot: the Scribble\'s own tangle. Nothing can be built here!' };
 
 // The blocks (wobbleland.js wobbleLand, after the page's ground): Toytown's wall, gate and towers, the frozen tops of every closed wall.
 export function pageLand(world, put) {
@@ -77,6 +87,6 @@ export function pageLand(world, put) {
     if (Math.abs(s) < 0.12) { const g = world.ground[x + z * world.W]; if (world.get(x, g, z) === B.GRASS) put(x, g, z, B.DO_INK); }
   }
   (world.keeps ??= []).push(
-    ...BIG_KNOT.map((b, i) => ({ name: `bigknot${i}`, protect: [{ ...b, y0: 0, y1: 47 }], wallText: SOON.knot })));
+    ...BIG_KNOT.map((b, i) => ({ name: `bigknot${i}`, rideIn: true /* 2026-12-12: its journey is open (bigknot.js) */, protect: [{ ...b, y0: 0, y1: 47 }], wallText: SOON.knot })));
   world.pageLands = { toytown: T, knot: BIG_KNOT, tangle: KNOT_TANGLE };
 }

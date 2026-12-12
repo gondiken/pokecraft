@@ -160,6 +160,31 @@ Guesses (owner, please say): the step order Sense, Sprint, Lift, Fly (the plan's
 (a climber on it could glide onto the Vane Isle); the monsters (Sky, Electric, Bubble, Drake) and Whaloft as the Grumble; the isles hang
 in the sky without strings drawn yet; the fight twist (gusts, heavy creatures stand firm) and an ending friend are not built.
 
+**The Big Knot: built 2026-12-12 (first version; `src/bigknot.js`, `src/bigknotrun.js`, `src/bigknotlive.js`, bots
+`tests/bigknotbots.mjs`, spec `bigknot`).** The finale, in the Big Knot's east box (x 251..303, z 221..303), dug down into its thorny
+hills (floors at 10, walls ice from 21 so nobody climbs out, the hills 33+ over the wings' ceiling). One step from each region, in a new
+order, every one through the shared rules:
+0. **The Thorn Gate** in the castle's foot's east edge (x 251..253, z 236..240): a tangle that unravels once the three big knots are
+   free (Scribble Castle 27, Toytown 32, Windy Heights 35). GUESS. Its patches (36, 37) wait for the gate too.
+1. **The Ink Pit (Sense, Windy's):** from the Thorn Yard (patch 36), hidden stones run south over a pit of ink (a hush bridge turned
+   south). The ink pulls fliers down, the pit's walls are ice (no wall-crawling round it).
+2. **The Thorn Gates (Rewind, Toytown's):** from the Ink Ledge a tunnel west whose gates topple shut as you come.
+3. **Up to the Nest (Climb or Zap, the castle's):** a stone crag and a fan in the Nest Yard up to the flattened hilltop at 33.
+4. **The Scribble's Nest:** the last knot (patch 37), then the ending (Alper's card; built with the recommended one, GUESS, easy to
+   swap in `bigknotlive.js` ENDING): the Wizard comes and finishes drawing the Scribble; it waits at Inkpot Camp and the page fills with colour.
+   **Alper chose this ending on his card (2026-12-12): "Fight, then the Wizard draws it".** The Scribble is a Notquite (GUESS: "it is not
+   finished yet" fits a drawing the Wizard never finished), a camp friend (`pw:wobble:scribble`), not your team.
+
+Bots (`node tests/bigknotbots.mjs`, 60 / 20 fps, wins of tries): the gate, shut with two knots free: real W stops at x 250.7; open: walks in.
+Sense: skilled 4/4 and a Sound creature 4/4 (about 8 s), a kid 4/4, naive / straight / a climber / a flier / flying straight over the pit
+0 (the ink pulls fliers down). Rewind: skilled and a kid 0.35 s late 8/8 (about 3.3 s), hasty 8/8, straight in / a non-rewinder 0 (GUESS,
+as in Toytown: rewinding each gate as it falls wins; the skill is seeing it fall in time). Up: a climber 2/2, a zapper 2/2, a walker,
+a climber on the Nest's frozen wall, a flier 0. Perf (`perf.mjs 1 --realm=wobble`, on the Ink Ledge): desktop 9.5 fps, iPad profile 5.7
+(Windy Heights 5.2, Practice Book 5.9 in the same run). Spec `bigknot` passes (gate, rows, arrow, the steps through the game's loop, a
+reload, the ending, the iPad).
+Other guesses: the patches' monsters (Doodle and Paper creatures), the order (Sense, Rewind, then Climb / Zap), the Needs card at the crag
+says Climb (Zap works too), the adventure's tip words. Not built: a fight twist for the knot's rings.
+
 ## 4. Build order (each one session; each with naive / skilled bots, real keys, an iPad run and a perf probe)
 
 1. **Done:** the bigger page, the Practice Pages, the arrow round them, perf measured.

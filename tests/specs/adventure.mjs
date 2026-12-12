@@ -13,13 +13,13 @@ export default async function ({ browser, base, t }) {
   await intoWobble(page, { creature: true });
   await waitFor(page, () => window.__toasts.some(m => m.startsWith('🗺️')), null, 60000).catch(() => {});
   const a = await page.evaluate(() => { const g = window.pokecraft, top = g.nav.rows()[0]; return { top: top?.dest.label, group: top?.dest.group, chose: g.nav.choice?.id ?? null, toast: window.__toasts.find(m => m.startsWith('🗺️')) }; });
-  t.ok(a.top === 'Adventure: Glass Maze (1 / 12)' && a.group === 'quest' && !a.chose && /Glass Maze/.test(a.toast || ''), `a newcomer: told where the adventure starts, "Where to go" shows it on top, the arrow still free (${JSON.stringify(a)})`);
+  t.ok(a.top === 'Adventure: Glass Maze (1 / 13)' && a.group === 'quest' && !a.chose && /Glass Maze/.test(a.toast || ''), `a newcomer: told where the adventure starts, "Where to go" shows it on top, the arrow still free (${JSON.stringify(a)})`);
   // Puzzlet freed: its tip and the arrow to the Echo Path
   await page.evaluate(() => { window.pokecraft.beaten.push('pw:wobble:puzzlet'); window.__toasts = []; });
   await waitFor(page, () => window.pokecraft.nav.choice?.id === 'adventure', null, 60000).catch(() => {});
   await frames(page, 4);
   const b = await page.evaluate(() => { const g = window.pokecraft; return { label: g.nav.choice?.label, toast: window.__toasts.find(m => m.startsWith('🗺️')), guide: document.getElementById('guide')?.textContent || '' }; });
-  t.ok(/Echo Path \(2 \/ 12\)/.test(b.label || '') && /Puzzlet/.test(b.toast || '') && /Echo Path/.test(b.guide), `Puzzlet freed: it says where the next friend is and the arrow goes to the Echo Path (${JSON.stringify(b)})`);
+  t.ok(/Echo Path \(2 \/ 13\)/.test(b.label || '') && /Puzzlet/.test(b.toast || '') && /Echo Path/.test(b.guide), `Puzzlet freed: it says where the next friend is and the arrow goes to the Echo Path (${JSON.stringify(b)})`);
   // walking toward the arrow with real keys gets closer
   const d0 = await page.evaluate(() => { const g = window.pokecraft, a = g.nav.choice.target(g).aim(g.player.pos); return Math.hypot(a.x - g.player.pos.x, a.z - g.player.pos.z); });
   await page.evaluate(() => { const g = window.pokecraft, a = g.nav.choice.target(g).aim(g.player.pos); g.player.yaw = Math.atan2(-(a.x - g.player.pos.x), -(a.z - g.player.pos.z)); });
@@ -30,7 +30,7 @@ export default async function ({ browser, base, t }) {
   await page.evaluate(async () => { const g = window.pokecraft, { ADVENTURE } = await import('/src/adventure.js'); for (const s of ADVENTURE.slice(0, 8)) if (!g.beaten.includes(s.key)) g.beaten.push(s.key); window.__toasts = []; });
   await waitFor(page, () => /Ink Marsh/.test(window.pokecraft.nav.choice?.label || ''), null, 60000).catch(() => {});
   const c = await page.evaluate(() => ({ label: window.pokecraft.nav.choice?.label, toast: window.__toasts.find(m => m.startsWith('🗺️')) }));
-  t.ok(/Ink Marsh \(9 \/ 12\)/.test(c.label || '') && /Marsh Landing/.test(c.toast || ''), `Mossback well again: the Ink Marsh next, Mossback ferries you to the Marsh Landing (${JSON.stringify(c)})`);
+  t.ok(/Ink Marsh \(9 \/ 13\)/.test(c.label || '') && /Marsh Landing/.test(c.toast || ''), `Mossback well again: the Ink Marsh next, Mossback ferries you to the Marsh Landing (${JSON.stringify(c)})`);
   // owner 2026-12-07 ("why can't that river be crossed only with mossback ...", then "technically I could fly over it"): the ink rapids are
   // the marsh's only door. From the lake in front of them the arrow says to ride Mossback; real W into them sweeps you back out, with words
   const arrow = () => page.evaluate(() => { const g = window.pokecraft, a = g.nav.choice?.target(g).aim(g.player.pos); return { x: a?.x, z: a?.z, text: a?.text?.('↓', 9) ?? '', guide: document.getElementById('guide')?.textContent || '' }; });

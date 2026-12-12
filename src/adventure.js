@@ -28,6 +28,8 @@ export const ADVENTURE = [
     tip: 'From the castle\'s top you can see a town of toys, north of Doodle Downs. Its big clock has stopped! Its gate is in the wall.' },
   { id: 'windy', place: 'windy', label: 'Windy Heights', key: 'pw:wobble:patch35', // (2026-12-11; GUESS: who says it)
     tip: 'The clock rings again! Up over the town, cotton isles float in the wind. A crag in the Clock Square goes up to them.' },
+  { id: 'bigknot', place: 'bigknot', label: 'The Big Knot', key: 'pw:wobble:patch37', // (2026-12-12; GUESS: who says it)
+    tip: 'Every big knot is free! The Thorn Gate at the castle\'s foot unravels. The Scribble waits in its Nest, inside the Big Knot.' },
 ];
 export const ADVENTURE_DONE = 'You freed everyone the Scribble trapped! Wobbleland is safe again.';
 

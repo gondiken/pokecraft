@@ -1553,7 +1553,7 @@ export async function runSneak({ fps = [60, 20], tries = 3 } = {}) {
 export async function runSense({ fps = [60, 20], tries = 4 } = {}) {
   const E = await sneakSetup(), problems = [], out = {}, B = E.B, Sw = E.w.sneaksense, TOP = E.SS.TOP;
   const without = { camo: B.camo, flier: B.flier, climber: B.climber, sprinter: B.sprinter, digger: B.digger, pusher: B.pusher, burner: B.burner, squeezer: B.squeezer, passer: B.passer, zapper: B.zapper, grower: B.grower, onFoot: null };
-  for (const Bdef of Sw.bridges.filter(q => !q.nest && !q.windy)) { // (2026-12-11: Windy Heights' hidden steps are tests/windybots.mjs) // (B3: the lost one's branch has its own rows below)
+  for (const Bdef of Sw.bridges.filter(q => !q.nest && !q.windy && !q.knot)) { // (2026-12-11: Windy Heights' hidden steps are tests/windybots.mjs) // (B3: the lost one's branch has its own rows below)
     const I = Bdef.islet, chest = [I.x0 + 2, TOP + 1, (I.z0 + I.z1 + 1) >> 1];
     const rows = {
       skilled: [B.mind, 'skilled', 'always'], sound: [B.sound, 'skilled', 'always'], kid: [B.mind, 'kid', 'any'],

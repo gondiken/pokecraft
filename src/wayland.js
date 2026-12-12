@@ -15,6 +15,7 @@
 //   Storm Island (step C) and the Floating Isles (step D's first Fly place, "pretty lame") were removed (owner 2026-11-14).
 import { ToytownRun } from './toytownrun.js'; // 2026-12-11: Clockwork Toytown
 import { WindyRun } from './windyrun.js'; // 2026-12-11: Windy Heights
+import { KnotRun } from './bigknotrun.js'; // 2026-12-12: the Big Knot
 import { B } from './blocks.js';
 import { LiveCells } from './livecells.js';
 import { SLUICE, buildSluice, SluiceRun } from './sluice.js'; // step D: the Swim place
@@ -133,6 +134,7 @@ export class Trials {
     this.giant = world?.giant ? new GiantRun(world, live) : null;
     this.marsh = world?.marsh ? new MarshRun(world, live) : null;
     this.toytown = world?.toytown ? new ToytownRun(world, this, live) : null; // 2026-12-11: Clockwork Toytown's tram and steps (after the shared runs it reads)
+    this.knot = world?.bigknot ? new KnotRun(world, this, live) : null; // 2026-12-12: the Big Knot's gate, ink and steps
     this.windy = world?.windy ? new WindyRun(world, this, live) : null; // 2026-12-11: Windy Heights' ribbon of wind, falls, down pads and steps
   }
   step(p, dt) {
@@ -163,6 +165,7 @@ export class Trials {
     if (this.marsh) ev.push(...this.marsh.step(p, dt));
     if (this.toytown) ev.push(...this.toytown.step(p, dt));
     if (this.windy) ev.push(...this.windy.step(p, dt));
+    if (this.knot) ev.push(...this.knot.step(p, dt));
     this.cells?.flush();
     return ev;
   }
