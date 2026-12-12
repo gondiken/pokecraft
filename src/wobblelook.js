@@ -8,6 +8,7 @@
 //               grows over `flood` s; the Camp is always in colour; the whole region once its knot is cleared.
 // Models (creatures, people, the patches' tangles) are lifted by the same curl just before each frame is drawn (beforeRender /
 // afterRender in main.js), so nothing far away sinks into the curled ground.
+import { WINDY } from './windyheights.js';
 import * as THREE from 'three';
 import { wobbleLook as U, caveLight } from './caves.js';
 import { PATCHES, CAMP, patchKey, REGIONS, PAGE, regionState, regionAt, RIVER_UP, CHUTES, LEADS, inCave, darkIn, CAVE } from './wobbleland.js';
@@ -16,6 +17,7 @@ import { SPECIES } from './species.js';
 import { B } from './blocks.js';
 import { createWobbleSky } from './wobblesky.js'; // C3: a child's sky
 import { PRACTICED } from './practicebook.js'; // overnight 2026-12-05: the first walk out of the Practice Book
+const WINDY_Y0 = WINDY.y0, inWindyBox = (x, z) => x >= WINDY.x0 && x < WINDY.x1 + 1 && z >= WINDY.z0 && z < WINDY.z1 + 1;
 
 export const WOBBLE_LOOK = {
   curl: true,          // the curling horizon: the one on/off switch
@@ -153,7 +155,7 @@ export function createWobbleLook(game, { materials, scene, camera }) {
       const p = game.scribble?.fighting && game.scribble.light?.() ? game.scribble.light() : game.player?.pos;
       under += ((p && darkIn(p) ? 1 : 0) - under) * Math.min(1, dt / WOBBLE_LOOK.fogEase);
       sky?.update(dt, camera);
-      const here = game.player ? regionAt(game.player.pos.x, game.player.pos.z) : 'meadow';
+      const pp = game.player?.pos, here = !pp ? 'meadow' : pp.y > WINDY_Y0 && inWindyBox(pp.x, pp.z) ? 'windy' : regionAt(pp.x, pp.z); // (2026-12-11: up on Windy Heights' isles over Toytown)
       if (REGIONS[here]?.soon && !game.toldOnce?.has(`wobble-${here}`)) { game.toldOnce?.add(`wobble-${here}`); game.ui?.toast(`🧙 ${REGIONS[here].name} is still being drawn. Coming soon!`); }
       // owner 2026-12-05: the Practice Book (the ability places' fenced book) says so as you walk in through a gate, at most once a minute
       // Overnight 2026-12-05: a first-timer arrives inside the Practice Book (realms.js REALMS.wobble `arrival`); walking out of it the

@@ -196,6 +196,13 @@ export class ZapSprintRun {
     this.apply(null);
   }
   machine(id) { return this.machines.find(s => s.m.id === id); }
+  // 2026-12-11 (Windy Heights, a step done for good): a tumble bridge stays up for good (never tumbles), or tumbles again
+  setOff(id, off) {
+    for (const T of this.tumbles) if (T.d.id === id && !!T.off !== !!off) {
+      T.off = !!off; T.t0 = null; T.done = null; T.front = -1;
+      for (const [x, y, z, b] of T.d.cells) this.set(x, y, z, b);
+    }
+  }
   // the big button on a coil (things.js aimedThing; abilities = the creature you are's). -> true when it did something
   zap(cell, abilities) {
     const th = this.w.things?.get(at(this.w, cell.x, cell.y, cell.z));
@@ -244,26 +251,27 @@ export class ZapSprintRun {
     // tumble bridges: stepping on one starts its collapse from where you stepped on; a fall puffs you back to its start
     const below = p.onGround ? at(w, Math.floor(pos.x), Math.floor(pos.y - 0.05), Math.floor(pos.z)) : -1;
     for (const T of this.tumbles) {
-      const d = T.d;
-      if (inBox(T.d.span, pos, 3) && pos.y >= TOP + 0.9) T.armed = true;
-      const now = d.id === 'tumblerun' ? this.help.clock(d.id, this.t) : this.t; // (step E: the Tumble Run's own clock; = t on Normal with no misses)
-      if (T.t0 == null && T.done == null && T.d.index.has(below)) { T.t0 = now; T.fallen = 0; ev.push({ kind: 'tumble', id: d.id }); }
+      const d = T.d, Y = d.top ?? TOP; // (2026-12-11, Windy Heights: a tumble bridge at another height)
+      if (inBox(T.d.span, pos, 3) && pos.y >= Y + 0.9) T.armed = true;
+      const now = d.id === 'tumblerun' || d.help ? this.help.clock(d.help ?? d.id, this.t) : this.t; // (step E: the Tumble Run's own clock; = t on Normal with no misses)
+      const over = d.early && inBox({ ...d.span, x0: d.from[0], x1: d.from[0] + d.len - 1 }, pos) && pos.y >= Y + 0.9 && pos.y < Y + 4; // (2026-12-11, Windy Heights: its collapse starts as soon as you are over it, not when you first land: a jump onto it gets no lead)
+      if (T.t0 == null && T.done == null && !T.off && (T.d.index.has(below) || over)) { T.t0 = now; T.fallen = 0; ev.push({ kind: 'tumble', id: d.id }); }
       if (T.t0 != null) {
         T.front = TUMBLE.speed * (now - T.t0 - TUMBLE.delay);
-        for (const c of d.cells) if (c[4] < T.front - 0.5 && w.get(c[0], c[1], c[2]) !== B.AIR) { this.set(c[0], c[1], c[2], B.AIR); T.fallen++; ev.push({ kind: 'crumble', x: c[0], y: c[1], z: c[2], id: d.id }); }
+        for (const c of d.cells) if (c[4] < T.front - 0.5 && w.get(c[0], c[1], c[2]) !== B.AIR) { this.set(c[0], c[1], c[2], B.AIR); T.fallen++; ev.push({ kind: 'crumble', x: c[0], y: c[1], z: c[2], id: d.id, plank: c[3] === B.PLANKS }); }
         if (T.front > d.len + 1) { T.t0 = null; T.done = this.t; T.front = -1; }
       }
       if (T.done != null && this.t - T.done > TUMBLE.heal) { // the clouds drift back (never inside you: LiveCells waits)
         for (const [x, y, z, id] of d.cells) this.set(x, y, z, id);
         T.done = null; ev.push({ kind: 'healed', id: d.id });
       }
-      if (T.armed && pos.y < TOP - TUMBLE.drop && inBox(T.d.span, pos, 3)) {
+      if (T.armed && pos.y < Y - TUMBLE.drop && inBox(T.d.span, pos, 3)) {
         T.armed = false;
         const [bx, bz, yaw] = d.back;
-        pos.set(bx, TOP + 1, bz); p.vel.set(0, 0, 0); p.yaw = yaw; p.climbing = false; p.dash = 0;
-        ev.push({ kind: 'puffed', id: d.id }); if (d.id === 'tumblerun') this.help.miss(d.id);
+        pos.set(bx, Y + 1, bz); p.vel.set(0, 0, 0); p.yaw = yaw; p.climbing = false; p.dash = 0; p.carry = null;
+        ev.push({ kind: 'puffed', id: d.id }); if (d.id === 'tumblerun' || d.help) this.help.miss(d.help ?? d.id);
       }
-      if (d.id === 'tumblerun' && d.islet && inBox(d.islet, pos) && pos.y >= TOP + 0.9) this.help.won(d.id); // (across: the misses start again)
+      if ((d.id === 'tumblerun' || d.help) && d.islet && inBox(d.islet, pos) && pos.y >= Y + 0.9) this.help.won(d.help ?? d.id); // (across: the misses start again)
     }
     this.apply(p);
     for (const s of this.slams) if (inBox(s.h.room, pos) && pos.y < s.h.g + 3 && !s.inside) { s.inside = true; ev.push({ kind: 'through', id: s.h.id }); } else if (!inBox(s.h.room, pos)) s.inside = false;

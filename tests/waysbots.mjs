@@ -1553,7 +1553,7 @@ export async function runSneak({ fps = [60, 20], tries = 3 } = {}) {
 export async function runSense({ fps = [60, 20], tries = 4 } = {}) {
   const E = await sneakSetup(), problems = [], out = {}, B = E.B, Sw = E.w.sneaksense, TOP = E.SS.TOP;
   const without = { camo: B.camo, flier: B.flier, climber: B.climber, sprinter: B.sprinter, digger: B.digger, pusher: B.pusher, burner: B.burner, squeezer: B.squeezer, passer: B.passer, zapper: B.zapper, grower: B.grower, onFoot: null };
-  for (const Bdef of Sw.bridges.filter(q => !q.nest)) { // (B3: the lost one's branch has its own rows below)
+  for (const Bdef of Sw.bridges.filter(q => !q.nest && !q.windy)) { // (2026-12-11: Windy Heights' hidden steps are tests/windybots.mjs) // (B3: the lost one's branch has its own rows below)
     const I = Bdef.islet, chest = [I.x0 + 2, TOP + 1, (I.z0 + I.z1 + 1) >> 1];
     const rows = {
       skilled: [B.mind, 'skilled', 'always'], sound: [B.sound, 'skilled', 'always'], kid: [B.mind, 'kid', 'any'],
@@ -1638,7 +1638,7 @@ export async function runLift({ fps = [60, 20], tries = 4 } = {}) {
   const check = (key, won, want, what) => { out[key] = won; if (want === 'always' && !won) problems.push(`${key}: did not ${what}`); if (want === 'never' && won) problems.push(`${key}: ${what}`); };
   const r = LR.FLOAT.r, bowlOpen = id => (E2, tr) => !!tr.liftrewind.bowls.find(b => b.b.id === id)?.open;
   // the pens and the ice shelf: up out of the pen (or off the shelf), across, down onto the bowl, Drop!
-  for (const S of L.stones.filter(q => !q.maze && !q.toy)) {
+  for (const S of L.stones.filter(q => !q.maze && !q.toy && !q.windy)) {
     const b = L.bowls.find(q => q.id === S.id), h = S.home, pen = LR.PENS.find(q => q.id === S.id);
     const high = pen ? h.y + 3.7 : h.y + 0.6;
     const pts = [[h.x, high, h.z], [b.x, high, b.z], [b.x, b.y + 0.25, b.z]];

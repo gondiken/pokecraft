@@ -16,6 +16,7 @@ import { pictureWorld, fullName } from './pictureworlds.js'; // T40
 import { openPatches, GATES as WOBBLE_GATES } from './wobbleland.js'; // chapter 3: Wobbleland's patches
 import { hillsRoute, HILL_PATCHES } from './bumpyhills.js'; // A2: Bumpy Hills' patches are reached along its journey
 import { toytownRoute, TOY_PATCHES } from './toytown.js'; // 2026-12-11: Clockwork Toytown's patches along its journey too
+import { windyRoute, WINDY_PATCHES } from './windyheights.js'; // 2026-12-11: Windy Heights' patches along its journey (up the crag, over the isles)
 import { marshWay } from './inkmarsh.js'; // owner 2026-12-07: the Ink Marsh is reached on Mossback's back
 import { inBook, PLACE_NAMES } from './practicebook.js'; // owner 2026-12-06: the named places in the Practice Book
 import { ADVENTURE, adventureStep, adventureCount } from './adventure.js'; // owner 2026-12-06: the places as one adventure
@@ -291,7 +292,7 @@ class JourneyDestination extends SpotDestination {
     const label = this.label, q = this.patch;
     return {
       aim: p => {
-        const r = q.region === 'toytown' ? toytownRoute(p, q) : hillsRoute(p, q, !!game.world?.marsh?.clean);
+        const r = q.region === 'toytown' ? toytownRoute(p, q) : q.region === 'windy' ? windyRoute(p, q) : hillsRoute(p, q, !!game.world?.marsh?.clean);
         if (!r.label) { const d0 = Math.hypot(q.x + 0.5 - p.x, q.z + 0.5 - p.z); return { x: r.x, z: r.z, text: (arrow, d) => (d0 < this.radius ? `${label} is here!` : `${label} ${arrow} ${d}m`) }; }
         return { x: r.x, z: r.z, text: (arrow, d) => `${r.label} ${arrow} ${d}m` };
       },
@@ -306,7 +307,7 @@ addDestination({
   rows: game => {
     const w = game.world?.wobble;
     if (!w) return [];
-    return openPatches(game.beaten, w.patches).map(q => new (q.region === 'hills' || q.region === 'toytown' ? JourneyDestination : SpotDestination)({ id: `wobble:${q.id}`, group: 'now', icon: '✏️', patch: q, // (A2)
+    return openPatches(game.beaten, w.patches).map(q => new (q.region === 'hills' || q.region === 'toytown' || q.region === 'windy' ? JourneyDestination : SpotDestination)({ id: `wobble:${q.id}`, group: 'now', icon: '✏️', patch: q, // (A2)
       label: `${SIZE_WORD[q.size] ?? 'Patch'} ${q.id}`, radius: 6, where: () => [q.x + 0.5, q.z + 0.5],
       madeText: 'A scribbled patch! Step in to colour it back in.' }));
   },
@@ -328,6 +329,7 @@ addDestination({
 const NAMED_PLACES = [
   { id: 'hills', icon: '🏰', label: 'Scribble Castle', key: 'pw:wobble:patch27' },
   { id: 'toytown', icon: '🧸', label: 'Clockwork Toytown', key: 'pw:wobble:patch32' },
+  { id: 'windy', icon: '🌬️', label: 'Windy Heights', key: 'pw:wobble:patch35' },
   { id: 'hurtgiant', icon: '🐢', label: 'Mossback', key: 'pw:wobble:mossback' },
   { id: 'inkmarsh', icon: '🖋️', label: 'Ink Marsh', key: 'pw:wobble:inkclean' },
   { id: 'burrowrun', icon: '⛏️', label: 'Burrow Run', key: 'pw:wobble:moles' },
@@ -375,6 +377,10 @@ export function placeDest(game, n, o = {}) {
   if (n.id === 'toytown') {
     const knot = TOY_PATCHES.find(q => q.size === 'knot');
     return new JourneyDestination({ ...base, patch: knot, where: () => [knot.x + 0.5, knot.z + 0.5], madeText: 'The Clock Square!' });
+  }
+  if (n.id === 'windy') {
+    const knot = WINDY_PATCHES.find(q => q.size === 'knot');
+    return new JourneyDestination({ ...base, patch: knot, where: () => [knot.x + 0.5, knot.z + 0.5], madeText: 'The Knot Isle!' });
   }
   const b = w.placeBoxes?.get(n.id);
   if (!b) return null;

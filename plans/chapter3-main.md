@@ -131,6 +131,35 @@ walking on without rewinding fails); the team is 3 in Wobbleland, so the five st
 goat (Charm's grumpy kinds); the gate is open from the start (no step before it); the fight twist (moving floors) and an ending friend
 are not built.
 
+**Windy Heights: built 2026-12-11 (first version; `src/windyheights.js`, `src/windyrun.js`, `src/windylive.js`, bots `tests/windybots.mjs`,
+spec `windy`).** Cotton isles at y 38 over Toytown's box (above the cloud ceiling 26 and every Toytown roof), reached from the Clock
+Square. Every step again uses the ability's existing rule:
+0. **Up (Climb or Zap):** the Windy Crag, a stone pillar in the Clock Square that climbers grip, and beside it a fan in the square's floor
+   whose coil you zap to ride its wind up. A walker or a flier never gets up (fliers stop at the cloud ceiling).
+1. **The hidden steps (Sense):** the Echo Path's hush stones (sneaksense.js), turned to run west from the crag to the Kite Isle.
+2. **The tumbling bridge (Sprint):** the Tumble Run's cloud bridge (zapsprint.js) east to the Vane Isle, 34 long with five hurdles. New
+   option `early`: it starts tumbling as soon as you are over it, so jumping onto it gives no lead (bunny-hopping won before that).
+3. **The weathervane's arrow (Lift):** float the arrow from its plinth through the round window of the vane house, where a windmill's four
+   sails turn on the arrow's own clock (liftrewind.js float stone with `boxes`, like Toytown's pendulum); wait at the window, go right
+   after a sail passes, drop it in its cup. The vane turns the wind south.
+4. **Ride the wind (Fly):** a snaking ribbon of wind (shown by streaks) carries a flier over the gap to the Knot Isle; outside it a flier
+   sinks (it is above the cloud ceiling) and is puffed back. Done = a cloud walk over the gap, so the way home needs no wings.
+Then the Knot Isle: the knot (patch 35, Whaloft), with tangles 33 (Kite Isle) and 34 (Vane Isle). Down pads on each isle take you back
+to the Clock Square.
+
+Bot table (60 / 20 fps): up climber / zapper 2/2, walker / flier 0; sense skilled and a Sound creature 8/8, a kid 8/8, one echo / straight
+on / climber / flier 0; sprint skilled and a kid jumping a few blocks early 6/6, never jumping / bunny-hopping / a non-sprinter / a flier
+0; lift skilled 8/8, a kid 0.4 s late 8/8, dragging straight / non-lifter 0; fly skilled, keys-only and a kid 0.3 s late 8/8, 0.6 s late
+0, straight across / before the vane is turned / a walker 0.
+
+Performance (`node tests/perf.mjs 1 --realm=wobble`, new `fpsWindy` = on the Vane Isle looking west over the bridge and the town):
+desktop 10.2 fps there against 12.3 at the arrival, the iPad profile 5.5 against 6.1 (about a tenth less: the town below is in view);
+chunks 361, 0.98 M vertices, 35 MB. Worth trying on the real iPad; the guard (fewer pixels while slow) covers it.
+
+Guesses (owner, please say): the step order Sense, Sprint, Lift, Fly (the plan's); the clock tower is frosted from y 21 like the houses
+(a climber on it could glide onto the Vane Isle); the monsters (Sky, Electric, Bubble, Drake) and Whaloft as the Grumble; the isles hang
+in the sky without strings drawn yet; the fight twist (gusts, heavy creatures stand firm) and an ending friend are not built.
+
 ## 4. Build order (each one session; each with naive / skilled bots, real keys, an iPad run and a perf probe)
 
 1. **Done:** the bigger page, the Practice Pages, the arrow round them, perf measured.

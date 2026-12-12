@@ -21,7 +21,7 @@ export const WAYS_HELP = { misses: true, start: 0 };
 // Places whose naive shortcut sits right at the edge (measured with tests/waysbots.mjs): any slower clock lets it win, so they only
 // get faster on Hard (rate never below 1): the Tumble Run (6 % slower let bunny-hopping across) and the Spark Gate (a slower runner
 // got through). Like kindhelp.js missHelp's games (Shield Up!, the Piñata Party, Bumper Cars), but here not even misses help.
-export const WAYS_EDGE = Object.freeze(['tumblerun', 'sparkgate', 'toycog']);
+export const WAYS_EDGE = Object.freeze(['tumblerun', 'sparkgate', 'toycog', 'windtumble', 'windvane']); // (2026-12-11: Windy Heights' tumbling bridge and windmill, as the Tumble Run and Toytown's pendulum)
 // B3 (overnight 2026-12-05/06): places that slow down only so far (a rate floor): the Lantern Walk (Snoozle's walk: at 16 % slower the
 // gates' and the looks' rhythm let a child 0.95 s late through and cost the skilled follower; Easy's 6 % is fine)
 export const WAYS_FLOOR = Object.freeze({ lanternwalk: 0.94 });

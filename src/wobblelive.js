@@ -22,13 +22,14 @@ import { bouldersAt, smudgeAt } from './slipthrough.js';
 import { ZAP, SLAM, TOP as SKY_TOP } from './zapsprint.js'; // step D (night 2026-11-29/30): Zap and Sprint
 import { HEAL, SUN, wellFor, BUD, budBall, STEPS } from './growheal.js'; // step D (night 2026-11-29/30): Heal (Grow was taken out, owner 2026-12-05) (B4: Budling's ending)
 import { B } from './blocks.js';
-import { ECHO, HUSH, WALK, TOP, WALK_KEY, ECHO_KEY } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense (B3: and their endings)
+import { ECHO, HUSH, WALK, TOP, WALK_KEY, ECHO_KEY, topOf } from './sneaksense.js'; // step D (night 2026-11-29/30): Sneak and Sense (B3: and their endings)
 import { FLOAT, REWIND, shutterBox, RING, BUBBLE, LR_FRIENDS } from './liftrewind.js'; // step D (night 2026-11-29/30): Lift and Rewind (B2: + their endings)
 import { CHARM, KINDS, LAMB_KEY } from './charm.js'; // step D (night 2026-11-29/30): Charm (B3: and the Goat Lane's lamb)
 import { BURROW, faceOf, FAMILY_KEY as MOLES_KEY } from './burrowrun.js'; // owner 2026-12-05: the Burrow Run (Dig) (B1: its mole family)
 import { GIANT, SORES, soreAt, healSpot, THAW, STOPS, FAMILY_KEY, inFortAt } from './hurtgiant.js'; // owner 2026-12-05: Heal's two places: the Hurt Giant (and its ending, overnight 2026-12-05)
 import { INK, geyserAt, inMarsh, RAPIDS } from './inkmarsh.js'; // and the Ink Marsh
 import { teamMax } from './teamsize.js'; // (Rubbit joins your team, or your box: three in Wobbleland)
+import { WINDY_PIECES } from './windylive.js'; // (2026-12-11: Windy Heights' ribbon, windmill, vane, pads and words)
 import { TOY_PIECES } from './toytownlive.js'; // (2026-12-11: Clockwork Toytown's tram, pendulum, clock and words)
 import { HILLS_PIECES } from './hillslive.js'; // (A2 overnight 2026-12-05: Bumpy Hills' journey, before Earthworks: its packed earth is about its way)
 import { ABILITIES, senseLookOf, SENSE_LOOKS } from './abilities.js'; // (owner 2026-12-05: Sense's look by type)
@@ -909,7 +910,7 @@ class ZapSprint extends Piece {
       if (me) this.bolts.push({ t: this.clock, from: [me.x, me.y + 0.9, me.z], to: [e.x + 0.5, e.y + 0.6, e.z + 0.5] });
     } else if (e.kind === 'rundown') snd('crumble');
     else if (e.kind === 'heavy') whyOnce(this.game, e.what);
-    else if (e.kind === 'crumble') { const plank = e.y > SKY_TOP; this.chunks.push({ x: e.x + 0.5, y: e.y + 0.5, z: e.z + 0.5, vx: (Math.random() - 0.5) * 1.5, vy: 1 + Math.random(), vz: (Math.random() - 0.5) * 1.5, r: 2 + Math.random() * 4, t: this.clock, colour: new THREE.Color(plank ? 0x8a5a2e : 0xf4f6fa) }); if (this.chunks.length > 120) this.chunks.shift(); if (Math.random() < 0.3) snd('crumble'); }
+    else if (e.kind === 'crumble') { const plank = e.plank ?? e.y > SKY_TOP; this.chunks.push({ x: e.x + 0.5, y: e.y + 0.5, z: e.z + 0.5, vx: (Math.random() - 0.5) * 1.5, vy: 1 + Math.random(), vz: (Math.random() - 0.5) * 1.5, r: 2 + Math.random() * 4, t: this.clock, colour: new THREE.Color(plank ? 0x8a5a2e : 0xf4f6fa) }); if (this.chunks.length > 120) this.chunks.shift(); if (Math.random() < 0.3) snd('crumble'); }
     else if (e.kind === 'tumble') { snd('whoosh'); whyOnce(this.game, 'tumble', 'Run! The bridge is tumbling down!'); }
     else if (e.kind === 'puffed') { snd('boing'); const q = this.game.player?.pos; if (q) this.s.puff({ x: q.x, y: q.y, z: q.z, colour: 0xf4f6fa }); }
     else if (e.kind === 'plate') snd('checkpoint');
@@ -1418,7 +1419,7 @@ class SneakSense extends Piece {
     any = false;
     R.bridges.forEach((B0, i) => {
       const [lx, lz] = B0.b.lift, riding = R.seat?.L === B0.b;
-      any = put(this.lifts, i, !B0.b.nest && !far(lx, lz), () => { reset(); d.position.set(riding ? R.seat.where().x : lx + 0.5, riding ? R.seat.y - 0.15 : B0.b.g + 1.02, lz + 0.5); d.rotation.y = this.clock * 0.6; }) || any;
+      any = put(this.lifts, i, !B0.b.nest && !B0.b.noLift && !far(lx, lz), () => { reset(); d.position.set(riding ? R.seat.where().x : lx + 0.5, riding ? R.seat.y - 0.15 : B0.b.g + 1.02, lz + 0.5); d.rotation.y = this.clock * 0.6; }) || any;
     });
     this.lifts.visible = any; this.lifts.instanceMatrix.needsUpdate = true;
     // the hush stones: lit by the echo, the one under you faint (shaking before it drops), dropped ones falling
@@ -1429,17 +1430,17 @@ class SneakSense extends Piece {
       const under = p ? R.stoneUnder(B0, p) : null;
       for (const s of B0.stones) {
         if (B0.dropT.has(s.k)) continue;
-        const on = B0.on.get(s.k) ?? 0, lit = R.lit(s.x + 1, TOP + 0.5, s.z + 1, B0), mine = under === s, v = Math.max(lit, mine ? 0.3 : 0);
+        const Y = topOf(B0.b), on = B0.on.get(s.k) ?? 0, lit = B0.solid ? 1 : R.lit(s.x + 1, Y + 0.5, s.z + 1, B0), mine = under === s, v = Math.max(lit, mine ? 0.3 : 0);
         if (v <= 0.01) continue;
         const shake = mine && on > HUSH.shake ? Math.sin(this.clock * 60) * 0.06 * (on - HUSH.shake) / (HUSH.drop - HUSH.shake) * 2 : 0;
         const k = 0.35 + 0.65 * v; // (it shrinks as it fades)
-        reset(); d.position.set(s.x + 1 + shake, TOP + 0.9, s.z + 1 + shake * 0.7); d.scale.set(k, 1, k); d.updateMatrix(); this.stones.setMatrixAt(n, d.matrix);
+        reset(); d.position.set(s.x + 1 + shake, Y + 0.9, s.z + 1 + shake * 0.7); d.scale.set(k, 1, k); d.updateMatrix(); this.stones.setMatrixAt(n, d.matrix);
         this.stones.setColorAt(n, lit > 0.01 ? LK.stone : col.copy(LK.dim).lerp(LK.stone, mine && on > HUSH.shake && Math.sin(this.clock * 30) > 0 ? 0.6 : 0));
         n++;
       }
     }
     this.falls = this.falls.filter(f => this.clock - f.t < 0.9);
-    for (const f of this.falls) { const a = this.clock - f.t; reset(); d.position.set(f.x, TOP + 0.88 - 9 * a * a, f.z); d.rotation.set(a * 2, 0, a * 1.3); d.updateMatrix(); this.stones.setMatrixAt(n, d.matrix); d.scale.setScalar(Math.max(0.1, 1 - a / 0.9)); d.updateMatrix(); this.stones.setMatrixAt(n, d.matrix); this.stones.setColorAt(n, LK.dim); n++; }
+    for (const f of this.falls) { const a = this.clock - f.t; reset(); d.position.set(f.x, (f.y ?? TOP) + 0.88 - 9 * a * a, f.z); d.rotation.set(a * 2, 0, a * 1.3); d.updateMatrix(); this.stones.setMatrixAt(n, d.matrix); d.scale.setScalar(Math.max(0.1, 1 - a / 0.9)); d.updateMatrix(); this.stones.setMatrixAt(n, d.matrix); this.stones.setColorAt(n, LK.dim); n++; }
     this.stones.count = n; this.stones.visible = n > 0; this.stones.instanceMatrix.needsUpdate = true; if (this.stones.instanceColor) this.stones.instanceColor.needsUpdate = true;
     // the echo's ring: out to its reach, then gone
     const e = R.echo, se = e ? R.t - e.t : 9;
@@ -1461,7 +1462,7 @@ class SneakSense extends Piece {
     else if (e.kind === 'poof' || e.kind === 'appear') { const s = this.run.snoozle(); this.s.puff({ x: s.x, y: this.run.walk.W.g + 1, z: e.kind === 'poof' ? e.z : WALK.appear[1], colour: 0x9a9aa8 }); }
     else if (e.kind === 'echo') snd('echoping');
     else if (e.kind === 'shake') snd('atwobble');
-    else if (e.kind === 'drop') { snd('crumble'); this.falls.push({ x: e.x, z: e.z, t: this.clock }); whyOnce(this.game, 'hushdrop', 'The stone dropped away! Hush stones only hold you for a moment.'); }
+    else if (e.kind === 'drop') { snd('crumble'); this.falls.push({ x: e.x, y: e.y, z: e.z, t: this.clock }); whyOnce(this.game, 'hushdrop', 'The stone dropped away! Hush stones only hold you for a moment.'); }
     else if (e.kind === 'puffed') { snd('boing'); const q = this.game.player?.pos; if (q) this.s.puff({ x: q.x, y: q.y, z: q.z, colour: 0x9fe8ff }); whyOnce(this.game, 'hushmoved', 'The hidden stones drifted to new places. Echo again!'); }
     else if (e.kind === 'lift') snd('whoosh');
     else if (e.kind === 'through') snd('win');
@@ -2673,7 +2674,7 @@ class PageLands extends Piece {
   }
   info() { return { rapidsFoam: STREAKS, tangle: !!this.tangle, toldClosed: Object.keys(this.told) }; }
 }
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, ...TOY_PIECES, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, BookSigns, Adventure, PageLands, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, ...TOY_PIECES, ...WINDY_PIECES, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, BookSigns, Adventure, PageLands, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
 
 export class WobbleLive {
   constructor(game, part) {

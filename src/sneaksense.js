@@ -73,8 +73,18 @@ const rand = seed => { let a = seed | 0; return () => { a = (a + 0x6d2b79f5) | 0
 
 /* ---- hush stones ---- */
 // A bridge's landing (3 x 3 at TOP east of the lift) and islet
-export const landingOf = e => ({ x0: e.lift[0] + 1, x1: e.lift[0] + 3, z0: e.lift[1] - 1, z1: e.lift[1] + 1 });
-export const isletOf = e => ({ x0: e.lift[0] + 4 + 2 * e.cols, x1: e.lift[0] + 7 + 2 * e.cols, z0: e.lane[0], z1: e.lane[1] });
+// 2026-12-11 (Windy Heights): a bridge may run another way than east (`turn`: quarter turns round its lift's cell, 2 = west) and at
+// another height (`top`, its stones' block; TOP when not set). Its layout is made going east and then turned: `turnRect` (a rect of cells)
+export function turnRect(e, r) {
+  const k = ((e.turn ?? 0) % 4 + 4) % 4;
+  if (!k) return r;
+  const [lx, lz] = e.lift, f = (x, z) => { const dx = x - lx, dz = z - lz; return k === 1 ? [lx - dz, lz + dx] : k === 2 ? [lx - dx, lz - dz] : [lx + dz, lz - dx]; };
+  const a = f(r.x0, r.z0), b = f(r.x1, r.z1);
+  return { ...r, x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), z0: Math.min(a[1], b[1]), z1: Math.max(a[1], b[1]) };
+}
+export const topOf = b => b.top ?? TOP;
+export const landingOf = e => turnRect(e, { x0: e.lift[0] + 1, x1: e.lift[0] + 3, z0: e.lift[1] - 1, z1: e.lift[1] + 1 });
+export const isletOf = e => turnRect(e, { x0: e.lift[0] + 4 + 2 * e.cols, x1: e.lift[0] + 7 + 2 * e.cols, z0: e.lane[0], z1: e.lane[1] });
 // B3: the lost one's hidden branch past bridge e's islet, laid by hushPlan like a bridge (its `lift` is only where its first column starts:
 // the column right east of the islet); its landing is e's islet, its end the nook (nookOf: one more stone past its last column)
 export const nestOf = e => { const I = isletOf(e); return { id: e.id + '-lost', nest: e.id, lift: [I.x1 - 3, e.lift[1]], cols: LOST.cols, lane: e.lane, turns: LOST.turns, seedX: (e.seedX ?? e.lift[0]) + 7 }; };
@@ -84,7 +94,10 @@ export const nookOf = (n, stones) => { const last = stones[stones.length - 1]; r
 // stones of different runs sit side by side but where the way goes on). At least `e.turns` columns turn (so walking straight on, or
 // guessing, never gets across).
 export function hushPlan(e, seed) {
-  for (let v = 0; ; v++) { const out = hushTry(e, seed * 64 + v); if (v >= 63 || out.turns >= (e.turns ?? 0)) return out.stones; }
+  for (let v = 0; ; v++) {
+    const out = hushTry(e, seed * 64 + v);
+    if (v >= 63 || out.turns >= (e.turns ?? 0)) return e.turn ? out.stones.map(s => { const r = turnRect(e, { x0: s.x, x1: s.x + 1, z0: s.z, z1: s.z + 1 }); return { ...s, x: r.x0, z: r.z0 }; }) : out.stones;
+  }
 }
 function hushTry(e, seed) {
   const r = rand((seed + 1) * 7919 + e.cols * 104729 + (e.seedX ?? e.lift[0]) * 31), rows = [];
@@ -248,14 +261,22 @@ export class SneakSenseRun {
   /* -- Sense -- */
   // lay bridge B0's stones from `seed` (the old ones go)
   lay(B0, seed) {
-    for (const s of B0.stones) for (const [x, z] of [[s.x, s.z], [s.x + 1, s.z], [s.x, s.z + 1], [s.x + 1, s.z + 1]]) this.set(x, TOP, z, B.AIR);
+    const y = topOf(B0.b);
+    for (const s of B0.stones) for (const [x, z] of [[s.x, s.z], [s.x + 1, s.z], [s.x, s.z + 1], [s.x + 1, s.z + 1]]) this.set(x, y, z, B.AIR);
     if (B0.nook) this.placeStone(B0.nook, B.AIR);
     B0.seed = seed; B0.stones = hushPlan(B0.b, seed); B0.on = new Map(); B0.dropT = new Map(); B0.armed = false;
-    for (const s of B0.stones) this.placeStone(s, PROP);
+    for (const s of B0.stones) this.placeStone(s, PROP, y);
     if (B0.b.nest) { B0.nook = nookOf(B0.b, B0.stones); this.placeStone(B0.nook, PROP); } // (B3: the lost one's nook: a hidden stone that never drops)
   }
   // B3 step E: a bridge's clock rate ('echopath' for the Echo Path and its branch; the natural spot's never changes)
-  rateOf(B0) { return B0 && (B0.b.deep || B0.b.nest) ? this.help.rate('echopath') : 1; }
+  rateOf(B0) { return B0 && B0.b.help ? this.help.rate(B0.b.help) : B0 && (B0.b.deep || B0.b.nest) ? this.help.rate('echopath') : 1; }
+  // 2026-12-11 (Windy Heights, a step done for good): a bridge's stones stay up and shown (never drop), or hide again
+  setSolid(id, on) {
+    for (const B0 of this.bridges) if (B0.b.id === id && !!B0.solid !== !!on) {
+      B0.solid = !!on; B0.dropT = new Map(); B0.on = new Map();
+      for (const s of B0.stones) this.placeStone(s, PROP, topOf(B0.b));
+    }
+  }
   // B3: the saved endings (a load, "Start this world over")
   setWalkFreed(on) {
     this.walkFreed = !!on; const P = this.prisoner; P.trail = []; P.pick = 0; P.at = null;
@@ -265,7 +286,7 @@ export class SneakSenseRun {
   setEchoFound(on) { this.echoFound = !!on; }
   // the lost Echobat's nook (null once found)
   nook() { if (this.echoFound) return null; const N = this.bridges.find(q => q.b.nest); return N?.nook ?? null; }
-  placeStone(s, id) { for (const [x, z] of [[s.x, s.z], [s.x + 1, s.z], [s.x, s.z + 1], [s.x + 1, s.z + 1]]) this.set(x, TOP, z, id); }
+  placeStone(s, id, y = TOP) { for (const [x, z] of [[s.x, s.z], [s.x + 1, s.z], [s.x, s.z + 1], [s.x + 1, s.z + 1]]) this.set(x, y, z, id); }
   // can the creature you are echo now (the big button's word)
   canEcho(abilities) { return (abilities || []).includes('sense') && (!this.echo || this.t - this.echo.t >= ECHO.cool); }
   // the big button: an echo from where you are. -> true when it did something
@@ -288,7 +309,7 @@ export class SneakSenseRun {
     const out = [];
     for (const B0 of this.bridges) for (const s of B0.stones) {
       if (B0.dropT.has(s.k)) continue;
-      const v = this.lit(s.x + 1, TOP + 0.5, s.z + 1, B0);
+      const v = B0.solid ? 1 : this.lit(s.x + 1, topOf(B0.b) + 0.5, s.z + 1, B0); // (Windy Heights: a bridge whose step is done shows for good)
       if (v > 0) out.push({ b: B0.b.id, s, lit: v });
     }
     return out;
@@ -296,7 +317,7 @@ export class SneakSenseRun {
   stoneUnder(B0, p) {
     if (!p.onGround) return null;
     const x = Math.floor(p.pos.x), z = Math.floor(p.pos.z);
-    if (Math.abs(p.pos.y - (TOP + 1)) > 0.05) return null;
+    if (Math.abs(p.pos.y - (topOf(B0.b) + 1)) > 0.05) return null;
     return B0.stones.find(s => !B0.dropT.has(s.k) && tileHas(s, x, z)) ?? null;
   }
   stepSense(p, dt, ev) {
@@ -305,7 +326,7 @@ export class SneakSenseRun {
     if (this.seat) { if (this.seat.advance(dt)) ev.push({ kind: 'landing', id: this.seat?.L?.id }); }
     else if (!p.carry && p.onGround && this.t - this.offT > 0.6) {
       for (const B0 of this.bridges) {
-        if (B0.b.nest) continue; // (B3: a branch has no lift)
+        if (B0.b.nest || B0.b.noLift) continue; // (B3: a branch has no lift; nor has Windy Heights' bridge: its start is a crag)
         const [lx, lz] = B0.b.lift;
         if (Math.hypot(pos.x - (lx + 0.5), pos.z - (lz + 0.5)) < 0.75 && Math.abs(pos.y - (B0.b.g + 1)) < 0.6) {
           this.seat = new LiftSeat(this, B0.b, p); p.carry = this.seat; p.vel.set(0, 0, 0); p.climbing = false;
@@ -316,25 +337,29 @@ export class SneakSenseRun {
     for (const B0 of this.bridges) {
       const sp = B0.b.span, near = pos.x > sp.x0 - 3 && pos.x < sp.x1 + 4 && pos.z > sp.z0 - 3 && pos.z < sp.z1 + 4;
       // a dropped stone floats back (never into you)
-      for (const [k, t0] of B0.dropT) if (this.t - t0 > HUSH.back) { const s = B0.stones[k]; if (![[s.x, s.z], [s.x + 1, s.z], [s.x, s.z + 1], [s.x + 1, s.z + 1]].some(([x, z]) => p.overlapsBlock?.(x, TOP, z))) { B0.dropT.delete(k); B0.on.delete(k); this.placeStone(s, PROP); } }
+      const Y = topOf(B0.b);
+      for (const [k, t0] of B0.dropT) if (this.t - t0 > HUSH.back) { const s = B0.stones[k]; if (![[s.x, s.z], [s.x + 1, s.z], [s.x, s.z + 1], [s.x + 1, s.z + 1]].some(([x, z]) => p.overlapsBlock?.(x, Y, z))) { B0.dropT.delete(k); B0.on.delete(k); this.placeStone(s, PROP, Y); } }
       if (!near) continue;
       const s = this.stoneUnder(B0, p);
-      if (s) {
+      if (s && B0.solid) B0.armed = true; // (Windy Heights: a bridge whose step is done never drops)
+      else if (s) {
         B0.armed = true;
         const was = B0.on.get(s.k) ?? 0, now = was + dt * this.rateOf(B0); // (B3 step E)
         B0.on.set(s.k, now);
         if (was < HUSH.shake && now >= HUSH.shake) ev.push({ kind: 'shake', id: B0.b.id, k: s.k });
-        if (now >= HUSH.drop) { B0.dropT.set(s.k, this.t); this.placeStone(s, B.AIR); ev.push({ kind: 'drop', id: B0.b.id, k: s.k, x: s.x + 1, y: TOP, z: s.z + 1 }); }
-      } else if (p.onGround && pos.y >= TOP + 0.9 && (inRect(B0.b.landing, pos) || inRect(B0.b.islet ?? B0.nook, pos))) { // (on the landing or the islet: a step off there is just a way down)
+        if (now >= HUSH.drop) { B0.dropT.set(s.k, this.t); this.placeStone(s, B.AIR, Y); ev.push({ kind: 'drop', id: B0.b.id, k: s.k, x: s.x + 1, y: Y, z: s.z + 1 }); }
+      } else if (p.onGround && pos.y >= Y + 0.9 && (inRect(B0.b.landing, pos) || inRect(B0.b.islet ?? B0.nook, pos))) { // (on the landing or the islet: a step off there is just a way down)
         if (B0.armed && B0.b.deep && inRect(B0.b.islet, pos)) this.help.won('echopath'); // (B3 step E: across)
+        if (B0.armed && B0.b.help && inRect(B0.b.islet, pos)) this.help.won(B0.b.help);
         B0.armed = false;
         if (B0.b.nest && !this.echoFound && B0.nook && inRect({ x0: B0.nook.x0 + 0.3, x1: B0.nook.x1 - 0.3, z0: B0.nook.z0 + 0.3, z1: B0.nook.z1 - 0.3 }, pos)) { this.echoFound = true; this.help.won('echopath'); ev.push({ kind: 'found', id: B0.b.nest, x: B0.nook.x + 1, z: B0.nook.z + 1 }); } // (B3: the lost Echobat)
       }
-      if (B0.armed && pos.y < TOP + HUSH.fall && !p.carry) { // fell off the stones: back up to the landing, the stones drift to new places
+      if (B0.armed && pos.y < Y + HUSH.fall && !p.carry) { // fell off the stones: back up to the landing, the stones drift to new places
         const Lg = B0.b.landing;
-        pos.set(Lg.x0 + 1.5, TOP + 1, Lg.z0 + 1.5); p.vel.set(0, 0, 0); p.yaw = -Math.PI / 2; p.climbing = false;
-        this.lay(B0, B0.seed + 1);
+        pos.set(Lg.x0 + 1.5, Y + 1, Lg.z0 + 1.5); p.vel.set(0, 0, 0); p.yaw = B0.b.yaw ?? -Math.PI / 2; p.climbing = false;
+        if (!B0.solid) this.lay(B0, B0.seed + 1);
         if (B0.b.deep || B0.b.nest) this.help.miss('echopath'); // (B3 step E: a fall on the Echo Path)
+        if (B0.b.help) this.help.miss(B0.b.help); // (Windy Heights: its hidden steps on their own clock)
         ev.push({ kind: 'puffed', id: B0.b.id, seed: B0.seed });
       }
     }
