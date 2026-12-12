@@ -205,7 +205,31 @@ async function measureDream(profile) {
       stop5 = true;
       fpsPractice = Math.round(n5 / ((performance.now() - t4) / 1000) * 100) / 100;
     }
-    return { label, chunks, verts, gpuMB: Math.round((verts * 32 + idx * 4) / 1048576), calls, fps, fpsMist, fpsStadium, fpsFair, fpsPractice };
+    let fpsWindy; // 2026-12-11: Windy Heights' isles (on the Vane Isle looking west over the tumbling bridge and the town below)
+    if (w.windy) {
+      const put6 = () => { p.pos.set(284.5, 39, 15.5); p.vel.set(0, 0, 0); p.yaw = Math.PI / 2; p.pitch = -0.2; };
+      put6();
+      await new Promise(r => setTimeout(r, 1500));
+      let n6 = 0, stop6 = false; const t6 = performance.now();
+      const tick6 = () => { put6(); n6++; if (!stop6) requestAnimationFrame(tick6); };
+      requestAnimationFrame(tick6);
+      await new Promise(r => setTimeout(r, 8000));
+      stop6 = true;
+      fpsWindy = Math.round(n6 / ((performance.now() - t6) / 1000) * 100) / 100;
+    }
+    let fpsKnot; // 2026-12-12: the Big Knot (on the Ink Ledge looking north over the Ink Pit and the Thorn Yard)
+    if (w.bigknot) {
+      const put7 = () => { p.pos.set(277.5, 11, 284.5); p.vel.set(0, 0, 0); p.yaw = 0; p.pitch = -0.1; };
+      put7();
+      await new Promise(r => setTimeout(r, 1500));
+      let n7 = 0, stop7 = false; const t7 = performance.now();
+      const tick7 = () => { put7(); n7++; if (!stop7) requestAnimationFrame(tick7); };
+      requestAnimationFrame(tick7);
+      await new Promise(r => setTimeout(r, 8000));
+      stop7 = true;
+      fpsKnot = Math.round(n7 / ((performance.now() - t7) / 1000) * 100) / 100;
+    }
+    return { label, chunks, verts, gpuMB: Math.round((verts * 32 + idx * 4) / 1048576), calls, fps, fpsMist, fpsStadium, fpsFair, fpsPractice, fpsWindy, fpsKnot };
   }, [label, setup]);
   const main = await page.evaluate(async () => {
     const g = window.pokecraft, { World } = await import('/src/world.js');
@@ -298,7 +322,7 @@ if (DREAM) {
     const m = (k, sub) => med(list.map(r => r[k][sub]));
     const calls = (k, sub) => med(list.map(r => r[k].calls[sub]));
     console.log(`MEDIAN ${profile} (${runs} runs) main: ` + JSON.stringify({ genMeshMs: m('main', 'genMs') + m('main', 'meshMs'), chunks: m('main', 'chunks'), verts: m('main', 'verts'), gpuMB: m('main', 'gpuMB'), callsN: calls('main', 'N'), callsE: calls('main', 'E'), callsS: calls('main', 'S'), callsW: calls('main', 'W'), fps: m('main', 'fps') }));
-    console.log(`MEDIAN ${profile} (${runs} runs) dream ${JSON.stringify(list[0].enter.size)}: ` + JSON.stringify({ enterMs: m('enter', 'enterMs'), genMeshMs: m('enter', 'genMs') + m('enter', 'meshMs'), chunks: m('dream', 'chunks'), verts: m('dream', 'verts'), gpuMB: m('dream', 'gpuMB'), callsN: calls('dream', 'N'), callsE: calls('dream', 'E'), callsS: calls('dream', 'S'), callsW: calls('dream', 'W'), callsTall: calls('dream', 'tall'), callsMist: calls('dream', 'mist'), callsInk: calls('dream', 'ink'), callsDawn: calls('dream', 'dawn'), fps: m('dream', 'fps'), fpsMist: m('dream', 'fpsMist'), callsStW: calls('dream', 'stW'), callsStE: calls('dream', 'stE'), callsStCourt: calls('dream', 'stCourt'), callsStTunnel: calls('dream', 'stTunnel'), fpsStadium: m('dream', 'fpsStadium'), callsFairArch: calls('dream', 'fairArch'), callsFairArena: calls('dream', 'fairArena'), callsFairCarousel: calls('dream', 'fairCarousel'), callsFairStage: calls('dream', 'fairStage'), fpsFair: m('dream', 'fpsFair'), fpsPractice: m('dream', 'fpsPractice') }));
+    console.log(`MEDIAN ${profile} (${runs} runs) dream ${JSON.stringify(list[0].enter.size)}: ` + JSON.stringify({ enterMs: m('enter', 'enterMs'), genMeshMs: m('enter', 'genMs') + m('enter', 'meshMs'), chunks: m('dream', 'chunks'), verts: m('dream', 'verts'), gpuMB: m('dream', 'gpuMB'), callsN: calls('dream', 'N'), callsE: calls('dream', 'E'), callsS: calls('dream', 'S'), callsW: calls('dream', 'W'), callsTall: calls('dream', 'tall'), callsMist: calls('dream', 'mist'), callsInk: calls('dream', 'ink'), callsDawn: calls('dream', 'dawn'), fps: m('dream', 'fps'), fpsMist: m('dream', 'fpsMist'), callsStW: calls('dream', 'stW'), callsStE: calls('dream', 'stE'), callsStCourt: calls('dream', 'stCourt'), callsStTunnel: calls('dream', 'stTunnel'), fpsStadium: m('dream', 'fpsStadium'), callsFairArch: calls('dream', 'fairArch'), callsFairArena: calls('dream', 'fairArena'), callsFairCarousel: calls('dream', 'fairCarousel'), callsFairStage: calls('dream', 'fairStage'), fpsFair: m('dream', 'fpsFair'), fpsPractice: m('dream', 'fpsPractice'), fpsWindy: m('dream', 'fpsWindy'), fpsKnot: m('dream', 'fpsKnot') }));
   }
   await browser.close();
   server.close();

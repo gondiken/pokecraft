@@ -134,7 +134,7 @@ export async function checkHills() {
       if (H.inFoot(x, z)) got.foot = true;
       if (H.inMassif(x, z) && (y > H.MASSIF.top || H.inBox(H.VALLEY_A, x, z) || H.inBox(H.VALLEY_B, x, z))) got.castle = true;
       const l = P.landAt(x, z);
-      if (l === 'toytown' && !P.inToyWall(x, z)) got.toytown = true;
+      // (2026-12-11: Clockwork Toytown is open, through its gate from Doodle Downs: not checked here, tests/toytownbots.mjs plays its way)
       if (l === 'knot') got.knot = true;
     }
     return { got, n: t };

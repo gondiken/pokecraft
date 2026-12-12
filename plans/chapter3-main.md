@@ -108,6 +108,83 @@ Glowcap: a hill raised to 20 with the cave down in it; the world is 48 high, the
 | **Windy Heights** | the sky over the east (floating isles above the clouds) | cotton isles on strings, a weather vane | reached by **Climb** (a crag) or a **Zap** fan; **Sense** hidden cloud steps -> **Sprint** tumbling cloud bridges -> **Lift** a weathervane round to turn the wind -> **Fly** with the wind | gusts push everyone; heavy creatures (Rock, Metal) stand firm |
 | **The Big Knot** | the far south-east corner | the Scribble itself on the skyline, a huge tangle | the last journey: one step from every region, in a new order, and the Scribble's end (chapter 3's story: finishing its drawing) | all twists in turn |
 
+**Clockwork Toytown: built 2026-12-11 (first version; `src/toytown.js`, `src/toytownrun.js`, `src/toytownlive.js`, bots `tests/toytownbots.mjs`,
+spec `toytown`).** On the square page's Toytown box (x 224..303, z 0..86), through the gate in its west wall from Doodle Downs. Every
+step uses the ability's existing rule, nothing new to learn:
+1. **Tin Street (Sneak):** a lamp soldier and two marchers on beats; three side pockets to wait in. Walking straight down it, running, a
+   non-sneaker and a flier are always spotted; creeping pocket to pocket when the marcher has gone back past you gets through.
+2. **The Tin Tram (Zap):** zap the coil at its stop; the charge lasts 4 s and the tram needs about 11, so zap each of the three poles as it
+   comes by. Zapping once, or pressing Zap! while looking ahead, stalls it (puffed back to the stop).
+3. **The Toppling Tunnel (Rewind):** four gates topple shut as you come near; Rewind! turns one back, read its hand before walking under it.
+4. **The cog (Lift):** float it from its pedestal to the window and into its socket behind; a brass pendulum swings across the window on
+   the cog's own clock (it starts when you lift it), so dragging it straight over always meets the weight; wait at the window and go
+   right after the weight swings by. The socket opens the gatehouse.
+5. **The gatekeeper (Charm):** a big grumpy goat in the gatehouse; charm it while its eyes are on you.
+Then the Clock Square: the knot (patch 32, Grandtock) under the stopped clock, whose hands turn once it is free.
+
+Bot table (8 tries each, 60 / 20 fps): sneak skilled 8/8, kid 8/8, straight / running / non-sneaker / flier 0; zap skilled 8/8, a kid
+0.35 s late 8/8, once / mash / non-zapper 0; rewind skilled 8/8, kid 8/8, straight / non-rewinder 0; lift skilled 8/8, kid 8/8, straight
+/ slow-straight / non-lifter 0; charm skilled 8/8, mash / pressing while it turns / non-charmer 0.
+
+Guesses (owner, please say): the Rewind step's skill is thin (a rusher who rewinds each gate as it shuts also gets through: only
+walking on without rewinding fails); the team is 3 in Wobbleland, so the five steps need box swaps ("Find one"); the gatekeeper is a
+goat (Charm's grumpy kinds); the gate is open from the start (no step before it); the fight twist (moving floors) and an ending friend
+are not built.
+
+**Windy Heights: built 2026-12-11 (first version; `src/windyheights.js`, `src/windyrun.js`, `src/windylive.js`, bots `tests/windybots.mjs`,
+spec `windy`).** Cotton isles at y 38 over Toytown's box (above the cloud ceiling 26 and every Toytown roof), reached from the Clock
+Square. Every step again uses the ability's existing rule:
+0. **Up (Climb or Zap):** the Windy Crag, a stone pillar in the Clock Square that climbers grip, and beside it a fan in the square's floor
+   whose coil you zap to ride its wind up. A walker or a flier never gets up (fliers stop at the cloud ceiling).
+1. **The hidden steps (Sense):** the Echo Path's hush stones (sneaksense.js), turned to run west from the crag to the Kite Isle.
+2. **The tumbling bridge (Sprint):** the Tumble Run's cloud bridge (zapsprint.js) east to the Vane Isle, 34 long with five hurdles. New
+   option `early`: it starts tumbling as soon as you are over it, so jumping onto it gives no lead (bunny-hopping won before that).
+3. **The weathervane's arrow (Lift):** float the arrow from its plinth through the round window of the vane house, where a windmill's four
+   sails turn on the arrow's own clock (liftrewind.js float stone with `boxes`, like Toytown's pendulum); wait at the window, go right
+   after a sail passes, drop it in its cup. The vane turns the wind south.
+4. **Ride the wind (Fly):** a snaking ribbon of wind (shown by streaks) carries a flier over the gap to the Knot Isle; outside it a flier
+   sinks (it is above the cloud ceiling) and is puffed back. Done = a cloud walk over the gap, so the way home needs no wings.
+Then the Knot Isle: the knot (patch 35, Whaloft), with tangles 33 (Kite Isle) and 34 (Vane Isle). Down pads on each isle take you back
+to the Clock Square.
+
+Bot table (60 / 20 fps): up climber / zapper 2/2, walker / flier 0; sense skilled and a Sound creature 8/8, a kid 8/8, one echo / straight
+on / climber / flier 0; sprint skilled and a kid jumping a few blocks early 6/6, never jumping / bunny-hopping / a non-sprinter / a flier
+0; lift skilled 8/8, a kid 0.4 s late 8/8, dragging straight / non-lifter 0; fly skilled, keys-only and a kid 0.3 s late 8/8, 0.6 s late
+0, straight across / before the vane is turned / a walker 0.
+
+Performance (`node tests/perf.mjs 1 --realm=wobble`, new `fpsWindy` = on the Vane Isle looking west over the bridge and the town):
+desktop 10.2 fps there against 12.3 at the arrival, the iPad profile 5.5 against 6.1 (about a tenth less: the town below is in view);
+chunks 361, 0.98 M vertices, 35 MB. Worth trying on the real iPad; the guard (fewer pixels while slow) covers it.
+
+Guesses (owner, please say): the step order Sense, Sprint, Lift, Fly (the plan's); the clock tower is frosted from y 21 like the houses
+(a climber on it could glide onto the Vane Isle); the monsters (Sky, Electric, Bubble, Drake) and Whaloft as the Grumble; the isles hang
+in the sky without strings drawn yet; the fight twist (gusts, heavy creatures stand firm) and an ending friend are not built.
+
+**The Big Knot: built 2026-12-12 (first version; `src/bigknot.js`, `src/bigknotrun.js`, `src/bigknotlive.js`, bots
+`tests/bigknotbots.mjs`, spec `bigknot`).** The finale, in the Big Knot's east box (x 251..303, z 221..303), dug down into its thorny
+hills (floors at 10, walls ice from 21 so nobody climbs out, the hills 33+ over the wings' ceiling). One step from each region, in a new
+order, every one through the shared rules:
+0. **The Thorn Gate** in the castle's foot's east edge (x 251..253, z 236..240): a tangle that unravels once the three big knots are
+   free (Scribble Castle 27, Toytown 32, Windy Heights 35). GUESS. Its patches (36, 37) wait for the gate too.
+1. **The Ink Pit (Sense, Windy's):** from the Thorn Yard (patch 36), hidden stones run south over a pit of ink (a hush bridge turned
+   south). The ink pulls fliers down, the pit's walls are ice (no wall-crawling round it).
+2. **The Thorn Gates (Rewind, Toytown's):** from the Ink Ledge a tunnel west whose gates topple shut as you come.
+3. **Up to the Nest (Climb or Zap, the castle's):** a stone crag and a fan in the Nest Yard up to the flattened hilltop at 33.
+4. **The Scribble's Nest:** the last knot (patch 37), then the ending (Alper's card; built with the recommended one, GUESS, easy to
+   swap in `bigknotlive.js` ENDING): the Wizard comes and finishes drawing the Scribble; it waits at Inkpot Camp and the page fills with colour.
+   **Alper chose this ending on his card (2026-12-12): "Fight, then the Wizard draws it".** The Scribble is a Notquite (GUESS: "it is not
+   finished yet" fits a drawing the Wizard never finished), a camp friend (`pw:wobble:scribble`), not your team.
+
+Bots (`node tests/bigknotbots.mjs`, 60 / 20 fps, wins of tries): the gate, shut with two knots free: real W stops at x 250.7; open: walks in.
+Sense: skilled 4/4 and a Sound creature 4/4 (about 8 s), a kid 4/4, naive / straight / a climber / a flier / flying straight over the pit
+0 (the ink pulls fliers down). Rewind: skilled and a kid 0.35 s late 8/8 (about 3.3 s), hasty 8/8, straight in / a non-rewinder 0 (GUESS,
+as in Toytown: rewinding each gate as it falls wins; the skill is seeing it fall in time). Up: a climber 2/2, a zapper 2/2, a walker,
+a climber on the Nest's frozen wall, a flier 0. Perf (`perf.mjs 1 --realm=wobble`, on the Ink Ledge): desktop 9.5 fps, iPad profile 5.7
+(Windy Heights 5.2, Practice Book 5.9 in the same run). Spec `bigknot` passes (gate, rows, arrow, the steps through the game's loop, a
+reload, the ending, the iPad).
+Other guesses: the patches' monsters (Doodle and Paper creatures), the order (Sense, Rewind, then Climb / Zap), the Needs card at the crag
+says Climb (Zap works too), the adventure's tip words. Not built: a fight twist for the knot's rings.
+
 ## 4. Build order (each one session; each with naive / skilled bots, real keys, an iPad run and a perf probe)
 
 1. **Done:** the bigger page, the Practice Pages, the arrow round them, perf measured.
