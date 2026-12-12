@@ -431,3 +431,23 @@ giant, strong swimmer: it swims you up the rapids into the mouth. Going out is t
 water, so Freeze does nothing to it (one rule per ability stays true).
 
 Removed again: the moat, `PageEdge`, `offPage` voids, the "Ink!" puff.
+
+## 9. Alper's playtest of Scribble Castle (2026-12-12, on Normal)
+
+Alper: "dig is hard but doable and fun. push was quite easy, just discovering what to do was a bit tricky, but then it was super short.
+climb was quite hard, but fun. I'd keep it as is. zap was fun, difficulty was just right, but the challenge was too short (or maybe
+there's more to it that I didn't discover yet because I don't know what to do after I used that wind upwards to climb that summit)."
+
+Changed (Dig and Climb untouched):
+
+- **Push (the Boulder Crossing):** three boulder lanes instead of two (z 168, 163, 158); the third rolls the other way (east), so you look
+  both ways. A gold arrow stands on the stone's back pointing up the tunnel, and a gold ring on the second valley's floor shows where it
+  goes; the guide says "Push the big stone" / "Push it to the gold ring". Bots: skilled and a kid 0.35 s late 12/12 at 60 and 20 fps
+  (about 18 s, was 13); holding W and a player who only watches the westward lanes never. Easy, Hard and Easy with the most kind help pass.
+- **Zap (the Swinging Fans):** the first fan's wind now stops at the **Fan Ledge** (x 265..272, z 108..115, top 35, ice sides) beside the
+  summit's foot. Hop east onto it from the wind, zap its own coil, and ride the second fan (narrower sweep, a little faster, starting the
+  other way) up over the summit. Bots: skilled and kid 12/12 (about 9 s, was 4.5); standing still, standing at an end, never hopping off,
+  a non-zapper and a flier never. `hillscheck` proves the ledge is not reached on foot and the summit not from the ledge.
+- **What comes after the summit:** the knot 27 (Stompasaur) waits up there, but only once the castle's six other patches (21-26) are
+  free. Before that the summit was simply empty. Now reaching it says so: "The castle's big knot sleeps up here. Free the castle's other
+  scribble patches first (n left)!".

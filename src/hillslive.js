@@ -3,14 +3,15 @@
 // blocks through LiveCells, its clocks standing still while the game is paused or in a fight); this draws what a child must SEE:
 //   the Landslide   a lantern in every safe pocket; while the hill rumbles, dust shakes off the slope and crumbs trickle into the tunnel;
 //                   a slide = a puff of earth out of the mouth
-//   the Crossing    the big stone (a rounded boulder over its hidden cells), the boulders rolling across, dust out of a lane's hole
-//                   before one comes
+//   the Crossing    the big stone (a rounded boulder over its hidden cells) with a gold arrow on its back (push this way), the gold
+//                   ring where it must go, the boulders rolling across, dust out of a lane's hole before one comes
 //   the Stone Fall  the loose stones on the cliff's top, wobbling before they drop, and falling down their column
-//   the Fan         the copper coil with five lamps (its charge), the fan, its wind as a swinging see-through column with streaks
+//   the Fans        each copper coil with five lamps (its charge), its fan, its wind as a swinging see-through column with streaks
 // A step got through saves `pw:wobble:hills:<step>` at once (game.beaten + save), the Wizard says a line.
 import * as THREE from 'three';
 import { LiveCells } from './livecells.js';
 import { HillsRun, lane, stoneOf } from './hillsrun.js';
+import { HILL_PATCHES, SUMMIT, FANS, LEDGE, legOf } from './bumpyhills.js';
 import { SLIDE, slideZ, CROSS, CLIMB, FAN, MASSIF, HILLS, STEPS, hillsKey, inHills } from './bumpyhills.js';
 import { FULL } from './zapsprint.js';
 const KNOT_KEY = 'pw:wobble:patch27'; // (wobbleland.js patchKey(27): not imported, wobbleland.js imports bumpyhills.js)
@@ -23,13 +24,18 @@ const WORDS = {
   enter: '🏰 Scribble Castle! Each of your creatures helps on the way up.',
   slide: 'The hill slid back in! Hide in a lit pocket when it rumbles.',
   safe: 'Safe! Now dig on, to the next lantern ⛏️', // (owner 2026-12-06: "I reach a yellow glowing area safely, but nothing ever happens")
-  boulder: 'Bonk! Push when a boulder has just rolled by.',
+  boulder: 'Bonk! Push when a boulder has just rolled by. Look both ways!',
   stonefall: 'A stone knocked you down! Step aside when one wobbles above you.',
   fell: 'You fell out of the wind! Keep under it as it swings.',
   rundown: 'The fan ran down. Zap it again!',
+  ledge: 'Another coil! Zap the second fan ⚡',
   heavy: { slide: 'Packed earth! Only a digger can dig it.', stone: 'Too heavy! Only a strong creature can push it.', coil: 'A copper coil! Only an electric creature can zap it.' },
-  done: { dig: '⛏️ You dug through the landslide!', push: '🪨 The stone plugs the boulder hole. No more boulders!', climb: '🧗 You climbed the Stone Fall!', zap: '⚡ Up on the summit! The fan blows straight up now.' },
+  done: { dig: '⛏️ You dug through the landslide!', push: '🪨 The stone is in its ring. No more boulders!', climb: '🧗 You climbed the Stone Fall!', zap: '⚡ Up on the summit! The fans blow straight up now.' },
+  // owner 2026-12-12 (Alper: "I don't know what to do after I used that wind upwards to climb that summit"): the summit's big knot only
+  // wakes once the castle's other patches are free; up there, say so (and how many are left)
+  sleeps: n => `🏰 The castle's big knot sleeps up here. Free the castle's other scribble patches first (${n} left)!`,
 };
+const patchesLeft = beaten => HILL_PATCHES.filter(q => !q.last && !(beaten || []).includes('pw:wobble:patch' + q.id)).length;
 const COL = { earth: 0x8a5a32, crumb: 0x6e4626, stone: 0x8d8a86, rock: 0x6f6a64, copper: 0xd07a3a, lampOn: 0xffe14a, lampOff: 0x4a3a2a, wind: 0xdff6ff, lantern: 0xffd27a, dust: 0xb89a74 };
 
 class HillsPiece {
@@ -61,18 +67,31 @@ export class HillsLook extends HillsPiece {
     this.boulders = new THREE.InstancedMesh(ball, new THREE.MeshLambertMaterial({ color: COL.rock, flatShading: true }), CROSS.lanes.length);
     // the cliff's loose stones (one a column)
     this.rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.48, 0), new THREE.MeshLambertMaterial({ color: COL.rock, flatShading: true }), CLIMB.x1 - CLIMB.x0 + 1);
-    // the coil (a copper post), its lamps, the fan's hub, the wind
-    const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 1.1, 10), new THREE.MeshLambertMaterial({ color: COL.copper, emissive: 0x3a1a08 }));
-    coil.position.set(FAN.coil[0] + 0.5, FAN.coil[1] + 0.55, FAN.coil[2] + 0.5);
-    this.lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), 5);
-    for (let i = 0; i < 5; i++) this.put(this.lamps, i, FAN.coil[0] + 0.5 + Math.cos(i * 1.256) * 0.36, FAN.coil[1] + 0.25 + i * 0.18, FAN.coil[2] + 0.5 + Math.sin(i * 1.256) * 0.36, 1, 1, 1);
-    this.hub = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.35, 12), new THREE.MeshLambertMaterial({ color: 0x5a5a64 }));
-    this.blades = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.35), new THREE.MeshLambertMaterial({ color: 0xc8c8d0 }));
-    this.blades2 = this.blades.clone(); this.blades2.rotation.y = Math.PI / 2; this.blades.add(this.blades2);
-    this.wind = new THREE.Mesh(new THREE.BoxGeometry(FAN.half * 2, FAN.y1 - FAN.y0 + 1, FAN.z1 - FAN.z0 + 1), new THREE.MeshBasicMaterial({ color: COL.wind, transparent: true, opacity: 0.22, depthWrite: false }));
-    this.streaks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.9, 0.06), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }), 16);
+    // each fan: the coil (a copper post), its lamps, the fan's hub and blades, the wind (owner 2026-12-12: two fans)
+    const coilGeo = new THREE.CylinderGeometry(0.28, 0.34, 1.1, 10), coilMat = new THREE.MeshLambertMaterial({ color: COL.copper, emissive: 0x3a1a08 });
+    const hubGeo = new THREE.CylinderGeometry(0.9, 1.1, 0.35, 12), hubMat = new THREE.MeshLambertMaterial({ color: 0x5a5a64 });
+    const bladeGeo = new THREE.BoxGeometry(2.6, 0.08, 0.35), bladeMat = new THREE.MeshLambertMaterial({ color: 0xc8c8d0 });
+    const windMat = new THREE.MeshBasicMaterial({ color: COL.wind, transparent: true, opacity: 0.22, depthWrite: false });
+    this.lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), 5 * FANS.length);
+    this.fans = FANS.map((F, f) => {
+      const coil = new THREE.Mesh(coilGeo, coilMat); coil.position.set(F.coil[0] + 0.5, F.coil[1] + 0.55, F.coil[2] + 0.5);
+      for (let i = 0; i < 5; i++) this.put(this.lamps, f * 5 + i, F.coil[0] + 0.5 + Math.cos(i * 1.256) * 0.36, F.coil[1] + 0.25 + i * 0.18, F.coil[2] + 0.5 + Math.sin(i * 1.256) * 0.36, 1, 1, 1);
+      const hub = new THREE.Mesh(hubGeo, hubMat), blades = new THREE.Mesh(bladeGeo, bladeMat), b2 = new THREE.Mesh(bladeGeo, bladeMat); b2.rotation.y = Math.PI / 2; blades.add(b2);
+      const wind = new THREE.Mesh(new THREE.BoxGeometry(F.half * 2, F.y1 - F.y0 + 1, F.z1 - F.z0 + 1), windMat);
+      this.group.add(coil, hub, blades, wind);
+      return { F, hub, blades, wind };
+    });
+    this.hub = this.fans[0].hub; this.blades = this.fans[0].blades; this.wind = this.fans[0].wind; // (the first fan's: old callers)
+    this.streaks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.9, 0.06), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }), 16 * FANS.length);
+    // the Crossing's signs (owner 2026-12-12, Alper: "just discovering what to do was a bit tricky"): a gold arrow on the stone's back
+    // pointing up the tunnel, and a gold ring on the second valley's floor where the stone must go
+    const gold = new THREE.MeshBasicMaterial({ color: 0xffd23a, side: THREE.DoubleSide });
+    const arrow = new THREE.Shape(); arrow.moveTo(0, 0.55); arrow.lineTo(0.5, 0); arrow.lineTo(0.2, 0); arrow.lineTo(0.2, -0.5); arrow.lineTo(-0.2, -0.5); arrow.lineTo(-0.2, 0); arrow.lineTo(-0.5, 0); arrow.closePath();
+    this.arrow = new THREE.Mesh(new THREE.ShapeGeometry(arrow), gold); this.arrow.name = 'hills-arrow';
+    this.goal = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.25, 24), gold); this.goal.rotation.x = -Math.PI / 2; this.goal.name = 'hills-goal';
+    this.goal.position.set(CROSS.x0 + 1, CROSS.y + 0.04, CROSS.end + 1);
     for (const m of [this.lanterns, this.dust, this.boulders, this.rocks, this.lamps, this.streaks]) { m.frustumCulled = false; this.group.add(m); }
-    this.group.add(this.stone, coil, this.hub, this.blades, this.wind);
+    this.group.add(this.stone, this.arrow, this.goal);
     this.group.visible = false;
     // the ending: once the knot on the summit is free, a crayon rainbow arcs from the summit down to where the journey began (seen from afar)
     this.rainbow = new THREE.Group(); this.rainbow.visible = false; this.rainbow.name = 'hills-rainbow';
@@ -92,16 +111,20 @@ export class HillsLook extends HillsPiece {
   // E / a tap at its earth or the coil WITHOUT the ability: the why line (once); with it, use() above acts
   hit() { const p = this.game.player; if (!this.run || !p) return false; const a = this.run.aimed(p, this.abilities(p)); if (!a || a.ok) return false; this.run.use(p, this.abilities(p)); return true; }
   pressWhy(p) { return this.hit(); }
-  // the guide (WobbleLive.aim asks every piece first): only while the fan blows, the arrow is the wind itself
+  // the guide (WobbleLive.aim asks every piece first): only while a fan blows, the arrow is its wind (the ledge's fan once you are up on it)
   aim(p) {
-    if (!this.run || !this.run.blowing() || this.run.done.zap || Math.hypot(p.x - FAN.x, p.z - FAN.z0 - 1) > 12 || p.y < MASSIF.top) return null;
-    return { x: this.run.windNow(), z: FAN.z0 + 1, text: (a, m) => `💨 Into the wind! ${a} ${m}m` };
+    if (!this.run || this.run.done.zap) return null;
+    const F = p.y > LEDGE.top + 0.5 ? FANS[1] : FANS[0];
+    if (!this.run.blowing(F.id) || Math.hypot(p.x - F.x, p.z - F.z0 - 1) > 12 || p.y < F.y0 - 1) return null;
+    return { x: this.run.windNow(F.id), z: F.z0 + 1, text: (a, m) => `💨 Into the wind! ${a} ${m}m` };
   }
   say(id, text) { if (this.told.has(id)) return; this.told.add(id); this.game.ui?.toast?.(text); }
   saveStep(step) {
     const g = this.game, key = hillsKey(step);
     if (!(g.beaten ??= []).includes(key)) g.beaten.push(key);
-    g.ui?.toast?.(WORDS.done[step]);
+    const left = step === 'zap' ? patchesLeft(g.beaten) : 0;
+    g.ui?.toast?.(left ? WORDS.sleeps(left) : WORDS.done[step]);
+    if (left) this.summitSaid = left;
     g.save?.(true);
   }
   event(e) {
@@ -112,8 +135,8 @@ export class HillsLook extends HillsPiece {
     else if (e.kind === 'boulder') { play('pumpkinsplat'); this.say('boulder', WORDS.boulder); }
     else if (e.kind === 'stonefall') { play('pumpkinsplat'); this.say('stonefall', WORDS.stonefall); }
     else if (e.kind === 'fell') this.say('fell', WORDS.fell);
-    else if (e.kind === 'zapped') { play('fx:electric'); this.s.puff({ x: FAN.coil[0] + 0.5, y: FAN.coil[1] + 1.2, z: FAN.coil[2] + 0.5, colour: COL.lampOn }); }
-    else if (e.kind === 'rundown') { if (p && Math.hypot(p.pos.x - FAN.x, p.pos.z - FAN.z0) < 14) this.say('rundown', WORDS.rundown); }
+    else if (e.kind === 'zapped') { const F = FANS[e.fan ?? 0]; play('fx:electric'); this.s.puff({ x: F.coil[0] + 0.5, y: F.coil[1] + 1.2, z: F.coil[2] + 0.5, colour: COL.lampOn }); }
+    else if (e.kind === 'rundown') { const F = FANS[e.fan ?? 0]; if (p && Math.hypot(p.pos.x - F.x, p.pos.z - F.z0) < 14 && Math.abs(p.pos.y - F.y0) < 5) this.say('rundown', WORDS.rundown); }
     else if (e.kind === 'heavy') this.say('heavy-' + e.what, WORDS.heavy[e.what]);
     else if (e.kind === 'puffed' && p) { play('boing'); this.s.puff({ x: p.pos.x, y: p.pos.y + 1, z: p.pos.z, colour: 0xffffff }); }
     else if (e.kind === 'done') { play('win'); this.saveStep(e.step); }
@@ -127,6 +150,11 @@ export class HillsLook extends HillsPiece {
     const here = inHills(p.pos.x, p.pos.z);
     if (here && !this.inside && !this.game.toldOnce?.has('hills:enter')) { this.game.toldOnce?.add('hills:enter'); this.game.ui?.toast?.(WORDS.enter); }
     this.inside = here;
+    // on the Fan Ledge for the first time: the second coil; on the summit while its knot still sleeps: why (once a visit, again when fewer are left)
+    const leg = legOf(p.pos), up = leg === 4 && p.pos.y > SUMMIT.top + 0.5;
+    if (p.onGround && p.pos.y > LEDGE.top + 0.5 && p.pos.y < LEDGE.top + 2 && p.pos.x >= LEDGE.x0 && p.pos.x < LEDGE.x1 + 1 && p.pos.z >= LEDGE.z0 && p.pos.z < LEDGE.z1 + 1 && !this.run.done.zap) this.say('ledge', WORDS.ledge);
+    if (up && !this.onTop) { const n = patchesLeft(this.game.beaten); if (n && n !== this.summitSaid && this.run.done.zap) { this.summitSaid = n; this.game.ui?.toast?.(WORDS.sleeps(n)); } }
+    this.onTop = up;
     if (this.playing()) { this.clock += dt; for (const e of this.run.step(p, dt)) this.event(e); }
     const near = Math.max(HILLS.x0 - p.pos.x, p.pos.x - HILLS.x1, HILLS.z0 - p.pos.z, p.pos.z - HILLS.z1) < FAR - 40;
     this.group.visible = near;
@@ -147,13 +175,18 @@ export class HillsLook extends HillsPiece {
     if (R.stone != null) {
       const z = R.from != null ? R.from + (R.stone - R.from) * R.k : R.stone;
       this.stone.position.set(CROSS.x0 + 1, CROSS.y + 1, z + 1); this.stone.rotation.x = -z * 0.9; this.stone.scale.setScalar(0.98);
+      // the arrow stands up on its back (south face), pointing up = up the tunnel, and bobs a little
+      this.arrow.position.set(CROSS.x0 + 1, CROSS.y + 1.1 + Math.sin(T * 3) * 0.08, z + 2.06);
     }
+    this.arrow.visible = R.stone != null; this.goal.visible = R.stone != null;
+    if (this.goal.visible) this.goal.scale.setScalar(1 + Math.sin(T * 4) * 0.06);
     const tc = R.clock('push');
     let bi = 0;
     if (!R.done.push) for (const L of CROSS.lanes) {
       const b = lane(L, tc);
       if (b.x != null) put(this.boulders, bi++, b.x, CROSS.y + 1, L.z + 1, 0.95, 0.95, 0.95, 0, 0, b.x * 0.9);
-      if (b.rumble) for (let j = 0; j < 10 && di < 110; j++) put(this.dust, di++, CROSS.from - 0.2 - ((T * 2 + j * 0.2) % 1) * 1.5, CROSS.y + 0.3 + (j % 3) * 0.6, L.z + 0.3 + (j % 4) * 0.45, 0.12, 0.12, 0.12, j);
+      const out = (L.dir ?? -1) > 0 ? 1 : -1;
+      if (b.rumble) for (let j = 0; j < 10 && di < 118; j++) put(this.dust, di++, b.hole + (out > 0 ? 1.2 : -0.2) + out * ((T * 2 + j * 0.2) % 1) * 1.5, CROSS.y + 0.3 + (j % 3) * 0.6, L.z + 0.3 + (j % 4) * 0.45, 0.12, 0.12, 0.12, j);
     }
     this.boulders.count = bi;
     // the Stone Fall: each column's stone, resting and wobbling on the top, or falling
@@ -167,21 +200,23 @@ export class HillsLook extends HillsPiece {
       }
     }
     this.rocks.count = ri;
-    // the fan: lamps = its charge, the blades spin while it blows, the wind where it blows now
-    const on = R.blowing(), lit = R.done.zap ? 5 : Math.ceil(R.charge / FULL.fan * 5), wx = R.windNow();
-    for (let i = 0; i < 5; i++) this.lamps.setColorAt(i, new THREE.Color(i < lit ? COL.lampOn : COL.lampOff));
-    this.lamps.instanceColor.needsUpdate = true;
-    this.hub.position.set(wx, FAN.y0 + 0.2, (FAN.z0 + FAN.z1 + 1) / 2);
-    this.blades.position.set(wx, FAN.y0 + 0.45, (FAN.z0 + FAN.z1 + 1) / 2); this.blades.rotation.y += on ? 0.5 : 0.01;
-    this.wind.visible = on;
-    this.wind.position.set(wx, (FAN.y0 + FAN.y1 + 1) / 2, (FAN.z0 + FAN.z1 + 1) / 2);
+    // the fans: lamps = each one's charge, the blades spin while it blows, the wind where it blows now
     let si = 0;
-    if (on) for (let j = 0; j < 16; j++) { const u = (T * 0.9 + j / 16) % 1; put(this.streaks, si++, wx + Math.sin(j * 2.1) * FAN.half * 0.8, FAN.y0 + u * (FAN.y1 - FAN.y0 + 1), FAN.z0 + 0.3 + (j % 4) * 0.45, 1, 1, 1); }
+    for (const { F, hub, blades, wind } of this.fans) {
+      const on = R.blowing(F.id), lit = R.done.zap ? 5 : Math.ceil(R.charges[F.id] / FULL.fan * 5), wx = R.windNow(F.id), zm = (F.z0 + F.z1 + 1) / 2;
+      for (let i = 0; i < 5; i++) this.lamps.setColorAt(F.id * 5 + i, new THREE.Color(i < lit ? COL.lampOn : COL.lampOff));
+      hub.position.set(wx, F.y0 + 0.2, zm);
+      blades.position.set(wx, F.y0 + 0.45, zm); blades.rotation.y += on ? 0.5 : 0.01;
+      wind.visible = on;
+      wind.position.set(wx, (F.y0 + F.y1 + 1) / 2, zm);
+      if (on) for (let j = 0; j < 16; j++) { const u = (T * 0.9 + j / 16) % 1; put(this.streaks, si++, wx + Math.sin(j * 2.1) * F.half * 0.8, F.y0 + u * (F.y1 - F.y0 + 1), F.z0 + 0.3 + (j % 4) * 0.45, 1, 1, 1); }
+    }
+    this.lamps.instanceColor.needsUpdate = true;
     this.streaks.count = si;
     this.dust.count = di;
     for (const m of [this.dust, this.boulders, this.rocks, this.lamps, this.streaks, this.lanterns]) m.instanceMatrix.needsUpdate = true;
   }
-  info() { return this.run ? { hills: this.run.info(), hillsWord: this.game.player ? this.near(this.game.player) : null, hillsShown: this.group.visible, hillsRainbow: this.rainbow.visible } : {}; }
+  info() { return this.run ? { hills: this.run.info(), hillsWord: this.game.player ? this.near(this.game.player) : null, hillsShown: this.group.visible, hillsRainbow: this.rainbow.visible, hillsSigns: this.arrow.visible && this.goal.visible } : {}; }
 }
 export const HILLS_PIECES = [HillsLook];
 export { STEPS };

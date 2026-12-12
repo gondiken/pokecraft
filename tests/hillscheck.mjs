@@ -89,6 +89,11 @@ export async function checkHills() {
   const top = H.MASSIF.top + 1, r3 = walk(Math.floor(H.CLIMB.start[0]), top, H.CLIMB.face); steps.climbed = where(r3);
   if (!steps.climbed.plateau || !patchAt(r3, 26) || !r3.at(Math.floor(H.FAN.start[0]), Math.floor(H.FAN.start[2]))) problems.push('from the Stone Fall\'s top: the plateau, patch 26 or the fan cannot be reached');
   if (steps.climbed.summit) problems.push('from the plateau the summit can be walked or jumped onto');
+  // owner 2026-12-12: the Fan Ledge (the second fan's) is only reached by the first fan's wind, and the summit from it only by the second's
+  out.ledgeOnFoot = r3.at(H.LEDGE.x0 + 3, H.LEDGE.z0 + 3, H.LEDGE.top + 1);
+  if (out.ledgeOnFoot) problems.push('the Fan Ledge can be walked or jumped onto from the plateau');
+  const rl = walk(H.LEDGE.x0 + 3, H.LEDGE.top + 1, H.LEDGE.z0 + 3); out.ledgeToSummit = where(rl).summit ?? false;
+  if (out.ledgeToSummit) problems.push('the summit can be walked or jumped onto from the Fan Ledge');
   // 4: the summit (the fan): patch 27 on it
   const r4 = walk(Math.floor(H.FAN.x), H.SUMMIT.top + 1, H.SUMMIT.z1 - 2);
   if (!patchAt(r4, 27)) problems.push('on the summit, patch 27 cannot be reached');
