@@ -25,6 +25,10 @@ or swirls on one egg model (two `TYPE_COLORS`, one small shader or two materials
 its family's normal model in its normal colours, so battles, duels, the Book, trades, riding and photo mode see an ordinary creature with
 one extra move. Nothing anywhere else has to learn about mixing.
 
+**Owner 2026-12-13:** "Nest can be in front of the fireplace inside a finished cozy home." "Baby should hatch at level 1, no double XP. No
+need to complicate things. I just want one extra advantage of having the baby, but not sure what it could be." "We also haven't discussed
+the incubation period for eggs." Folded in below: section 3 (the cozy home), section 5 (level 1, the incubation, the extra advantage).
+
 ## 1. The idea in one paragraph
 
 At the end of chapter 2 the Wizard gives you a **nest**. You put it in front of your fireplace at home. At the nest you choose **two of
@@ -47,23 +51,25 @@ get another nest.
 
 - **Not a block** (block ids are used up: CLAUDE.md "free are only 137-139", and those are spoken for). The nest is a **thing you hold**:
   a count in the save (`eggs.nests`), shown as one more hotbar slot 🪺 with its ×n like the limited blocks, greyed at 0.
-- **Putting it down:** with the nest picked and the crosshair on the floor right in front of a Fireplace block (one of the four cells
-  beside it, the floor under it free), the action button says **"Put nest"**. It sits there as a model (twigs, straw, a soft glow from the
-  fire). Anywhere else the button stays dim; a tap says *"Put it right in front of a fireplace!"* (one line, the usual dim-button rule).
-- **Why the fireplace and not a full cozy home:** one look says where it goes, and a child who never finished a cozy home (T22 needs walls,
-  roof, door...) can still put a Fireplace down and play. (**Q1**: or only inside a finished cozy home, as you first said?)
+- **Putting it down (owner 2026-12-13: in front of the fireplace inside a finished cozy home):** with the nest picked and the crosshair on
+  the floor right in front of the Fireplace of a home that qualifies as Cozy (T22 `homes`, its types include `cozy`; one of the four cells
+  beside the Fireplace, the floor under it free), the action button says **"Put nest"**. It sits there as a model (twigs, straw, a soft
+  glow from the fire). Anywhere else the button stays dim, and a tap says why in one line: no home yet *"Put it by the fire in your cozy
+  home!"*, a home that is not cozy yet *"Your home isn't cozy yet. Look at its panel!"* (the home panel already lists what is missing).
+- **If the home stops being cozy** (a wall broken), the nest and egg stay and nothing is lost; the egg just waits (no lines rub off) until
+  the home is cozy again, and the home's meter says so.
 - **Picking it back up:** an empty nest (no egg in it) can be broken like a block and goes back into your hand. A nest with an egg cannot
   (the egg would be lost); the line is *"Wait for your egg to hatch first!"*
 - **Saved** in the save's `eggs.placed` (`{ x, y, z, egg }`), **main world only** (realms and Picture Worlds have no homes, and
   chapter 2's worlds are locked). A broken Fireplace leaves the nest where it is (no rule changes under your feet).
 - **Several nests at once:** if you hold more than one, you can put them by different fireplaces (or both sides of one), each with its own
-  egg. (**Q2**: or one nest down at a time?)
+  egg. (**Q4**: or one nest down at a time?)
 - **Play together:** a friend visiting your world sees your nests and eggs (the `home` message pattern), cannot use them.
 
 ## 4. Choosing the two creatures
 
 - Walk up to an empty nest: the action button says **"Choose two"** and opens a small panel: your team and box (the box's sort and Filter,
-  as everywhere), tap two. **Q3:** any two creatures (recommended: odd pairs are the fun), or only two that share a type?
+  as everywhere), tap two. **Q5:** any two creatures (recommended: odd pairs are the fun), or only two that share a type?
 - Tap **Make an egg!**: both hop out by the nest (their real models), snuggle in for a moment with a little cloud of hearts, and hop back
   into your team / box. **The egg appears at once**, striped in both parents' type colours. The parents are never used up or away.
 - **Never a parent:** Zenithar (legendary), your guardian (the part kit), and the same creature twice. A creature in a trade's escrow is
@@ -79,11 +85,19 @@ get another nest.
   **even of another type**: a Fire baby from a Fire + Ice pair can hatch knowing an Ice move. That is the reason to plan pairs. The Book
   says *"Learned from Frostlet"*. Not a big move (T25: wild and young creatures never start with one); if the other parent knows only big
   moves, the baby gets the other parent's family's first ordinary move.
-- **Its level (Q4):** recommended **level 5**: a real baby, first form, it evolves the usual way. Raising it is levelling it, helped by a
-  **"learns fast" boost: double XP until level 30** (the Coach Dex `xpBoost` idea, on the creature). Alternative: hatch at your team's
-  lowest level minus 10 (useful at once, but a level-60 first form would evolve the moment it battles).
+- **Its level (owner 2026-12-13):** **level 1**, no XP boost. A real baby: first form, it evolves the usual way.
+- **The extra advantage (owner 2026-12-13: "one extra advantage ... not sure what it could be"), recommended: an ability from the other
+  parent.** Besides the other parent's move, the baby also gets **one ability of the other parent's type** (chapter 3, abilities.js), so a
+  Fire baby from a Fire + Ice pair can also **Freeze** in Wobbleland. It is the guardian's chosen-ability rule (`ab`, `cleanChoice`: never
+  Fly, which comes from a body with wings) on an ordinary creature: `abilitiesOf(sp, c)` adds `c.ab`. Shown as one more chip on its card,
+  with a small 🥚 corner. Why this one: it is something no wild creature can ever have, it makes planning the pair matter (which two
+  creatures, for which place), and it fits the game the son plays now. Every ability place still needs its ability (the bots check the
+  ability, not the type), so nothing gets a shortcut. Which of the other parent's abilities: the one listed first for its type, or (**Q2**)
+  you pick it at the nest. Other options if you'd rather: always rideable when its kind can be (wild ones 1 in 4), or a bit more of
+  every stat than a wild one of its kind.
 
-**The lines (raising the egg):** the egg wears **8 pencil lines**. Every adventure rubs some off, on every egg in your nests at once, from
+**The incubation (owner 2026-12-13: "we haven't discussed the incubation period"), recommended: by playing, not by the clock.** The
+egg wears **8 pencil lines**. Every adventure rubs some off, on every egg in your nests at once, from
 anywhere (one rule, one table in `eggs.js`):
 
 | Event (anywhere) | Lines | Already an event in |
@@ -93,7 +107,9 @@ anywhere (one rule, one table in `eggs.js`):
 | Finish a Wobbleland place, rescue a Camp friend, a hills step | 2 | campfriends.js `rescue`, hillsrun.js keys |
 | Walk, ride, fly or swim 300 blocks (summed) | 1 | main.js (player position each frame) |
 
-About 10-20 minutes of play. No clock that runs while the game is closed, no "come back in 2 hours", nothing that can go wrong: an egg
+About **10-20 minutes of play**, so a nest made at the start of a session hatches before it ends. (**Q3**: longer, e.g. 16 lines, about
+30-40 minutes, so it spans a couple of sessions? Or a real-time wait, e.g. one day, even with the game closed? I'd avoid that: a child
+waits for nothing and it can't be sped up by playing.) No clock that runs while the game is closed, no "come back in 2 hours", nothing that can go wrong: an egg
 never cools down and a lost battle takes nothing away. **While you are away** a small chip `🥚 3` (lines left; `🥚 ✓` when ready) sits by
 `#party-mini`, so the child knows when to go home; a tap on it opens "Where to go" with a 🪺 row to the nearest nest (T39a).
 
@@ -103,8 +119,7 @@ the box when the team is full), the Book marks it caught, and **the nest crumble
 (`save(true)`): the egg and nest go, the creature comes, in one save.
 
 **Hatched by you:** the baby has a small 🥚 badge on its card and on its Book page *"Hatched by you. Parents: Blazehound and Frostlet."*
-(a traded one keeps it). **Q5:** also "always rideable if its kind can be" (wild ones 1 in 4)? It is a nice reason to hatch rather than catch,
-and costs one line at hatch time (`traits` gets `rideable` when `canHave`).
+(a traded one keeps it).
 
 ## 6. Getting more nests
 
@@ -121,9 +136,8 @@ and costs one line at hatch time (`traits` gets `rideable` when `canHave`).
 ## 7. How to build it (for the builder session)
 
 **Files:**
-- `src/eggs.js` (pure; `SPECIES` / `MOVES` handed in, like `registerMoves`): `EGG` (`lines` 8, `walkPer` 300, `xpBoost` 2 until `fastTo`
-  30, `level` 5), `RUB` (the table above), `firstForm(species)`, `makeEgg(a, b, seed)` -> `{ uid, parents: [spA, spB], types: [colourA,
-  colourB], species, move, rubbed: 0 }`, `rub(eggs, event)` -> events (`rub`, `ready`), `linesLeft`, `hatchInto(egg, makeCreature)`,
+- `src/eggs.js` (pure; `SPECIES` / `MOVES` handed in, like `registerMoves`): `EGG` (`lines` 8, `walkPer` 300, `level` 1), `RUB` (the table above), `firstForm(species)`, `makeEgg(a, b, seed)` -> `{ uid, parents: [spA, spB], types: [colourA,
+  colourB], species, move, ab, rubbed: 0 }`, `rub(eggs, event)` -> events (`rub`, `ready`), `linesLeft`, `hatchInto(egg, makeCreature)`,
   `canParent(c)`, `monthKey(date)`, `loadEggs` (cleans: whole counts, known species and moves, junk dropped).
 - `src/eggslive.js`: `createEggs(game, { save })` -> `game.eggs`: the hotbar slot and "Put nest", the nest models and their eggs (drawn
   only in the main world, within 40 blocks), "Choose two" and the panel, the snuggle, rubbing, the chip, the hatch scene, the Wizard's
@@ -132,13 +146,13 @@ and costs one line at hatch time (`traits` gets `rideable` when `canHave`).
   `tests/egg-preview.mjs` photographs them.
 
 **Save:** a new field **`eggs`** = `{ nests, placed: [{ x, y, z, egg | null }], month, got: [regions] }` (the region marks may also be
-keys in `beaten`). Creature fields (optional, old saves have none): `hatch: { parents: [a, b], by }`, `fast: true` (the XP boost, dropped at
-`fastTo`). `swapcore.js` `cleanCreature` keeps `hatch`. No `WORLD_VERSION` (the nest is no block) and no duel `VERSION` bump (a duel
+keys in `beaten`). Creature fields (optional, old saves have none): `hatch: { parents: [a, b], by }`, `ab` (the inherited ability, cleaned with
+`cleanChoice`; abilities.js `abilitiesOf` adds it for any creature, as for the guardian). `swapcore.js` `cleanCreature` keeps `hatch` and `ab`. No `WORLD_VERSION` (the nest is no block) and no duel `VERSION` bump (a duel
 copies species, level and moves; the badge is a look).
 
 **Hooks (one line each, `game.eggs?.rub(...)`):** main.js `onBattleEnd` (a win), scribble.js first win (+ the region rule), campfriends.js
 `rescue`, hillslive.js step keys, main.js after `player.update` (distance while playing), studio.js `choose` and `talk` (the gifts),
-main.js `breakBlock` / `interact` (Put nest, Choose two, the hatch), `gainXp` (the `fast` boost).
+main.js `breakBlock` / `interact` (Put nest, Choose two, the hatch).
 
 **Tests** (spec `eggs`, `EGGS_ONLY=rules|nest|egg|hatch|gifts|old|ipad`):
 - rules (Node): `firstForm` for every family, the same egg from the same seed, the other parent's move (another type, never a big move),
@@ -161,13 +175,14 @@ wanted) the rideable rule and anything the questions add.
 - The parents staying over at home for a while: it takes two creatures out of play for no gain; the snuggle shows the pairing instead.
 - A hatching mini-game, warmth, a bond meter: special cases everywhere (the owner's older note).
 
-## 9. Questions for the owner
+## 9. Questions for the owner (still open, 2026-12-13)
 
-1. **Where the nest goes:** in front of any Fireplace (recommended: a child without a finished cozy home can still play), or only inside a
-   finished cozy home?
-2. **Several nests down at once** (one egg each), or one at a time?
-3. **Which two:** any two creatures (recommended), or only two that share a type?
-4. **The baby's level:** level 5 with double XP until level 30 (recommended), or near your team's level?
-5. **Always rideable if its kind can be**, as a reason to hatch rather than catch?
+Decided: the nest goes in a finished cozy home; the baby hatches at level 1 with no boost.
+
+1. **The extra advantage:** an ability from the other parent (recommended), always rideable, or a little more of every stat?
+2. **Which inherited ability:** the first of the other parent's type, or you choose it at the nest?
+3. **Incubation:** 8 lines, about 10-20 minutes of play (recommended); 16 lines, about 30-40 minutes; or a real-time wait?
+4. **Several nests down at once** (one egg each), or one at a time?
+5. **Which two:** any two creatures (recommended), or only two that share a type?
 6. **Monthly nest:** a month you didn't play is missed (recommended, simple), or missed ones wait for you (up to 3)?
 7. **Monthly nest:** handed over when you talk to the Wizard (recommended: you see it come from him), or just in your hand when you start?
