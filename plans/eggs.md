@@ -29,6 +29,11 @@ one extra move. Nothing anywhere else has to learn about mixing.
 need to complicate things. I just want one extra advantage of having the baby, but not sure what it could be." "We also haven't discussed
 the incubation period for eggs." Folded in below: section 3 (the cozy home), section 5 (level 1, the incubation, the extra advantage).
 
+**Owner 2026-12-13 (answers):** the extra advantage = **an ability from the other parent AND always rideable if its kind can be**;
+stats are NOT higher than a wild one's. Incubation by playing, not by the clock. Several nests at once are fine (rare anyway). Any two
+creatures can make an egg. A missed month's nest is gone. The monthly nest comes when you talk to the Wizard. Asked: define what clearing a
+region means (section 6).
+
 ## 1. The idea in one paragraph
 
 At the end of chapter 2 the Wizard gives you a **nest**. You put it in front of your fireplace at home. At the nest you choose **two of
@@ -63,13 +68,13 @@ get another nest.
 - **Saved** in the save's `eggs.placed` (`{ x, y, z, egg }`), **main world only** (realms and Picture Worlds have no homes, and
   chapter 2's worlds are locked). A broken Fireplace leaves the nest where it is (no rule changes under your feet).
 - **Several nests at once:** if you hold more than one, you can put them by different fireplaces (or both sides of one), each with its own
-  egg. (**Q4**: or one nest down at a time?)
+  egg (owner 2026-12-13: fine, it will be rare).
 - **Play together:** a friend visiting your world sees your nests and eggs (the `home` message pattern), cannot use them.
 
 ## 4. Choosing the two creatures
 
 - Walk up to an empty nest: the action button says **"Choose two"** and opens a small panel: your team and box (the box's sort and Filter,
-  as everywhere), tap two. **Q5:** any two creatures (recommended: odd pairs are the fun), or only two that share a type?
+  as everywhere), tap two. **Any two creatures** (owner 2026-12-13).
 - Tap **Make an egg!**: both hop out by the nest (their real models), snuggle in for a moment with a little cloud of hearts, and hop back
   into your team / box. **The egg appears at once**, striped in both parents' type colours. The parents are never used up or away.
 - **Never a parent:** Zenithar (legendary), your guardian (the part kit), and the same creature twice. A creature in a trade's escrow is
@@ -93,8 +98,9 @@ get another nest.
   with a small 🥚 corner. Why this one: it is something no wild creature can ever have, it makes planning the pair matter (which two
   creatures, for which place), and it fits the game the son plays now. Every ability place still needs its ability (the bots check the
   ability, not the type), so nothing gets a shortcut. Which of the other parent's abilities: the one listed first for its type, or (**Q2**)
-  you pick it at the nest. Other options if you'd rather: always rideable when its kind can be (wild ones 1 in 4), or a bit more of
-  every stat than a wild one of its kind.
+  you pick it at the nest.
+- **And always rideable** (owner 2026-12-13: "extra ability + rideability"): if its kind can be ridden at all (`TRAITS.rideable`), the
+  baby can (wild ones only 1 in 4): `traits` gets `rideable` at hatch time when `canHave`. **Its stats are a wild one's** (owner: no higher).
 
 **The incubation (owner 2026-12-13: "we haven't discussed the incubation period"), recommended: by playing, not by the clock.** The
 egg wears **8 pencil lines**. Every adventure rubs some off, on every egg in your nests at once, from
@@ -107,9 +113,8 @@ anywhere (one rule, one table in `eggs.js`):
 | Finish a Wobbleland place, rescue a Camp friend, a hills step | 2 | campfriends.js `rescue`, hillsrun.js keys |
 | Walk, ride, fly or swim 300 blocks (summed) | 1 | main.js (player position each frame) |
 
-About **10-20 minutes of play**, so a nest made at the start of a session hatches before it ends. (**Q3**: longer, e.g. 16 lines, about
-30-40 minutes, so it spans a couple of sessions? Or a real-time wait, e.g. one day, even with the game closed? I'd avoid that: a child
-waits for nothing and it can't be sped up by playing.) No clock that runs while the game is closed, no "come back in 2 hours", nothing that can go wrong: an egg
+About **10-20 minutes of play**, so a nest made at the start of a session hatches before it ends. (Owner 2026-12-13: by playing, not by the clock. 8 lines unless
+the owner wants it longer after trying it.) No clock that runs while the game is closed, no "come back in 2 hours", nothing that can go wrong: an egg
 never cools down and a lost battle takes nothing away. **While you are away** a small chip `🥚 3` (lines left; `🥚 ✓` when ready) sits by
 `#party-mini`, so the child knows when to go home; a tap on it opens "Where to go" with a 🪺 row to the nearest nest (T39a).
 
@@ -123,14 +128,24 @@ the box when the team is full), the Book marks it caught, and **the nest crumble
 
 ## 6. Getting more nests
 
-- **Clearing a Wobbleland region fully** (owner's rule 1): the moment the last patch of a region is won (scribble.js, `regionState(beaten,
-  region)` gives `n === of`; Bumpy Hills by its own keys), the Wizard's toast: *"The whole lake is clean! Here, another nest."* `nests + 1`,
-  once per region (a mark key `pw:wobble:nest:<region>`, so a patch that scribbles itself back never gives a second one). Today that is
-  Puddle Meadow, Slippy Lake, Glowcap Caves and Bumpy Hills (4); every later region adds one by itself.
+- **Clearing a Wobbleland region fully** (owner's rule 1). **What it means:** a region is cleared when **every scribble patch in it, its knot
+  (the big Grumble fight) included, has been won at least once** (scribble.js, `regionState(beaten, region)` gives `n === of`). The ability
+  places, chests and Camp friends in it are not needed. Today, from `PATCHES`:
+
+  | Region | Patches (knot included) | Nests |
+  | --- | --- | --- |
+  | Puddle Meadow | 6 | 1 |
+  | Slippy Lake | 7 | 1 |
+  | Glowcap Caves | 7 | 1 |
+  | Scribble Castle (Bumpy Hills) | 7 | 1 |
+
+  So **4 nests** from regions today, one for each; each later region with patches (Clockwork Toytown, the Big Knot...) adds one by itself.
+  The Practice Book and Doodle Downs have no patches, so they give none. The moment the last one is won, the Wizard's toast: *"The whole
+  lake is clean! Here, another nest."* `nests + 1`, **once per region** (a mark key `pw:wobble:nest:<region>`, so a patch that scribbles
+  itself back and is won again never gives a second one).
 - **Every month from the Wizard** (owner's rule 2): the first time you play in a new calendar month (by the device's date), the next talk
   with the Wizard (island or Camp) gives a nest: *"A new month, a new nest!"* Saved as `eggs.month: 'YYYY-MM'`. No pile-up: a month you
-  didn't play is simply missed (**Q6**: or should missed months wait for you, up to 3?). Talking to him is the moment, so the child sees
-  where it came from. (**Q7**: or simply in your hand with a toast when you start the game?)
+  didn't play is simply missed (owner 2026-12-13). Talking to him is the moment, so the child sees where it came from (owner 2026-12-13).
 - A child who never goes to Wobbleland still gets a nest a month.
 
 ## 7. How to build it (for the builder session)
@@ -177,12 +192,7 @@ wanted) the rideable rule and anything the questions add.
 
 ## 9. Questions for the owner (still open, 2026-12-13)
 
-Decided: the nest goes in a finished cozy home; the baby hatches at level 1 with no boost.
+Decided: everything but these.
 
-1. **The extra advantage:** an ability from the other parent (recommended), always rideable, or a little more of every stat?
-2. **Which inherited ability:** the first of the other parent's type, or you choose it at the nest?
-3. **Incubation:** 8 lines, about 10-20 minutes of play (recommended); 16 lines, about 30-40 minutes; or a real-time wait?
-4. **Several nests down at once** (one egg each), or one at a time?
-5. **Which two:** any two creatures (recommended), or only two that share a type?
-6. **Monthly nest:** a month you didn't play is missed (recommended, simple), or missed ones wait for you (up to 3)?
-7. **Monthly nest:** handed over when you talk to the Wizard (recommended: you see it come from him), or just in your hand when you start?
+1. **Which inherited ability:** the first of the other parent's type, or chosen at the nest? (Never Fly.)
+2. **Incubation length:** 8 lines (about 10-20 minutes of play) is the plan; say if it should be longer after trying it.
