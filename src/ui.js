@@ -5,6 +5,7 @@ import { TRAITS } from './traits.js';
 import { rideKind } from './riding.js';
 import { SPECIES, MOVES, TYPE_COLORS, statsFor, nameOf, xpForLevel, buildModel, disposeModel } from './species.js';
 import { hpColor, el } from './util.js';
+import { cubePicture } from './cubelook.js'; // owner 2026-12-11: the cube a creature was caught in
 import { GYMS } from './gyms.js';
 import { STAR_WORLDS, starsWon } from './pictureworlds.js'; // T38a; wave 18: the row and the count are the worlds of the bridge (a removed world's star stays in the save, unseen)
 import { typeLink } from './book.js';
@@ -112,7 +113,7 @@ export class UI {
     const g = this.game;
     document.getElementById('blocks-slot').textContent = g.selected + 1;
     // Limited blocks (T20 treasure) show how many you have ("Ruby ×3") and are greyed out at 0.
-    document.getElementById('block-list').replaceChildren(...PLACEABLE.map(id => {
+    document.getElementById('block-list').replaceChildren(...PLACEABLE.filter(id => !BLOCKS[id].crafted || g.craft?.lesson || g.blockCounts[id]).map(id => { // (owner 2026-12-11: Picture World blocks once the workshop is open)
       const def = BLOCKS[id], n = g.blockCounts[id] || 0;
       return el('button', {
         class: `${id === g.hotbar[g.selected] ? 'sel' : ''}${def.limited && !n ? ' empty' : ''}`, title: def.name,
@@ -402,6 +403,7 @@ export class UI {
           el('img', { src: portrait(c.species, 70, 60, false, c.paint), width: 70, height: 60, alt: sp.name })),
         el('div', { style: 'flex:1;margin-left:8px' },
           el('button', { class: 'wlink nm', 'data-species': c.species, onclick: () => this.openBook({ species: c.species }) }, nameOf(c)),
+          c.cube && Object.assign(cubePicture(c.cube, 22, this.game.workshop?.guardianImg?.()), { className: 'own-cube', title: 'Caught in your own Capture Cube' }), // owner 2026-12-11
           el('div', {}, typeLink(sp.type, t => this.openBook({ type: t })), ` Lv${c.level}`),
           (c.traits || []).length > 0 && el('div', { class: 'traits' }, ...c.traits.filter(id => TRAITS[id]).map(id =>
             el('span', { class: 'trait', 'data-trait': id }, TRAITS[id].text))))),
@@ -563,7 +565,7 @@ export class UI {
   }
 
   // The team panel or the Blocks panel.
-  get panelOpen() { return !this.partyPanel.classList.contains('hidden') || !this.blocksPanel.classList.contains('hidden') || !this.bookPanel.classList.contains('hidden') || !this.homePanel.classList.contains('hidden') || !this.missionsPanel.classList.contains('hidden') || !this.navPanel.classList.contains('hidden') || !!this.game.swapUi?.isOpen || this.boardOpen || this.photoOpen; } // T29: + missions; T39a: + nav; wave 17: + swap; wave 19: + the Wizard's drawing board
+  get panelOpen() { return !this.partyPanel.classList.contains('hidden') || !this.blocksPanel.classList.contains('hidden') || !this.bookPanel.classList.contains('hidden') || !this.homePanel.classList.contains('hidden') || !this.missionsPanel.classList.contains('hidden') || !this.navPanel.classList.contains('hidden') || !!this.game.swapUi?.isOpen || this.boardOpen || this.photoOpen || !!this.game.workshop?.isOpen; } // T29: + missions; T39a: + nav; wave 17: + swap; wave 19: + the Wizard's drawing board
   get boardOpen() { const b = document.getElementById('drawboard'); return !!b && !b.classList.contains('hidden'); } // wave 19
   get photoOpen() { return !!this.game.photo?.isOpen; } // owner 2026-11-29: photo mode (photo.js)
   get missionsOpen() { return !this.missionsPanel.classList.contains('hidden'); } // T29
@@ -600,6 +602,11 @@ export class UI {
     if (which === 'photo') { // owner 2026-11-29: photo mode; photo.open() fills #photo-body
       document.getElementById('photo').classList.remove('hidden');
       this.game.photo.open();
+      return;
+    }
+    if (which === 'workshop') { // owner 2026-12-11: the Wizard's Workshop; workshop.show() fills #workshop-body
+      document.getElementById('workshop').classList.remove('hidden');
+      this.game.workshop.show();
       return;
     }
     if (which === 'friend') { // wave 17: the friend menu (Battle, Trade, Hide and seek); swapUi.open() fills #friend-body
@@ -675,6 +682,7 @@ export class UI {
     this.game.navUi?.close();
     if (this.game.swapUi?.isOpen) { document.getElementById('friend').classList.add('hidden'); this.game.swapUi.close(); } // wave 17: the friend menu
     document.getElementById('drawboard')?.classList.add('hidden'); // wave 19
+    if (this.game.workshop?.isOpen) { document.getElementById('workshop').classList.add('hidden'); this.game.workshop.close(); } // the workshop
     if (this.photoOpen) { document.getElementById('photo').classList.add('hidden'); this.game.photo.close(); } // photo mode
     if (this.tradeView) { this.tradeView = null; this.partyPanel.classList.remove('trading'); this.game.swapUi?.closed(); } // wave 17: closing the trade screen stops a trade not yet going
   }

@@ -428,6 +428,7 @@ export function createBosses(game, { startBattle, save }) {
         toast(`${npc.name}: ${def.lose}`);
         toast(`⭐ You won the star of the ${pw.name}! +${c} Capture Cubes`); // owner 2026-11-08: short; the count is on the celebration, no "go back" line
         game.ui.celebrate(`⭐ The ${pw.name} star!`, `${starsWon(game.stars).length} / ${STAR_WORLDS.length} stars for the star bridge`, BOSS.starMs);
+        game.workshop?.bossWon(id); // owner 2026-12-11: souvenirs for the workshop (once it is open)
         return;
       }
       const n = Math.min(BOSS.maxWins, winsOf(id) + 1); // a rematch
@@ -437,6 +438,7 @@ export function createBosses(game, { startBattle, save }) {
       sound.play('win');
       toast(`${npc.name}: Wow, you beat me again!`);
       const capped = bossTeam(def, n).every(t => t[1] >= BOSS.cap);
+      game.workshop?.bossWon(id); // owner 2026-12-11: souvenirs for the workshop
       toast(`Rematch win ${n}! +${c} Capture Cubes. ${capped ? "My team can't get any stronger. You are the best!" : 'Next time my team will be even stronger!'}`);
     },
 

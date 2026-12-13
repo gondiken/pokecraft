@@ -837,3 +837,41 @@ body.touch .abi { font-size: 20px; padding: 2px 9px 2px 2px; }
   #photo .ph-row { grid-template-columns: repeat(5, 1fr); }
   #photo #photo-shots { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* Owner 2026-12-11: the Wizard's Workshop (src/workshop.js) */
+#workshop { padding: 10px; }
+#workshop .panel { max-width: 860px; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); padding: 12px 16px 8px; overflow-y: auto; }
+#workshop h2 { margin: 0 0 6px; font-size: 22px; }
+#workshop h3 { margin: 10px 0 4px; font-size: 16px; }
+#workshop .hint { margin: 8px 0 0; font-size: 16px; text-align: center; }
+.ws-pouch { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ws-thing { background: rgba(255,255,255,0.12); border-radius: 10px; padding: 3px 8px; font-size: 15px; }
+.ws-thing.none { opacity: 0.45; }
+.ws-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.ws-tabs button.sel, .ws-tag.sel, .ws-design.sel { outline: 3px solid #ffd84a; }
+.ws-cube { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.ws-big { width: 120px; height: 120px; image-rendering: pixelated; flex: none; }
+.ws-pick { flex: 1; min-width: 260px; }
+.ws-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 4px 0; }
+.ws-row > b { width: 62px; font-size: 14px; }
+.ws-sw { width: 30px; height: 30px; min-width: 30px; padding: 0; border-radius: 6px; border: 2px solid rgba(0,0,0,0.4); }
+.ws-sw.sel { outline: 3px solid #ffd84a; transform: scale(1.12); }
+.ws-tag { padding: 4px 8px; font-size: 14px; min-height: 32px; }
+.ws-st canvas { display: block; }
+.ws-make { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 2px; }
+.ws-make .pulse { animation: wspulse 0.9s ease-in-out infinite alternate; }
+@keyframes wspulse { from { transform: scale(1); } to { transform: scale(1.08); box-shadow: 0 0 14px #ffd84a; } }
+.ws-note { font-size: 14px; opacity: 0.85; margin: 2px 0; }
+.ws-designs { display: flex; flex-wrap: wrap; gap: 8px; }
+.ws-design { display: flex; flex-direction: column; align-items: center; padding: 4px 6px; }
+.ws-design span { font-size: 13px; }
+.ws-blocks { display: flex; flex-direction: column; gap: 6px; }
+.ws-block { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.08); border-radius: 10px; padding: 4px 8px; }
+.ws-block.cant { opacity: 0.6; }
+.ws-block canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+.ws-bname { flex: 1; font-size: 15px; }
+.ws-bname small { opacity: 0.75; }
+.ws-need, .ws-have { font-size: 14px; white-space: nowrap; }
+.ws-chip { position: fixed; left: 50%; top: 32%; transform: translateX(-50%); font-size: 26px; font-weight: bold; color: #fff; text-shadow: 0 2px 4px #000; pointer-events: none; z-index: 60; animation: wschip 1.4s ease-out forwards; }
+@keyframes wschip { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -60px); } }
+.mon .own-cube { width: 22px; height: 22px; vertical-align: middle; margin-left: 4px; image-rendering: pixelated; }

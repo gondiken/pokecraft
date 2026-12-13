@@ -4,6 +4,7 @@
 // No messages and no DOM here: game-like objects ({ party, box, book? }) only.
 import { SPECIES, MOVES, MAX_LEVEL, xpForLevel, statsFor, autoMoves } from './species.js';
 import { cleanTraits } from './traits.js';
+import { cleanLook } from './craftcore.js';
 
 export const SWAP = {
   version: 2,      // in every `swap` message; another version gets 'no' with old: true (2: owner 2026-10-30, the trade screen both open at once)
@@ -39,6 +40,7 @@ export function cleanCreature(c) {
   const out = { uid: c.uid, species: c.species, level, xp, hp: 0, moves };
   if (Array.isArray(c.learned)) out.learned = c.learned.filter(m => typeof m === 'string' && MOVES[m]); // as it was (old creatures have none: kept so)
   out.traits = cleanTraits(c.traits, c.species);
+  if (c.cube) out.cube = cleanLook(c.cube); // owner 2026-12-11: the cube it was caught in (a look only) travels with it
   const max = statsFor(out).maxHp, hp = Math.floor(Number(c.hp));
   out.hp = Number.isFinite(hp) ? Math.max(0, Math.min(max, hp)) : max;
   return out;

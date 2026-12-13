@@ -743,7 +743,7 @@ body.scribbling #hotbar, body.scribbling #cubes, body.scribbling #party-mini, bo
     S.fight = null; S.armed = false;
     if (won && S.patch) { // Wobbleland: the patch stays cleared (saved), its colour floods back, +3 Capture Cubes the first time
       const key = patchKey(S.patch.id), first = !game.beaten.includes(key);
-      if (first) { game.beaten.push(key); game.cubes = (game.cubes || 0) + WOBBLE_CUBES; game.save?.(true); }
+      if (first) { game.beaten.push(key); game.cubes = (game.cubes || 0) + WOBBLE_CUBES; game.workshop?.patchCleared(S.patch); game.save?.(true); } // (owner 2026-12-11: paint drops for the workshop)
       game.wobbleLook?.flood(S.patch.id);
       if (first && game.ui) { const m = regionState(game.beaten, S.patch.region); game.ui.toast(wizardLine(m.n, m.of, S.patch.region)); }
       if (game.ui) game.ui.toast(first ? `The colour is back! +${WOBBLE_CUBES} Capture Cubes` : 'The colour is back!');

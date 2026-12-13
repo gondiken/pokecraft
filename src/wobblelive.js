@@ -7,6 +7,7 @@
 //   A2 scribble bugs (scribblebugs.js, pure rules): four round every patch not cleared yet; walk into one and it pops into colour.
 import * as THREE from 'three';
 import { sound } from './sound.js';
+import { Workshop } from './workshoplive.js'; // owner 2026-12-11: the Wizard's workbench at the Camp (crafting)
 import { PATCHES, CAMP_POT, patchKey, heightAt, FLOATERS, RIVER_UP, riverY, inCave, FLY_CEILING, PAGE } from './wobbleland.js';
 import { TOYTOWN, BIG_KNOT, KNOT_TANGLE, SOON } from './pagelands.js'; // owner 2026-12-07: the square page's closed lands
 import { BugField, bugsFor } from './scribblebugs.js';
@@ -159,7 +160,9 @@ class Bugs extends Piece {
   keysChanged() { // a cleared patch's bugs go
     const keys = new Set(this.game.beaten || []), have = new Set(this.field.bugs.map(b => b.patch));
     const live = p => !keys.has(patchKey(p.id));
-    this.field.bugs = [...this.field.bugs.filter(b => live(PATCHES.find(p => p.id === b.patch))), ...PATCHES.filter(p => live(p) && !have.has(p.id)).flatMap(p => bugsFor(p))];
+    // owner 2026-12-11 (crafting): once the workshop is open, two bugs come back round every cleared patch each visit (paint never runs out)
+    const back = !!this.game.craft?.lesson, small = p => !live(p) && back;
+    this.field.bugs = [...this.field.bugs.filter(b => { const q = PATCHES.find(p => p.id === b.patch); return live(q) || small(q); }), ...PATCHES.filter(p => (live(p) || small(p)) && !have.has(p.id)).flatMap(p => bugsFor(p, live(p) ? undefined : 2))];
   }
   update(dt, p) {
     if (p && this.s.playing() && dt > 0) {
@@ -187,6 +190,7 @@ class Bugs extends Piece {
     this.s.puff({ x: b.x, y: heightAt(Math.floor(b.x), Math.floor(b.z)) + 1, z: b.z, colour }, 1);
     this.game.wobbleLook?.splat(b.x, b.z);
     try { sound.play('soappop'); } catch { /* sound is optional */ }
+    this.game.workshop?.bugPopped(colour); // owner 2026-12-11: a paint drop for the workshop
   }
   info() { return { bugs: this.field.bugs.filter(b => !b.popped).length, popped: this.popped }; }
 }
@@ -2673,7 +2677,7 @@ class PageLands extends Piece {
   }
   info() { return { rapidsFoam: STREAKS, tangle: !!this.tangle, toldClosed: Object.keys(this.told) }; }
 }
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, BookSigns, Adventure, PageLands, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, Workshop, BookSigns, Adventure, PageLands, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
 
 export class WobbleLive {
   constructor(game, part) {
