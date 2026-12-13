@@ -33,17 +33,26 @@ export const slideZ = k => SLIDE.z1 - k;
 export const SLIDE_N = SLIDE.z1 - SLIDE.z0 + 1;
 // 2 the Boulder Crossing: the tunnel x0..x1 (two wide), z0..z1; the stone 2 x 2 x 2 starts at z `stone` (its north cells) and is through at
 // `end`; boulders roll west along each lane (z..z+1) from x `from` to `to` at `speed`, one every `period`, a rumble `warn` before each
-// (`phase` = where in the period each lane's first one comes: lane 2 is set so a player who pushes without stopping always meets a boulder
-// in it, measured with tests/hillsbots.mjs)
+// (`phase` = where in the period each lane's first one comes: set so a player who pushes without stopping always meets a boulder, measured
+// with tests/hillsbots.mjs; `dir` -1 = rolls west out of the east hole (from -> to), +1 = east out of the west hole). Owner 2026-12-12 (Alper's
+// playtest: "quite easy ... super short"): three lanes (it was two, 165 and 158), the last one rolling the other way (look both ways); a
+// gold arrow on the stone and a gold ring where it must go (hillslive.js) say what to do.
 export const CROSS = { x0: 250, x1: 251, y: BASE + 1, z0: 156, z1: 172, stone: 171, end: 154, speed: 8, period: 4.4, warn: 1.0, from: 259, to: 242,
-  lanes: [{ z: 165, phase: 0 }, { z: 158, phase: 1.42 }], start: [251, BASE + 1, 174.6] };
+  lanes: [{ z: 168, phase: 0, dir: -1 }, { z: 163, phase: 1.42, dir: -1 }, { z: 158, phase: 1.7, dir: 1 }], start: [251, BASE + 1, 174.6] };
 // 3 the Stone Fall: the bare cliff x0..x1 at z `face` (you climb it from z face + 1); waterfalls in the columns either side; a stone drops
 // down column `order[i]` at i * gap (then every order.length * gap), falling `speed` from y `drop` after wobbling `warn` at the top
 export const CLIMB = { x0: 265, x1: 271, face: 124, falls: [264, 272], drop: 30, speed: 8, gap: 0.6, order: [0, 2, 4, 6, 1, 3, 5], warn: 1.2, start: [268.5, BASE + 1, 127.5] };
 export const CLIMB_CYCLE = CLIMB.order.length * CLIMB.gap;
 // 4 the Swinging Fan: the coil on the plateau, the fan's grate z0..z1 at the summit's foot; its wind (2 * half wide) sweeps x +- amp at
 // `speed` (a triangle: steady, a sharp turn at each end) from y0 to y1 while charged (zapsprint.js FULL.fan s); done = straight up, always on
-export const FAN = { coil: [259, MASSIF.top + 1, 117], x: 259.5, amp: 3.5, half: 1.2, speed: 2.6, z0: 108, z1: 109, y0: MASSIF.top + 1, y1: SUMMIT.top + 3, start: [259.5, MASSIF.top + 1, 119.5] };
+// Owner 2026-12-12 (Alper's playtest: Zap "fun, difficulty just right, but too short"): TWO fans now. The first one's wind only reaches the
+// Fan Ledge (`LEDGE`, an ice-sided rock beside the summit's foot, its top `top`): hop east onto it from the wind; there a second coil
+// charges the second fan (`FAN2`: narrower, a little faster, starting the other way), whose wind reaches over the summit's top.
+export const LEDGE = { x0: 265, x1: 272, z0: 108, z1: 115, top: 35 };
+export const FAN = { id: 0, coil: [259, MASSIF.top + 1, 117], x: 259.5, amp: 3.5, half: 1.2, speed: 2.6, phase: 0, z0: 108, z1: 109, y0: MASSIF.top + 1, y1: LEDGE.top + 1, start: [259.5, MASSIF.top + 1, 119.5] };
+export const FAN2 = { id: 1, coil: [271, LEDGE.top + 1, 114], x: 269, amp: 2.3, half: 1.2, speed: 2.8, phase: 2.3, z0: 108, z1: 109, y0: LEDGE.top + 1, y1: SUMMIT.top + 3, start: [269, LEDGE.top + 1, 112.5] };
+export const FANS = [FAN, FAN2];
+export const onLedge = p => inBox(LEDGE, p.x, p.z) && p.y > LEDGE.top + 0.5;
 // the patches (wobbleland.js PATCHES, append-only ids; `step` 3: three levels over a meadow patch of the same size)
 export const HILL_PATCHES = [
   { id: 21, x: 229, z: 243, size: 'tangle', region: 'hills', step: 3, species: ['pebblor', 'kiteling', 'hopsy'], pot: 0xc98a4a },
@@ -78,6 +87,7 @@ const edgeDist = (b, x, z) => Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z);
 // the natural top block's height (pure: the checks, the guide and wobbleland.js heightAt use it)
 export function hillsHeight(x, z) {
   if (inBox(SUMMIT, x, z)) return SUMMIT.top;
+  if (inBox(LEDGE, x, z)) return LEDGE.top;
   if (inPit(x, z)) return BASE;
   if (inMassif(x, z)) { // the plateau: bumps of up to 2 away from every edge, ring, the north strip (coil, fan, the cliff's top) and the slide
     let flat = Math.max(ringFlat(x, z), 1 - smooth(1, 5, edgeDist(MASSIF, x, z)), z <= CLIMB.face + 5 ? 1 : 0);
@@ -102,7 +112,7 @@ export function hillsLand(world, put) {
     world.ground[x + z * W] = y;
   }
   // glossy ice: every massif cell from ICE_FROM up to the plateau's top (the summit: to its top) that has open air beside it
-  const top = (x, z) => (inBox(SUMMIT, x, z) ? SUMMIT.top : MASSIF.top);
+  const top = (x, z) => (inBox(SUMMIT, x, z) ? SUMMIT.top : inBox(LEDGE, x, z) ? LEDGE.top : MASSIF.top);
   const air = (x, y, z) => !world.inBounds(x, y, z) || world.data[world.index(x, y, z)] === B.AIR;
   const ice = [];
   for (let x = MASSIF.x0; x <= MASSIF.x1; x++) for (let z = MASSIF.z0; z <= MASSIF.z1; z++) {
@@ -128,9 +138,12 @@ export function hillsLand(world, put) {
   for (let z = CROSS.z0; z <= CROSS.z1; z++) for (let x = CROSS.x0; x <= CROSS.x1; x++) for (let dy = 0; dy < 2; dy++) put(x, CROSS.y + dy, z, B.AIR);
   for (const L of CROSS.lanes) for (let x = CROSS.to + 1; x < CROSS.from; x++) for (let dz = 0; dz < 2; dz++) for (let dy = 0; dy < 2; dy++) put(x, CROSS.y + dy, L.z + dz, B.AIR);
   for (const [x, y, z] of stoneCells(CROSS.stone)) put(x, y, z, B.HOUSE_PROP);
-  // the Swinging Fan: the grate on the ground at the summit's foot, the coil (solid, a model shows it)
-  for (let x = Math.floor(FAN.x - FAN.amp - FAN.half); x <= Math.floor(FAN.x + FAN.amp + FAN.half); x++) for (let z = FAN.z0; z <= FAN.z1; z++) put(x, MASSIF.top, z, B.STONE_BRICKS);
-  put(FAN.coil[0], FAN.coil[1], FAN.coil[2], B.HOUSE_PROP);
+  // the Swinging Fans: the Fan Ledge's top (stone bricks over its ice sides), each grate on the ground under its wind, each coil (solid, a model shows it)
+  for (let x = LEDGE.x0; x <= LEDGE.x1; x++) for (let z = LEDGE.z0; z <= LEDGE.z1; z++) put(x, LEDGE.top, z, B.STONE_BRICKS);
+  for (const F of FANS) {
+    for (let x = Math.floor(F.x - F.amp - F.half); x <= Math.floor(F.x + F.amp + F.half); x++) for (let z = F.z0; z <= F.z1; z++) put(x, F.y0 - 1, z, B.STONE_BRICKS);
+    put(F.coil[0], F.coil[1], F.coil[2], B.HOUSE_PROP);
+  }
   // the high-ground rocks in the patches' rings (on the ring's flat ground: two cobble blocks over its top)
   for (const P of HIGH_ROCKS) for (const R of P.rocks) for (const [x, z] of R.cells) { const g = hillsHeight(x, z); for (let k = 1; k <= ROCK.h; k++) put(x, g + k, z, B.COBBLE); }
   // the steps down from the Ink Marsh's end to the foot (stone bricks on a stone column; inkmarsh.js opens the wall over them)
@@ -141,7 +154,7 @@ export function hillsLand(world, put) {
   }
   // what the run, the look and the guide read
   world.hills = { patches: HILL_PATCHES, run: null };
-  (world.colourSpots ??= []).push([SLIDE.x + 0.5, SLIDE.z1 + 1, 4], [FAN.coil[0] + 0.5, FAN.coil[2] + 0.5, 3]);
+  (world.colourSpots ??= []).push([SLIDE.x + 0.5, SLIDE.z1 + 1, 4], [FAN.coil[0] + 0.5, FAN.coil[2] + 0.5, 3], [FAN2.coil[0] + 0.5, FAN2.coil[2] + 0.5, 3]);
   (world.needPlaces ??= []).push(...HILL_PLACES);
 }
 export const stoneCells = z0 => { const out = []; for (let x = CROSS.x0; x <= CROSS.x1; x++) for (let dz = 0; dz < 2; dz++) for (let dy = 0; dy < 2; dy++) out.push([x, CROSS.y + dy, z0 + dz]); return out; };
@@ -151,6 +164,7 @@ export const HILL_PLACES = [
   { id: 'hills-push', needs: 'push', box: { x0: CROSS.x0 - 2, x1: CROSS.x1 + 2, y0: BASE, y1: BASE + 5, z0: CROSS.z0, z1: CROSS.z1 + 4 } },
   { id: 'hills-climb', needs: 'climb', box: { x0: CLIMB.x0 - 1, x1: CLIMB.x1 + 1, y0: BASE, y1: MASSIF.top, z0: CLIMB.face + 1, z1: CLIMB.face + 5 } },
   { id: 'hills-zap', needs: 'zap', box: { x0: FAN.coil[0] - 3, x1: FAN.coil[0] + 3, y0: MASSIF.top, y1: MASSIF.top + 4, z0: FAN.coil[2] - 3, z1: FAN.coil[2] + 4 } },
+  { id: 'hills-zap2', needs: 'zap', box: { x0: LEDGE.x0, x1: LEDGE.x1, y0: LEDGE.top, y1: LEDGE.top + 4, z0: LEDGE.z0 + 2, z1: LEDGE.z1 } },
 ];
 
 // The waterfalls push you down (world.flowAt: nobody swims or climbs up them)
@@ -172,7 +186,7 @@ export function legOf(p) {
   if (inBox(SUMMIT, x, z) && y > SUMMIT.top - 0.5) return 4;
   if (inMassif(x, z) && y > MASSIF.top - 0.5) return 3;
   if (inBox(VALLEY_B, x, z) && y < MASSIF.top) return 2;
-  if (inCross(x, z) && y < MASSIF.top) return z < (CROSS.lanes[0].z + CROSS.lanes[1].z) / 2 ? 2 : 1;
+  if (inCross(x, z) && y < MASSIF.top) return z < (CROSS.lanes[0].z + CROSS.lanes.at(-1).z) / 2 ? 2 : 1;
   if (inBox(VALLEY_A, x, z) && y < MASSIF.top) return 1;
   return 0;
 }
@@ -192,8 +206,9 @@ export function hillsRoute(p, q, open = true) {
   if (from === to) return { x: q.x + 0.5, z: q.z + 0.5, label: null };
   if (to > from) {
     if (from === 0) return inSlide(p.x, p.z) ? { x: SLIDE.x + 0.5, z: SLIDE.z0 - 2, label: '⛏️ Dig through' } : { x: SLIDE.x + 0.5, z: SLIDE.z1 + 2.5, label: '⛏️ The Landslide' };
-    if (from === 1) return inCross(p.x, p.z) ? { x: CROSS.x0 + 1, z: CROSS.end - 1, label: '🪨 Push it through' } : { x: CROSS.x0 + 1, z: CROSS.z1 + 2.6, label: '🪨 The Boulder Crossing' };
+    if (from === 1) return inCross(p.x, p.z) ? { x: CROSS.x0 + 1, z: CROSS.end - 1, label: '🪨 Push it to the gold ring' } : { x: CROSS.x0 + 1, z: CROSS.z1 + 2.6, label: '🪨 Push the big stone' };
     if (from === 2) return { x: CLIMB.start[0], z: CLIMB.start[2], label: '🧗 The Stone Fall' };
+    if (onLedge(p)) return { x: FAN2.coil[0] + 0.5, z: FAN2.coil[2] - 1.5, label: '⚡ The second fan' };
     return { x: FAN.coil[0] + 0.5, z: FAN.coil[2] + 2.5, label: '⚡ The Swinging Fan' };
   }
   if (from === 4) return { x: FAN.x, z: FAN.z0 + 1, label: '⬇️ Down' };

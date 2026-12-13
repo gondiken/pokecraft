@@ -156,6 +156,9 @@ function sized(model, want) {
 
 export const WOBBLE_CUBES = 3; // a Wobbleland patch's first clear (plans/chapter3-world.md section 3)
 let rePickT = 0;
+// 2026-12-11 (Windy Heights): patches stand at different heights (isles over Toytown): a patch more than 8 above or below you is far
+// away, whatever its x / z (the nearest patch, walking into a far one's ring, "away")
+const patchDist = (q, p) => Math.hypot(q.x - p.x, q.z - p.z) + (q.y != null && p.y != null && Math.abs(q.y - p.y) > 8 ? 1000 : 0);
 export function createScribble(game) {
   const S = {
     phase: 'off', // off | idle | enter | fight | exit | cleared
@@ -313,7 +316,7 @@ export function createScribble(game) {
     if (world.wobble) { // chapter 3 step 5: Wobbleland: the nearest patch you have not cleared (the others wait, grey on the land)
       const at = here ? p0.pos : game.spawnPoint;
       const left = openPatches(game.beaten, world.wobble.patches);
-      S.patch = left.sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] ?? null;
+      S.patch = left.sort((a, b) => patchDist(a, at) - patchDist(b, at))[0] ?? null;
       if (!S.patch) return;
       S.patchFight = patchFight(S.patch, S.patch.y);
       S.spot = S.patchFight.centre;
@@ -351,7 +354,7 @@ export function createScribble(game) {
     drawTangle(parts.tangle, 0, 0.07, 0);
     syncFar();
     const p = game.player?.pos;
-    S.armed = !p || Math.hypot(p.x - C.x, p.z - C.z) > FIGHT.patch + 1;
+    S.armed = !p || patchDist(C, p) > FIGHT.patch + 1;
     S.phase = 'idle';
   }
   function clear() {
@@ -952,23 +955,23 @@ body.scribbling #hotbar, body.scribbling #cubes, body.scribbling #party-mini, bo
     const tg = parts.tangle;
     if (S.phase === 'idle' || S.phase === 'cleared') {
       if (S.phase === 'cleared' && S.next) { S.next = false; build(S.world); return; } // Wobbleland: on to the next patch
-      const intoFar = S.phase === 'idle' && S.patch && [...far.keys()].some(id => { const q = S.world.wobble.patches.find(r => r.id === id); return q && Math.hypot(q.x + 0.5 - p.pos.x, q.z + 0.5 - p.pos.z) < FIGHT.R; });
+      const intoFar = S.phase === 'idle' && S.patch && [...far.keys()].some(id => { const q = S.world.wobble.patches.find(r => r.id === id); return q && patchDist({ x: q.x + 0.5, y: q.y, z: q.z + 0.5 }, p.pos) < FIGHT.R; });
       if (S.phase === 'idle' && S.patch && playing && ((rePickT += dt) > 1 || intoFar)) { // Wobbleland: the patch you are nearest to is the live one (at once when you walk into a far one's ring)
         rePickT = 0;
-        const q = openPatches(game.beaten, S.world.wobble.patches).sort((a, b) => Math.hypot(a.x - p.pos.x, a.z - p.pos.z) - Math.hypot(b.x - p.pos.x, b.z - p.pos.z))[0];
+        const q = openPatches(game.beaten, S.world.wobble.patches).sort((a, b) => patchDist(a, p.pos) - patchDist(b, p.pos))[0];
         const still = q && openPatches(game.beaten, [S.patch]).length; // (the live patch may have been cleared by another way: a reload, a test)
-        if (q && q.id !== S.patch.id && (!still || Math.hypot(q.x - p.pos.x, q.z - p.pos.z) + 8 < Math.hypot(S.patch.x - p.pos.x, S.patch.z - p.pos.z))) { build(S.world); return; }
+        if (q && q.id !== S.patch.id && (!still || patchDist(q, p.pos) + 8 < patchDist(S.patch, p.pos))) { build(S.world); return; }
       }
       if (S.phase === 'cleared') {
         backT -= playing ? dt : 0;
-        const away = Math.hypot(p.pos.x - C.x, p.pos.z - C.z) > FIGHT.R + 6;
+        const away = patchDist(C, p.pos) > FIGHT.R + 6;
         if (backT <= 0 && away) { S.phase = 'idle'; S.armed = true; }
       }
       const shown = S.phase === 'idle' ? 1 : 0;
       tg.mesh.visible = !!shown; parts.patch.visible = !!shown; parts.ring.material.opacity = 0;
       parts.patch.material.opacity = 1;
       if (shown) drawTangle(tg, 0, 0.07, boil);
-      if (!S.armed && Math.hypot(p.pos.x - C.x, p.pos.z - C.z) > FIGHT.patch + 1) S.armed = true;
+      if (!S.armed && patchDist(C, p.pos) > FIGHT.patch + 1) S.armed = true;
       drawModels(dt);
       if (canStart()) start(); else return;
     }

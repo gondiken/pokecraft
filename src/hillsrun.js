@@ -7,8 +7,9 @@
 //   PUSH   walk into the big stone (a pusher) and it moves a block (earthworks.js PUSH, the same push as everywhere); a boulder that meets
 //          the stone or you sends both back to the tunnel's start
 //   CLIMB  a stone that falls on you knocks you off: back to the cliff's foot (the stones wobble at the top first)
-//   ZAP    look at the coil + "Zap!" charges the fan (zapsprint.js FULL.fan, the same charge as every fan); its wind lifts you while you are in
-//          it; falling out of it lands you back on the plateau
+//   ZAP    look at a coil + "Zap!" charges its fan (zapsprint.js FULL.fan, the same charge as every fan); its wind lifts you while you are in
+//          it; falling out of it lands you back where you rode up from. Owner 2026-12-12: two fans, the first up to the Fan Ledge, the second
+//          from there over the summit's top (bumpyhills.js FANS)
 import { B } from './blocks.js';
 import { aimAt, thingAt } from './things.js';
 import { aimBall } from './aimrule.js';
@@ -16,7 +17,7 @@ import { WaysHelp } from './wayshelp.js';
 import { PUSH } from './earthworks.js';
 import { FULL } from './zapsprint.js';
 import { BURROW } from './burrowrun.js';
-import { SLIDE, SLIDE_N, slideZ, CROSS, CLIMB, CLIMB_CYCLE, FAN, MASSIF, SUMMIT, VALLEY_A, STEPS, hillsKey, inBox, stoneCells } from './bumpyhills.js';
+import { SLIDE, SLIDE_N, slideZ, CROSS, CLIMB, CLIMB_CYCLE, FAN, FANS, MASSIF, SUMMIT, VALLEY_A, STEPS, hillsKey, inBox, stoneCells } from './bumpyhills.js';
 
 export const CRUMBLE = BURROW.crumble * 1.5; // a block of the landslide's packed earth crumbles away this long after "Dig!" (half again the Burrow Run's loose earth:
 // at its speed a child digging straight on got through the whole tunnel between two slides, tests/hillsbots.mjs)
@@ -24,10 +25,16 @@ export const HILLS_RULES = { heavy: 0.5, liftMin: 2.5 }; // pushing this long wi
 export const EDGE_RATE = 0.94; // the Boulder Crossing's slowest clock (Easy's own, without the misses' extra)
 const HELP_ID = { dig: 'hillslide', push: 'hillcross', climb: 'hillclimb', zap: 'hillfan' };
 
-// the boulders on a lane at the crossing's clock tc: [centre x] of each one rolling now, and whether one rumbles in its hole
+// the boulders on a lane at the crossing's clock tc: [centre x] of each one rolling now, and whether one rumbles in its hole (`hole`: the x
+// it comes out of: the east hole for a lane rolling west, the west one for a lane rolling east)
 export function lane(L, tc) {
-  const P = CROSS.period, tau = ((tc - L.phase) % P + P) % P, life = (CROSS.from - CROSS.to) / CROSS.speed;
-  return { x: tau < life ? CROSS.from - CROSS.speed * tau : null, rumble: tau > P - CROSS.warn };
+  const P = CROSS.period, tau = ((tc - L.phase) % P + P) % P, life = (CROSS.from - CROSS.to) / CROSS.speed, east = (L.dir ?? -1) > 0;
+  return { x: tau < life ? (east ? CROSS.to + CROSS.speed * tau : CROSS.from - CROSS.speed * tau) : null, rumble: tau > P - CROSS.warn, hole: east ? CROSS.to : CROSS.from, tau };
+}
+// when (tau, in the lane's period) its boulder is in the tunnel: [in, out]
+export function laneSpan(L) {
+  const east = (L.dir ?? -1) > 0, s = CROSS.speed;
+  return east ? [(CROSS.x0 - 1 - CROSS.to) / s, (CROSS.x1 + 2 - CROSS.to) / s] : [(CROSS.from - CROSS.x1 - 2) / s, (CROSS.from - CROSS.x0 + 1) / s];
 }
 // the falling stone of column c (0..6) at the cliff's clock tk: { y (its bottom), wobble (0..1 before it drops) }
 export function stoneOf(c, tk) {
@@ -36,12 +43,13 @@ export function stoneOf(c, tk) {
   const y = CLIMB.drop - CLIMB.speed * since;
   return { y: y > MASSIF.top - 20 ? y : null, wobble: since > C - CLIMB.warn ? (since - (C - CLIMB.warn)) / CLIMB.warn : 0, next: C - since };
 }
-// the fan's wind middle at the fan's clock tf (a triangle sweep; done = straight up the middle)
-export function windX(tf, done = false) {
-  if (done) return FAN.x;
-  const A = FAN.amp, u = ((tf * FAN.speed) % (4 * A) + 4 * A) % (4 * A);
-  return FAN.x + (u < 2 * A ? u - A : 3 * A - u);
+// a fan's wind middle at the fan's clock tf (a triangle sweep from its own `phase`; done = straight up the middle)
+export function windX(tf, done = false, F = FAN) {
+  if (done) return F.x;
+  const A = F.amp, u = (((tf + (F.phase ?? 0)) * F.speed) % (4 * A) + 4 * A) % (4 * A);
+  return F.x + (u < 2 * A ? u - A : 3 * A - u);
 }
+const onFanCol = (F, p) => p.pos.z > F.z0 - 1 && p.pos.z < F.z1 + 2 && Math.abs(p.pos.x - F.x) < F.amp + F.half + 1;
 const boxHits = (p, x0, x1, y0, y1, z0, z1) => p.pos.x + p.halfW > x0 && p.pos.x - p.halfW < x1 && p.pos.y + p.height > y0 && p.pos.y < y1 && p.pos.z + p.halfW > z0 && p.pos.z - p.halfW < z1;
 
 export class HillsRun {
@@ -65,7 +73,7 @@ export class HillsRun {
     if (this.stone != null) for (const [x, y, z] of stoneCells(this.stone)) this.set(x, y, z, B.AIR);
     this.stone = this.done.push ? null : CROSS.stone; this.from = null; this.k = 1; this.pushT = 0;
     if (this.stone != null) for (const [x, y, z] of stoneCells(this.stone)) this.set(x, y, z, B.HOUSE_PROP);
-    this.charge = 0; this.rose = 0;
+    this.charges = FANS.map(() => 0); this.rose = 0;
   }
   // a step's clock: wayshelp.js' (Easy / Hard, the kind help after misses), but the crossing's never slower than EDGE_RATE (like wayshelp.js
   // WAYS_EDGE: its lanes are set so a child who pushes without stopping always meets a boulder in the second; 16 % slower let that win
@@ -88,9 +96,12 @@ export class HillsRun {
   aimedRay(eye, dir, abilities = []) {
     const hit = aimAt(this.w, eye, dir, SLIDE.reach), th = hit && thingAt(this.w, hit.x, hit.y, hit.z);
     if (th?.run === 'hillslide') return { kind: 'slide', word: 'Dig!', k: th.k, ok: abilities.includes('dig') && this.diggable(th.k), cell: hit, t: 0, off: 0 };
-    const c = FAN.coil, a = aimBall(eye, dir, { x: c[0] + 0.5, y: c[1] + 0.6, z: c[2] + 0.5 }, 0.7);
-    if (a && a.t < 6) return { kind: 'coil', word: 'Zap!', ok: abilities.includes('zap'), t: a.t, off: a.off };
-    return null;
+    let best = null;
+    for (const F of FANS) {
+      const c = F.coil, a = aimBall(eye, dir, { x: c[0] + 0.5, y: c[1] + 0.6, z: c[2] + 0.5 }, 0.7);
+      if (a && a.t < 6 && (!best || a.off < best.off)) best = { kind: 'coil', fan: F.id, word: 'Zap!', ok: abilities.includes('zap'), t: a.t, off: a.off };
+    }
+    return best;
   }
   // the big button: -> the event it made, or null (nothing here)
   use(p, abilities = p.be?.abilities ?? []) {
@@ -103,8 +114,8 @@ export class HillsRun {
       return this.emit({ kind: 'digging', k: a.k });
     }
     if (!abilities.includes('zap')) return this.emit({ kind: 'heavy', what: 'coil' });
-    this.charge = FULL.fan;
-    return this.emit({ kind: 'zapped' });
+    this.charges[a.fan] = FULL.fan;
+    return this.emit({ kind: 'zapped', fan: a.fan });
   }
   emit(e) { this.events.push(e); return e; }
   puff(p, step, at) {
@@ -114,12 +125,16 @@ export class HillsRun {
     this.emit({ kind: 'puffed', step });
   }
   finish(step) { this.done[step] = true; this.help.won(HELP_ID[step]); this.emit({ kind: 'done', step, key: hillsKey(step) }); }
-  // --- the Swinging Fan's wind (bumpyhills.js hillsLift)
-  windNow() { return windX(this.clock('zap'), this.done.zap); }
-  blowing() { return this.done.zap || this.charge > 0; }
+  // --- the Swinging Fans' wind (bumpyhills.js hillsLift); i = which fan (0 the plateau's, 1 the Fan Ledge's)
+  get charge() { return this.charges[0]; } // (the first fan's: old callers)
+  windNow(i = 0) { return windX(this.clock('zap'), this.done.zap, FANS[i]); }
+  blowing(i = 0) { return this.done.zap || this.charges[i] > 0; }
   lift(pos) {
-    if (!this.blowing() || pos.z < FAN.z0 || pos.z >= FAN.z1 + 1 || pos.y < FAN.y0 - 0.5 || pos.y >= FAN.y1 + 1) return null;
-    return Math.abs(pos.x - this.windNow()) < FAN.half ? FAN : null;
+    for (const F of FANS) {
+      if (!this.blowing(F.id) || pos.z < F.z0 || pos.z >= F.z1 + 1 || pos.y < F.y0 - 0.5 || pos.y >= F.y1 + 1) continue;
+      if (Math.abs(pos.x - this.windNow(F.id)) < F.half) return F;
+    }
+    return null;
   }
 
   // one step after the player moved -> events
@@ -186,18 +201,21 @@ export class HillsRun {
       }
       if (p.onGround && p.pos.y > MASSIF.top + 0.5 && p.pos.z < CLIMB.face + 1 && p.pos.z > SUMMIT.z1 + 1 && p.pos.x > CLIMB.x0 - 8 && p.pos.x < CLIMB.x1 + 8) this.finish('climb');
     }
-    // ZAP: the charge runs down on the fan's clock; landing back on the plateau after a ride = a fall
-    if (this.charge > 0) { const before = this.charge; this.charge = Math.max(0, this.charge - dt * this.rate('zap')); if (!this.charge && before) ev.push({ kind: 'rundown' }); }
+    // ZAP: each charge runs down on the fans' clock; landing back where a ride started (the plateau, the ledge) after it rose = a fall
+    FANS.forEach((F, i) => { const c = this.charges[i]; if (c > 0) { this.charges[i] = Math.max(0, c - dt * this.rate('zap')); if (!this.charges[i]) ev.push({ kind: 'rundown', fan: i }); } });
     if (!this.done.zap) {
-      const onFan = p.pos.z > FAN.z0 - 1 && p.pos.z < FAN.z1 + 2 && Math.abs(p.pos.x - FAN.x) < FAN.amp + FAN.half + 1;
-      if (onFan && !p.onGround) this.rose = Math.max(this.rose, p.pos.y - FAN.y0);
+      if (!p.onGround) for (const F of FANS) if (onFanCol(F, p) && p.pos.y > F.y0 - 0.5) { const r = p.pos.y - F.y0; if (r > this.rose) { this.rose = r; this.roseOn = F.id; } }
       if (p.onGround && p.pos.y > SUMMIT.top + 0.5 && inBox(SUMMIT, p.pos.x, p.pos.z)) this.finish('zap');
-      else if (p.onGround && p.pos.y < MASSIF.top + 3) { if (this.rose > HILLS_RULES.liftMin) { this.help.miss(HELP_ID.zap); ev.push({ kind: 'fell' }); } this.rose = 0; }
+      else if (p.onGround) {
+        const F = FANS[this.roseOn ?? 0];
+        if (this.rose > HILLS_RULES.liftMin && p.pos.y < F.y0 + 2) { this.help.miss(HELP_ID.zap); ev.push({ kind: 'fell', fan: F.id }); }
+        if (this.rose > 0 && (p.pos.y < F.y0 + 2 || p.pos.y > F.y0 + 3)) this.rose = 0; // (landed: below its start = fell, above = on the next step up)
+      }
     }
     ev.push(...this.events); this.events = []; // (what this step emitted itself: a puff, a step done, saved in the same frame)
     return ev;
   }
   info() {
-    return { done: { ...this.done }, dug: [...this.dug].sort((a, b) => a - b), stone: this.stone, charge: +this.charge.toFixed(2), wind: +this.windNow().toFixed(2), slide: this.slideNow(), help: this.help.info() };
+    return { done: { ...this.done }, dug: [...this.dug].sort((a, b) => a - b), stone: this.stone, charge: +this.charges[0].toFixed(2), charge2: +this.charges[1].toFixed(2), wind: +this.windNow().toFixed(2), wind2: +this.windNow(1).toFixed(2), slide: this.slideNow(), help: this.help.info() };
   }
 }

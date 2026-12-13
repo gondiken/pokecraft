@@ -76,7 +76,7 @@ export async function checkWobble() {
       if (dark < all) problems.push(`patch ${p.id}: only ${Math.round(100 * dark / all)} % of its ring is inside the cave`);
       if (low) problems.push(`patch ${p.id}: ${low} cells where the roof is too low for the fight's camera`);
     }
-    for (const q of L.PATCHES) if (q.id < p.id && Math.hypot(q.x - p.x, q.z - p.z) < 2 * L.RING + 2) problems.push(`patches ${q.id} and ${p.id} overlap`);
+    for (const q of L.PATCHES) if (q.id < p.id && Math.hypot(q.x - p.x, q.z - p.z) < 2 * L.RING + 2 && Math.abs((q.y ?? 12) - (p.y ?? 12)) < 12) problems.push(`patches ${q.id} and ${p.id} overlap`);
   }
   // every open region can be walked into from the Camp (no walls), and the lake is about as big as the meadow
   out.regions = {};
@@ -144,12 +144,13 @@ export async function checkWobble() {
   // nothing built (trees, the flower, the house...) stands in a ring or in the Camp: every block above the ground there is air (but Bumpy
   // Hills' high-ground rocks: bumpyhills.js HIGH_ROCKS, the fights' twist, ROCK.h blocks of cobble on purpose)
   const HR = await import('../src/bumpyhills.js'), rocks = new Set(HR.HIGH_ROCKS.flatMap(P => P.rocks.flatMap(R => R.cells.map(([x, z]) => x + ',' + z))));
-  for (const p of [...L.PATCHES.map(q => ({ x: q.x, z: q.z, r: L.RING })), { x: L.CAMP.x, z: L.CAMP.z, r: L.CAMP.r - 1, camp: true }]) {
+  for (const p of [...L.PATCHES.map(q => ({ x: q.x, z: q.z, r: L.RING, y: q.y })), { x: L.CAMP.x, z: L.CAMP.z, r: L.CAMP.r - 1, camp: true }]) { // (2026-12-11: a patch with its own `y` stands on an isle: only its 16 blocks of headroom count, and only those count over a ground patch)
     let n = 0;
     for (let x = p.x - p.r; x <= p.x + p.r; x++) for (let z = p.z - p.r; z <= p.z + p.r; z++) {
       if (Math.hypot(x + 0.5 - p.x - 0.5, z + 0.5 - p.z - 0.5) > p.r || (p.camp && Math.abs(x - L.STAIR.x) <= 3 && z >= L.STAIR.z - 6)) continue;
       const rock = rocks.has(x + ',' + z) ? HR.ROCK.h : 0;
-      for (let y = w.ground[x + z * W] + 1 + rock; y < (L.inCave(x, z) ? L.CAVE.roof - 1 : H); y++) if (w.get(x, y, z) !== B.AIR) n++; // (Glowcap Caves: the canopy is the ring's roof)
+      const y0 = p.y ?? w.ground[x + z * W] + 1;
+      for (let y = y0 + rock; y < Math.min(L.inCave(x, z) ? L.CAVE.roof - 1 : H, y0 + 16); y++) if (w.get(x, y, z) !== B.AIR) n++; // (Glowcap Caves: the canopy is the ring's roof)
     }
     if (n) problems.push(`${p.camp ? 'the Camp' : `the ring at ${p.x}, ${p.z}`} has ${n} blocks standing in it`);
   }

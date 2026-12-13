@@ -163,7 +163,7 @@ export class Player {
       if (fl.water && this.pos.y + vy * dt < fl.y) vy = Math.max(vy, (fl.y - this.pos.y) / dt);
       this.vel.y = vy;
       const spray = this.world.pushAt?.(this.pos); // (chapter 3: the rapids' spray pushes a flier back; undefined in every other world)
-      if (spray) { this.vel.x += spray.x; this.vel.z += spray.z; }
+      if (spray) { this.vel.x += spray.x; this.vel.z += spray.z; if (spray.y) this.vel.y += spray.y; } // (2026-12-11: Windy Heights' ribbon of wind also holds a flier up)
     }
     this.onGround = false;
     this.hitWall = false;
