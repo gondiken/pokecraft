@@ -14,6 +14,7 @@ import { GYMS, TOWER, ORIGINAL_GYMS, REMATCH_CAP, trainersOf, trainerKey } from 
 import { createRematch, loadWins } from './rematch.js';
 import { createBosses, loadBossWins } from './pictureboss.js'; // T40
 import { createPhoto } from './photo.js'; // owner 2026-11-29: photo mode (game.photo)
+import { createEggs } from './eggslive.js'; // eggs (plans/eggs.md): the Wizard's nests, two creatures, the egg, the hatch
 import { createStudio } from './studio.js'; // wave 19: the Wizard's battle, the drawing board, the ending (game.studio)
 import { createCubeCam } from './cubecam.js'; // Cube Planets: the third-person steady camera
 import { createScribble } from './scribble.js'; // chapter 3 Test A / B: one scribbled patch near the start, ?preview only
@@ -189,6 +190,7 @@ game.weather = new Weather(game, {
 });
 game.creatures.weather = game.weather;
 game.book = new Book(game);
+game.eggs = createEggs(game, { save: (...a) => save(...a) }); // eggs (plans/eggs.md)
 
 function loadSave() {
   try {
@@ -230,6 +232,7 @@ function snapshot() {
     swaps: game.swaps?.toSave(), // wave 17: gifts and trades on the way (swapcore.js)
     wizard: game.studio?.toSave(), // wave 19: the Wizard's battle won, your guardian's design and painted colours, rematch wins (studio.js loadStudio cleans it)
     difficulty: DIFFICULTY.current.id, // owner 2026-11-08: Easy / Normal / Hard (difficulty.js; old saves have none = Normal)
+    eggs: game.eggs.toSave(), // eggs (plans/eggs.md; eggs.js loadEggs cleans it; old saves have none)
     records: game.records, // owner 2026-10-30: time trials (houserun.js; cleaned by its loadRecords when a world uses them)
     toldCaveGym: true,
     ...game.book.toSave(),
@@ -338,6 +341,7 @@ function startNew(starterId) {
   game.swaps?.load(null); // wave 17
   game.records = {}; // owner 2026-10-30: time trials (houserun.js)
   game.studio.load(null); // wave 19
+  game.eggs.load(null); // eggs
   game.cubes = 10;
   game.time = 0.05;
   game.badges = [];
@@ -384,6 +388,7 @@ function continueGame(saved) {
   game.swaps?.load(saved.swaps); // wave 17: old saves have none
   game.records = saved.records ?? {}; // owner 2026-10-30: time trials (houserun.js loadRecords cleans them; old saves have none)
   game.studio.load(saved.wizard); // wave 19: old saves have none
+  game.eggs.load(saved.eggs); // eggs (plans/eggs.md): old saves have none
   setDifficulty(difficultyOf(saved.difficulty)); showLevel(); // owner 2026-11-08: old saves have none = Normal
   game.playerId = saved.playerId || game.playerId || randomId(); // T22: the same on every device with this save
   game.homes.load(saved.homes, game.playerId); // old saves have none
@@ -595,6 +600,9 @@ document.getElementById('drawboard-close').addEventListener('click', () => { if 
 // Owner 2026-11-29: photo mode (photo.js fills #photo-body): the pause screen's Photo button
 game.openPhoto = () => { if (game.started && !game.inBattle && !game.ui.panelOpen && !game.ui.asking) togglePanel('photo'); };
 game.closePhoto = () => { if (game.ui.photoOpen) togglePanel(); };
+// Eggs (plans/eggs.md): the nest's "Choose two" panel (eggslive.js fills #nest-body)
+game.openNest = () => { if (game.started && !game.inBattle && !game.ui.panelOpen && !game.ui.asking) togglePanel('nest'); };
+game.closeNest = () => { if (game.eggs.isOpen) togglePanel(); };
 document.getElementById('photo-close').addEventListener('click', () => game.closePhoto());
 document.getElementById('photo-btn').addEventListener('click', e => { e.stopPropagation(); pauseEl.classList.add('hidden'); game.openPhoto(); });
 // Owner 2026-12-05: the team screen with the storage box filtered by an ability (the "Needs ..." card in chapter 3's lands)
@@ -769,6 +777,7 @@ function interact(use = false) {
   if (target.player) { if (!game.hideSeek.tag(target.player) && !game.friendGames.tag(target.player)) game.openFriend(target.player); return true; } // T30; wave 17: the friend menu
   if (target.npc) { talkTo(target.npc); return true; }
   if (target.wild) { startBattle({ wild: target.wild }); return true; }
+  if (target.egg && game.eggs.use(target.egg)) return true; // eggs: Put nest / Choose two / Hatch!
   if (target.near && game.gymLive.use(game.player)) return true; // T40: a live part's own action ("Fire!", "Kick!")
   if (target.block && game.gymLive.hit(target.block)) return true;
   if (target.block?.id === B.CHEST) { openChest(target.block); return true; }
@@ -878,6 +887,7 @@ function tapAt(x, y) {
   if (other && other.dist < wall && (!npc || other.dist < npc.dist) && (!wild || other.dist < wild.dist)) { if (!game.hideSeek.tag(other.player) && !game.friendGames.tag(other.player)) game.openFriend(other.player); } // T30; wave 17: the friend menu
   else if (npc && npc.dist < wall && (!wild || npc.dist < wild.dist)) talkTo(npc.npc);
   else if (wild && wild.dist < wall) startBattle({ wild: wild.wild });
+  else if (game.eggs.tap(origin, direction, block, REACH)) { /* eggs: a nest */ }
   else if (game.gymLive.tap(origin, direction)) { /* T44: a whack at the piñata */ }
   else if (block && block.t <= REACH && game.gymLive.hit(block)) { /* a reset button */ }
   else if (block?.id === B.CHEST && block.t <= REACH) openChest(block);
@@ -920,6 +930,7 @@ function healTeam() {
 
 function talkTo(npc) {
   const ui = game.ui;
+  if (game.eggs.talk(npc)) return; // eggs: the Wizard has a nest for you (the first, a region, this month's)
   if (npc.kind === 'healer') {
     healTeam();
     sound.play('heal');
@@ -1109,6 +1120,7 @@ game.onBattleEnd = (result, opts) => {
       }
     }
   }
+  if (result === 'won' || result === 'caught') game.eggs.rub('battle'); // eggs: an adventure rubs a line off
   game.gymLive.battleEnded(result, opts); // T33
   game.ui.renderHud();
   save(true);
@@ -1260,6 +1272,7 @@ function updateTarget() {
   target.wild = !target.player && !target.npc && hitWild && hitWild.dist < blockDist ? hitWild.wild : null;
   target.block = target.wild || target.npc || target.player ? null : hitBlock;
   target.near = !target.player && !target.npc && !target.wild ? game.gymLive.near(game.player) : null; // T40: a live part's word, e.g. "Fire!"
+  target.egg = !target.player && !target.npc && !target.wild && !target.near ? game.eggs.offer(origin, dir, hitBlock, REACH) : null; // eggs: a nest, or the floor in front of your fire
   const dis = target.wild?.disguise; // a disguised creature gets the same outline as a real block (no tell)
   if (dis) {
     highlight.visible = true;
@@ -1282,6 +1295,7 @@ function updateTarget() {
     : target.wild?.wrapped ? `A gift box! 🎁 · ${how} to open` // T44
     : target.wild ? `${target.wild.species.name} Lv${target.wild.data.level} · ${how} to battle`
       : target.near ? `${game.gymLive.holds(game.player) ? (touchMode ? 'Hold and let go' : 'Hold E and let go') : touchMode ? 'Tap' : 'Press E'} to ${target.near.replace(/!$/, '').toLowerCase()}` // T40 (Kick! / Shoot! are held)
+      : target.egg ? (target.egg.kind === 'egg' ? target.egg.prompt : `${target.egg.prompt} · ${touchMode ? 'tap' : 'press E'} to ${target.egg.word.replace(/!$/, '').toLowerCase()}`) // eggs
       : target.block?.id === B.CHEST ? `Treasure chest · ${how} to open`
       : target.block?.id === B.WAKE_STONE ? `Wake Stone · ${how} to wake up` // T31
       : door ? door // T38a
@@ -1295,12 +1309,13 @@ function updateTarget() {
     : target.wild?.wrapped ? 'Open!' // T44
     : target.wild ? 'Battle!'
       : target.near ? target.near // T40: a live part's own word ("Fire!", "Kick!")
+      : target.egg ? target.egg.word // eggs
       : target.block?.id === B.CHEST ? 'Open'
       : target.block?.id === B.WAKE_STONE ? 'Wake up'
       : door ? game.portal.action(target.block) // T38a
       : target.block?.id === B.BED && game.place === MAIN ? 'Sleep' // T31
       : (target.block && game.gymLive.prompt(target.block, 'tap') && (game.gymLive.action(target.block) || 'Press')) || (reach ? 'Break' : game.homes.matPos ? 'My home' : 'Break');
-  let dim = !(target.player || target.npc || target.wild || target.near || reach || game.homes.matPos);
+  let dim = !(target.player || target.npc || target.wild || target.near || target.egg || reach || game.homes.matPos);
   if (act === 'Break' && (game.being.can() || game.world.realm?.locked)) { act = ''; dim = !(target.player || target.npc || target.wild || target.near); } // chapter 3: nothing breaks in Wobbleland (owner 2026-11-28: nor in chapter 2's locked worlds), so the button says nothing at a wall (a thing an ability acts on gives it a word: "Dig!")
   if (game.ui.asking) { act = game.ui.asked.yes; dim = false; } // T39b: the action button answers yes and says so
   const id = game.hotbar[game.selected];
@@ -1363,6 +1378,7 @@ function frame(now) {
       if (st && playing()) { if (st === 'orphan') game.homes.claim(fx, fy, fz); game.openHome('types'); }
     }
     game.homes.update(dt, p.pos);
+    game.eggs.moved(before, p.pos); game.eggs.update(dt); // eggs: walking rubs lines off; nests, the hatch
     if (p.pos.y < -20) { p.pos.copy(game.spawnPoint); p.vel.set(0, 0, 0); }
     game.world.updateDirty();
     game.creatures.update(dt, p.pos, game.spawnPoint, game.night);

@@ -84,6 +84,7 @@ export function abilitiesOf(sp, c) {
       if (pick) has.add(pick);
     }
   }
+  if (c?.ab && !sp.kit) { const egg = cleanChoice(c.ab); if (egg) has.add(egg); } // eggs (plans/eggs.md): a hatched creature's ability from its other parent
   return ABILITY_IDS.filter(id => has.has(id));
 }
 export const hasAbility = (sp, c, id) => abilitiesOf(sp, c).includes(id);

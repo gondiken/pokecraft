@@ -39,6 +39,8 @@
       <div id="badges"></div>
       <!-- owner 2026-11-08: badges and stars as two small chips; a tap opens the Book's Badges / Stars tab -->
       <div id="stars" class="hidden"></div>
+      <!-- eggs (plans/eggs.md): nests in your hand, your egg's lines left; a tap says what to do -->
+      <div id="eggs-chip" class="hidden" title="Your nests and eggs"></div>
       <div id="guide"></div>
       <div id="key-compass" class="hidden" title="A golden key is hidden nearby">
         <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
@@ -222,6 +224,8 @@
   </div>
 
   <!-- Photo mode (photo.js): the pause screen's Photo button -->
+  <!-- eggs (plans/eggs.md): choose two creatures at your nest (eggslive.js fills #nest-body) -->
+  <div id="nest" class="overlay hidden"><div class="panel"><div id="nest-body"></div></div></div>
   <div id="photo" class="overlay hidden">
     <div class="panel wide">
       <div id="photo-body"></div>

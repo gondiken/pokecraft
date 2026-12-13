@@ -4,6 +4,7 @@
 // No messages and no DOM here: game-like objects ({ party, box, book? }) only.
 import { SPECIES, MOVES, MAX_LEVEL, xpForLevel, statsFor, autoMoves } from './species.js';
 import { cleanTraits } from './traits.js';
+import { cleanChoice } from './abilities.js'; // eggs (plans/eggs.md): a hatched creature's ability
 
 export const SWAP = {
   version: 2,      // in every `swap` message; another version gets 'no' with old: true (2: owner 2026-10-30, the trade screen both open at once)
@@ -39,6 +40,8 @@ export function cleanCreature(c) {
   const out = { uid: c.uid, species: c.species, level, xp, hp: 0, moves };
   if (Array.isArray(c.learned)) out.learned = c.learned.filter(m => typeof m === 'string' && MOVES[m]); // as it was (old creatures have none: kept so)
   out.traits = cleanTraits(c.traits, c.species);
+  if (c.hatch && typeof c.hatch === 'object') out.hatch = { parents: (Array.isArray(c.hatch.parents) ? c.hatch.parents : []).filter(s => SPECIES[s]).slice(0, 2), by: typeof c.hatch.by === 'string' ? c.hatch.by.slice(0, 16) : '' }; // eggs (plans/eggs.md): who hatched it, its parents
+  if (typeof c.ab === 'string' && cleanChoice(c.ab)) out.ab = cleanChoice(c.ab); // eggs: its ability from the other parent
   const max = statsFor(out).maxHp, hp = Math.floor(Number(c.hp));
   out.hp = Number.isFinite(hp) ? Math.max(0, Math.min(max, hp)) : max;
   return out;

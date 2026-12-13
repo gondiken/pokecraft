@@ -12,6 +12,7 @@ import { creatureChips, abilityIcon } from './abilitychips.js'; // chapter 3 ste
 import { ABILITIES, ABILITY_IDS, abilitiesOf } from './abilities.js'; // owner 2026-12-05: the box's Filter sheet
 import { Glint } from './glint.js';
 import { teamMax } from './teamsize.js'; // owner 2026-12-05: three in Wobbleland
+import { hatchLine } from './eggs.js'; // eggs (plans/eggs.md): the card's line
 
 const BOX_SORT_KEY = 'pokecraft-box-sort';
 const BOX_SORTS = [['newest', 'Newest'], ['level', 'Level'], ['name', 'Name'], ['type', 'Type']];
@@ -406,6 +407,7 @@ export class UI {
           (c.traits || []).length > 0 && el('div', { class: 'traits' }, ...c.traits.filter(id => TRAITS[id]).map(id =>
             el('span', { class: 'trait', 'data-trait': id }, TRAITS[id].text))))),
       !inParty && c.waiting && el('div', { class: 'waiting' }, '🏠 Back in your team when you leave'), // owner 2026-12-06 (teamsize.js)
+      c.hatch && el('div', { class: 'hatched' }, hatchLine(c, g.playerId)), // eggs (plans/eggs.md)
       creatureChips(sp, c, { onPick: id => this.filterBox({ ability: id }, true) }), // chapter 3 step B: what it can do, the card's full width; owner 2026-12-05: a tap on a badge filters the box by it
       el('div', {}, `HP ${c.hp}/${st.maxHp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd}`),
       el('div', { class: 'hpbar' }, el('div', { style: `width:${frac * 100}%;background:${hpColor(frac)}` })),
@@ -563,7 +565,7 @@ export class UI {
   }
 
   // The team panel or the Blocks panel.
-  get panelOpen() { return !this.partyPanel.classList.contains('hidden') || !this.blocksPanel.classList.contains('hidden') || !this.bookPanel.classList.contains('hidden') || !this.homePanel.classList.contains('hidden') || !this.missionsPanel.classList.contains('hidden') || !this.navPanel.classList.contains('hidden') || !!this.game.swapUi?.isOpen || this.boardOpen || this.photoOpen; } // T29: + missions; T39a: + nav; wave 17: + swap; wave 19: + the Wizard's drawing board
+  get panelOpen() { return !this.partyPanel.classList.contains('hidden') || !this.blocksPanel.classList.contains('hidden') || !this.bookPanel.classList.contains('hidden') || !this.homePanel.classList.contains('hidden') || !this.missionsPanel.classList.contains('hidden') || !this.navPanel.classList.contains('hidden') || !!this.game.swapUi?.isOpen || this.boardOpen || this.photoOpen || !!this.game.eggs?.isOpen; } // T29: + missions; T39a: + nav; wave 17: + swap; wave 19: + the Wizard's drawing board
   get boardOpen() { const b = document.getElementById('drawboard'); return !!b && !b.classList.contains('hidden'); } // wave 19
   get photoOpen() { return !!this.game.photo?.isOpen; } // owner 2026-11-29: photo mode (photo.js)
   get missionsOpen() { return !this.missionsPanel.classList.contains('hidden'); } // T29
@@ -595,6 +597,11 @@ export class UI {
     if (which === 'drawboard') { // wave 19: the Wizard's drawing board; studio.renderBoard() fills #drawboard-body
       document.getElementById('drawboard').classList.remove('hidden');
       this.game.studio.renderBoard();
+      return;
+    }
+    if (which === 'nest') { // eggs (plans/eggs.md): choose two creatures at your nest
+      document.getElementById('nest').classList.remove('hidden');
+      this.game.eggs.open();
       return;
     }
     if (which === 'photo') { // owner 2026-11-29: photo mode; photo.open() fills #photo-body
@@ -676,6 +683,7 @@ export class UI {
     if (this.game.swapUi?.isOpen) { document.getElementById('friend').classList.add('hidden'); this.game.swapUi.close(); } // wave 17: the friend menu
     document.getElementById('drawboard')?.classList.add('hidden'); // wave 19
     if (this.photoOpen) { document.getElementById('photo').classList.add('hidden'); this.game.photo.close(); } // photo mode
+    if (this.game.eggs?.isOpen) { document.getElementById('nest').classList.add('hidden'); this.game.eggs.close(); } // eggs
     if (this.tradeView) { this.tradeView = null; this.partyPanel.classList.remove('trading'); this.game.swapUi?.closed(); } // wave 17: closing the trade screen stops a trade not yet going
   }
 }

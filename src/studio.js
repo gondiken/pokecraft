@@ -464,6 +464,7 @@ export function createStudio(game, { startBattle, save }) {
       game.ui.celebrate(END.big, END.small(d.n), STUDIO.celebrateMs);
       if (full) toast(`${d.n} is waiting in your box.`);
       for (const m of END.toasts) toast(m);
+      game.eggs?.gift('end'); // eggs (plans/eggs.md): the Wizard's present at the end of chapter 2, a nest
       toast(`You got ${STUDIO.cubes} Capture Cubes!`);
       game.ui.renderHud?.();
       save(true);

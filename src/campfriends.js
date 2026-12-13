@@ -33,6 +33,7 @@ export function rescue(game, id, deps = {}) {
   (game.beaten ??= []).push(f.key);
   if (f.join) deps.join?.(f);
   game.ui?.celebrate?.(f.name + ' is free!', f.thanks, 5000);
+  game.eggs?.rub?.('place'); // eggs (plans/eggs.md): a place finished rubs lines off
   game.save?.(true);
   return true;
 }
