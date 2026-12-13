@@ -34,13 +34,17 @@ import './parkourrace.js'; // a Parkour race (the Obstacle Course, main world),
 import './bounceduel.js';  // Bounce-Back for two (the Mirror Palace's court),
 import './bumperduel.js';  // Bumper Cars for two (Playland's Funfair),
 import './joustduel.js';   // the Joust for two (the Castle's Tilt Yard),
-import './siegeduel.js';   // Shield Up! for two (the Castle's practice field)
+import './siegeduel.js';   // Shield Up! for two (the Castle's practice field),
+import './livebattle.js';  // the live battle (Wobbleland only: the friend menu's Battle there)
 import { createPlayTogether } from './playtogether.js';
 import { createSwaps } from './swaps.js'; // wave 17: gifts and trades
 import { createSwapUi } from './swapui.js'; // wave 17
 import { UI, portrait } from './ui.js';
 import { el } from './util.js';
 import { sound } from './sound.js';
+import { createWorkshop, CRAFT_BLOCKS } from './workshop.js'; // owner 2026-12-11: crafting, the Wizard's Workshop (plans/crafting.md)
+import { loadCraft } from './craftcore.js';
+import { FUN } from './forfun.js';
 import { Fx } from './fx.js';
 import { Weather } from './weather.js';
 import { createGuide } from './guide.js';
@@ -180,6 +184,9 @@ game.npcs.onBump = npc => { if (playing()) talkTo(npc); }; // walked into a disg
 game.homes = new HomeManager(game); // T22
 game.ui = new UI(game, atlas);
 game.photo = createPhoto(game, { atlas }); // owner 2026-11-29: photo mode (the pause screen's Photo button)
+game.craft = loadCraft(null);
+game.workshop = createWorkshop(game, { save: () => save(true), atlas }); // owner 2026-12-11: the Wizard's Workshop (crafting.md)
+FUN.onWon = () => { const w = PICTURE_WORLDS.find(q => q.realm === game.place); if (w) game.workshop.funWon(w.id); }; // a for-fun round: a souvenir
 game.homeUi = createHomeUi(game, { atlas, texture });
 game.missionUi = createMissionUi(game, { atlas }); // T29
 game.fx = new Fx(scene, camera); // the camera: an effect can keep its bits out of your face (movekinds.js)
@@ -230,6 +237,7 @@ function snapshot() {
     missions: game.missionState, // T29
     keys: game.keys,
     swaps: game.swaps?.toSave(), // wave 17: gifts and trades on the way (swapcore.js)
+    craft: game.craft, // owner 2026-12-11: the Wizard's Workshop (craftcore.js loadCraft cleans it; old saves have none)
     wizard: game.studio?.toSave(), // wave 19: the Wizard's battle won, your guardian's design and painted colours, rematch wins (studio.js loadStudio cleans it)
     difficulty: DIFFICULTY.current.id, // owner 2026-11-08: Easy / Normal / Hard (difficulty.js; old saves have none = Normal)
     eggs: game.eggs.toSave(), // eggs (plans/eggs.md; eggs.js loadEggs cleans it; old saves have none)
@@ -342,6 +350,7 @@ function startNew(starterId) {
   game.records = {}; // owner 2026-10-30: time trials (houserun.js)
   game.studio.load(null); // wave 19
   game.eggs.load(null); // eggs
+  game.craft = loadCraft(null); // owner 2026-12-11: the workshop
   game.cubes = 10;
   game.time = 0.05;
   game.badges = [];
@@ -389,6 +398,7 @@ function continueGame(saved) {
   game.records = saved.records ?? {}; // owner 2026-10-30: time trials (houserun.js loadRecords cleans them; old saves have none)
   game.studio.load(saved.wizard); // wave 19: old saves have none
   game.eggs.load(saved.eggs); // eggs (plans/eggs.md): old saves have none
+  game.craft = loadCraft(saved.craft); game.workshop.refreshButton(); // owner 2026-12-11: the Wizard's Workshop (old saves have none)
   setDifficulty(difficultyOf(saved.difficulty)); showLevel(); // owner 2026-11-08: old saves have none = Normal
   game.playerId = saved.playerId || game.playerId || randomId(); // T22: the same on every device with this save
   game.homes.load(saved.homes, game.playerId); // old saves have none
@@ -603,6 +613,9 @@ game.closePhoto = () => { if (game.ui.photoOpen) togglePanel(); };
 // Eggs (plans/eggs.md): the nest's "Choose two" panel (eggslive.js fills #nest-body)
 game.openNest = () => { if (game.started && !game.inBattle && !game.ui.panelOpen && !game.ui.asking) togglePanel('nest'); };
 game.closeNest = () => { if (game.eggs.isOpen) togglePanel(); };
+game.openWorkshop = () => { if (game.started && !game.inBattle && !game.ui.panelOpen && !game.ui.asking) togglePanel('workshop'); }; // owner 2026-12-11
+game.closeWorkshop = () => { if (game.workshop.isOpen) togglePanel(); };
+document.getElementById('workshop-close').addEventListener('click', () => game.closeWorkshop());
 document.getElementById('photo-close').addEventListener('click', () => game.closePhoto());
 document.getElementById('photo-btn').addEventListener('click', e => { e.stopPropagation(); pauseEl.classList.add('hidden'); game.openPhoto(); });
 // Owner 2026-12-05: the team screen with the storage box filtered by an ability (the "Needs ..." card in chapter 3's lands)
@@ -823,6 +836,7 @@ function breakBlock(hit = target.block) {
     game.ui.toast(`You got a ${BLOCKS[hit.id].name}! You have ${n}.`);
   }
   if (natural) game.gymLive.broke(hit); // T33: ingredients for an open Restaurant order
+  if (natural && hit.id === B.GOLD_ORE && !world.realm) game.workshop.goldOre(); // owner 2026-12-11: a gold nugget for the workshop (once it is open)
   // Natural leaves and gold ore sometimes hide a Capture Cube.
   const find = !natural ? 0 : hit.id === B.LEAVES ? 0.1 : hit.id === B.GOLD_ORE ? 0.35 : 0;
   if (Math.random() < find) {
@@ -855,6 +869,7 @@ function placeBlock(hit = target.block) {
   const id = game.hotbar[game.selected];
   if (!world.editAllowed(x, y, z, id)) { wallToast(world.protectedAt(x, y, z)?.wallText || world.realm?.lockText || "You can't build inside a gym!"); return; } // T38a: a keep says its own words
   if (id === B.DOORMAT && world.realm) { wallToast(world.realm.noHomeText || 'No homes in dreams! Build your home in your own world.'); return; } // T31
+  if (CRAFT_BLOCKS.has(id) && world.realm) { wallToast('Build with Picture World blocks in your own world!'); return; } // owner 2026-12-11: crafting never helps past a challenge
   if (isLimited(id) && !game.blockCounts[id]) { wallToast(`No ${BLOCKS[id].name} left! ${BLOCKS[id].getMore || 'Mine one in a cave wall, or break one you placed.'}`); return; }
   if (game.player.overlapsBlock(x, y, z)) return;
   world.set(x, y, z, id);
@@ -868,13 +883,14 @@ function placeBlock(hit = target.block) {
 const tapRay = new THREE.Raycaster();
 // Owner 2026-11-08: a finger touching down: only a live part that wants it (a whack game: gymLive.tapsOnDown) acts now; true = done.
 function tapDown(x, y) {
-  if (!playing() || game.ui.asking || !game.gymLive.tapsOnDown()) return false;
+  if (!playing() || game.ui.asking || game.friendGames.ownsInput || !game.gymLive.tapsOnDown()) return false;
   tapRay.setFromCamera(new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1), camera);
   return game.gymLive.tap(tapRay.ray.origin, tapRay.ray.direction);
 }
 function tapAt(x, y) {
   if (!playing() || game.ui.asking) return; // T39b: a tap on the world never answers a question
   if (game.scribble.tap(x, y)) return; // chapter 3: in a scribble fight a tap picks a monster
+  if (game.friendGames.ownsInput) return; // the live battle: its buttons do everything (a tap on the world does nothing)
   tapRay.setFromCamera(new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1), camera);
   const { origin, direction } = tapRay.ray;
   const reach = REACH + 4;
@@ -1398,6 +1414,7 @@ function frame(now) {
     game.being.camera(camera, dt); // chapter 3: behind your creature, when you are one (does nothing anywhere else)
     game.scribble.update(dt, camera); // chapter 3 (?preview): the patch, the fight and its camera (does nothing without ?preview)
     if (game.scribble.fighting) highlight.visible = false;
+    else if (game.friendGames.ownsInput) { highlight.visible = false; game.ui.setPrompt(''); } // the live battle: the buttons are its own
     else if (!game.inBattle) updateTarget();
     game.weather.update(dt, now);
     updateSky(dt);

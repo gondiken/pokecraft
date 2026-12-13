@@ -5,6 +5,7 @@
 import { SPECIES, MOVES, MAX_LEVEL, xpForLevel, statsFor, autoMoves } from './species.js';
 import { cleanTraits } from './traits.js';
 import { cleanChoice } from './abilities.js'; // eggs (plans/eggs.md): a hatched creature's ability
+import { cleanLook } from './craftcore.js';
 
 export const SWAP = {
   version: 2,      // in every `swap` message; another version gets 'no' with old: true (2: owner 2026-10-30, the trade screen both open at once)
@@ -42,6 +43,7 @@ export function cleanCreature(c) {
   out.traits = cleanTraits(c.traits, c.species);
   if (c.hatch && typeof c.hatch === 'object') out.hatch = { parents: (Array.isArray(c.hatch.parents) ? c.hatch.parents : []).filter(s => SPECIES[s]).slice(0, 2), by: typeof c.hatch.by === 'string' ? c.hatch.by.slice(0, 16) : '' }; // eggs (plans/eggs.md): who hatched it, its parents
   if (typeof c.ab === 'string' && cleanChoice(c.ab)) out.ab = cleanChoice(c.ab); // eggs: its ability from the other parent
+  if (c.cube) out.cube = cleanLook(c.cube); // owner 2026-12-11: the cube it was caught in (a look only) travels with it
   const max = statsFor(out).maxHp, hp = Math.floor(Number(c.hp));
   out.hp = Number.isFinite(hp) ? Math.max(0, Math.min(max, hp)) : max;
   return out;

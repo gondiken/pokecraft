@@ -157,7 +157,17 @@ export class CharmRun {
   }
   // a new seed: every grumpy one's looks come in another order (each bot try; the game starts from the world's seed)
   tq(Q) { return Q.H ? Q.H.t : this.t; } // (a grumpy one's own clock: its group's)
-  rate(H) { return H.G.kind === 'lane' ? this.help.rate(H.G.id) : 1; }
+  rate(H) { return H.G.kind === 'lane' || H.G.help ? this.help.rate(H.G.id) : 1; } // (2026-12-11: Toytown's gatekeeper too, `help`)
+  // 2026-12-11 (Toytown, a step done for good): a group's grumpy ones stand aside for good (never grumpy again), or are grumpy again
+  keepAside(id, on) {
+    const H = this.groups.find(q => q.G.id === id);
+    if (!H) return;
+    H.kept = !!on;
+    for (const Q of H.grumps) {
+      if (on) { Q.state = 'aside'; Q.hearts = 0; Q.wonT = -1e9; for (const [x, y, z] of Q.g.cells) this.set(x, y, z, B.AIR); }
+      else this.grumpy(Q);
+    }
+  }
   // B3: the lamb rescued (a saved key: a load, "Start this world over"): its gate stays open and it is gone; false = back as built
   setFreed(on) {
     this.freed = !!on;
@@ -166,7 +176,7 @@ export class CharmRun {
     }
   }
   setSeed(s) { this.seed = s | 0; for (const Q of this.grumps) Q.rng = rand(this.seed * 7919 + Q.g.k * 104729 + (Q.visits ?? 0) * 31); }
-  reset() { for (const Q of this.grumps) { Q.visits = 0; if (Q.g.lamb && this.freed) continue; this.grumpy(Q); } this.setSeed(this.seed); }
+  reset() { for (const Q of this.grumps) { Q.visits = 0; if ((Q.g.lamb && this.freed) || Q.H?.kept) continue; this.grumpy(Q); } this.setSeed(this.seed); }
   grumpy(Q) { // back as built: in its door / the lane, no hearts, not looking
     Q.hearts = 0; Q.extra = 0; Q.mustFake = false; Q.state = 'block'; Q.ph = { kind: 'idle', t0: this.tq(Q), t1: Infinity, side: 1 }; Q.charmed = false; Q.good = -9; Q.wonT = null; Q.seen = false; Q.look = 0;
     for (const [x, y, z] of Q.g.cells) this.set(x, y, z, PROP);
@@ -267,7 +277,7 @@ export class CharmRun {
     const lost = Q.hearts, early = Q.ph.kind === 'fake' || (Q.ph.kind === 'glance' && !Q.charmed);
     Q.hearts = 0; Q.charmed = true; Q.mustFake = false; Q.extra = Math.min(CHARM.grumpier, Q.extra + 1);
     Q.ph = { kind: 'sulk', t0: T, t1: T + Q.m.sulk, side: Q.ph.side || 1 };
-    if (Q.H?.G.kind === 'lane') this.help.miss(Q.H.G.id); // (B3 step E: a cross press in the lane)
+    if (Q.H?.G.kind === 'lane' || Q.H?.G.help) this.help.miss(Q.H.G.id); // (B3 step E: a cross press in the lane)
     this.events.push({ kind: 'grump', id: Q.g.id, k: Q.g.k, lost, early, need: this.need(Q) });
     return true;
   }
@@ -291,7 +301,7 @@ export class CharmRun {
     // the world heals: far from a group (and not inside it), every grumpy one there is grumpy again
     for (const H of this.groups) {
       const G = H.G, I = G.inside, inside = pos.x >= I.x0 && pos.x < I.x1 + 1 && pos.z >= I.z0 && pos.z < I.z1 + 1;
-      if (inside || Math.hypot(pos.x - G.anchor.x, pos.z - G.anchor.z) <= G.heal) continue;
+      if (H.kept || inside || Math.hypot(pos.x - G.anchor.x, pos.z - G.anchor.z) <= G.heal) continue; // (2026-12-11: `kept` = aside for good)
       if (!H.grumps.some(Q => (Q.state !== 'block' && Q.state !== 'free') || Q.hearts > 0 || Q.extra > 0)) continue;
       for (const Q of H.grumps) { if (Q.state === 'free') continue; Q.visits++; Q.rng = rand(this.seed * 7919 + Q.g.k * 104729 + Q.visits * 31); this.grumpy(Q); }
       ev.push({ kind: 'healed', id: G.id });

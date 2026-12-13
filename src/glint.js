@@ -21,4 +21,4 @@ export class Glint {
 }
 
 export const NEAR = new Glint(); // things that stay put: golden keys, ingredients
-export const SEEK = new Glint({ scale: 16 }); // hide and seek: a friend who moves, so it reacts over a longer distance
+export const SEEK = new Glint({ scale: 24 }); // hide and seek: a friend who moves, so it reacts over a longer distance (owner 2026-12-11: the play area grew to 100, so it keeps changing up to about 65 blocks; it was 16)

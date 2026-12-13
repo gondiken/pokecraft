@@ -74,7 +74,7 @@ export default async function ({ browser, base, t }) {
     await setTeam(page);
     await intoWobble(page, { creature: true });
     await listen(page);
-    const H = await page.evaluate(async () => { const m = await import('/src/bumpyhills.js'); return JSON.parse(JSON.stringify({ SLIDE: m.SLIDE, CROSS: m.CROSS, CLIMB: m.CLIMB, FAN: m.FAN, MASSIF: m.MASSIF, SUMMIT: m.SUMMIT, P: m.HILL_PATCHES })); });
+    const H = await page.evaluate(async () => { const m = await import('/src/bumpyhills.js'); return JSON.parse(JSON.stringify({ SLIDE: m.SLIDE, CROSS: m.CROSS, CLIMB: m.CLIMB, FAN: m.FAN, FAN2: m.FAN2, LEDGE: m.LEDGE, MASSIF: m.MASSIF, SUMMIT: m.SUMMIT, P: m.HILL_PATCHES })); });
 
     if (want('look')) {
       await as(page, 'pebblor');
@@ -85,6 +85,8 @@ export default async function ({ browser, base, t }) {
         ['hills-cross.png', H.CROSS.start[0] + 0.5, 12.6, H.CROSS.start[2] + 1.5, 0, -0.1],
         ['hills-climb.png', H.CLIMB.start[0], 12.5, H.CLIMB.start[2] + 5, 0, 0.45],
         ['hills-fan.png', H.FAN.start[0] + 2, H.FAN.start[1] + 0.5, H.FAN.start[2] + 4, 0.3, 0.2],
+        ['hills-ledge.png', H.FAN.start[0] - 4, H.FAN.start[1] + 1.5, H.FAN.start[2] + 6, -0.35, 0.25], // (owner 2026-12-12: the Fan Ledge and its second fan)
+        ['hills-cross-arrow.png', H.CROSS.start[0] - 0.4, 11, H.CROSS.start[2] - 0.2, 0, -0.25], // (the gold arrow on the stone)
       ];
       for (const [name, x, y, z, yaw, pitch] of views) { await put(page, x, y, z, yaw, pitch); await page.evaluate(() => { window.pokecraft.player.vel.set(0, 0, 0); }); await frames(page, 6); await pic(name); }
       const L = await page.evaluate(async () => {
@@ -128,6 +130,9 @@ export default async function ({ browser, base, t }) {
       // 2 the Boulder Crossing as Pebblor (Rock: Push too): pushing without stopping meets a boulder; pushing right after one went by gets across
       const C = H.CROSS;
       await put(page, ...C.start, 0, -0.05); await frames(page, 2);
+      await frames(page, 3);
+      const signs = await page.evaluate(() => window.pokecraft.gymLive.of('part:wobble').info().hillsSigns);
+      t.ok(signs === true, `the Crossing's gold arrow (on the stone) and gold ring (where it goes) are shown (${signs})`);
       const hold = await drive(page, 'holdW', null, 'false', 10);
       t.ok(hold.misses >= 1 && !(await run()).done.push, `holding W against the stone: a boulder bonks it, puffed back (${JSON.stringify(hold)})`);
       await put(page, ...C.start, 0, -0.05);
@@ -145,10 +150,13 @@ export default async function ({ browser, base, t }) {
       // 4 the Swinging Fan as Ampup: zap the coil, keep in the swinging wind, onto the summit
       await as(page, 'ampup');
       await put(page, ...H.FAN.start, 0, 0); await frames(page, 2);
-      const zap = await drive(page, 'fan', {}, 'run.done.zap || g.player.pos.y > 34', 40);
+      await page.evaluate(() => { window.__toasts = []; });
+      const zap = await drive(page, 'fan', {}, 'run.done.zap || g.player.pos.y > 38.5', 50);
       await pic('hills-fan-ride.png');
       const zap2 = zap.won && !(await run()).done.zap ? await drive(page, 'fan', {}, 'run.done.zap', 40) : zap;
-      t.ok(zap2.won && (await keys()).length === 4, `in the swinging wind up onto the summit in ${zap.t + (zap2 === zap ? 0 : zap2.t)} s; all four steps saved (${await keys()})`);
+      t.ok(zap2.won && (await keys()).length === 4, `in the swinging winds up to the Fan Ledge, its second fan, then onto the summit in ${zap.t + (zap2 === zap ? 0 : zap2.t)} s; all four steps saved (${await keys()})`);
+      const said = await toasts(page);
+      t.ok(/Another coil/.test(said) && /big knot sleeps up here.*\d+ left/.test(said), `the ledge's line and, the castle's other patches not yet free, why the summit is empty ("${said}")`);
       // a reload keeps them: the slide is open, the stone gone, the fan blowing
       const reload = async () => {
         await page.evaluate(() => window.pokecraft.save?.(true));
@@ -165,7 +173,8 @@ export default async function ({ browser, base, t }) {
       // a patch fight in the first valley: walk in, win, its key
       const fight = async id => {
         const q = H.P.find(r => r.id === id), y = id === 27 ? H.SUMMIT.top + 1 : id === 26 ? H.MASSIF.top + 1 : 11;
-        await page.evaluate(([x, z, y]) => { const p = window.pokecraft.player; p.pos.set(x + 0.5, y, z + 11.5); p.vel.set(0, 0, 0); p.yaw = 0; p.pitch = -0.1; }, [q.x, q.z, y]);
+        // (the knot: from the summit's east side, facing west; since 2026-12-12 the air south of the summit is the fans' wind, which no longer reaches its top)
+        await page.evaluate(([x, z, y, east]) => { const p = window.pokecraft.player; if (east) { p.pos.set(x + 12.5, y, z + 0.5); p.yaw = Math.PI / 2; } else { p.pos.set(x + 0.5, y, z + 11.5); p.yaw = 0; } p.vel.set(0, 0, 0); p.pitch = -0.1; }, [q.x, q.z, y, id === 27]);
         await waitFor(page, id => window.pokecraft.scribble.info().patch === id, id, 30000).catch(() => {});
         await page.keyboard.down('w');
         await waitFor(page, () => window.pokecraft.scribble.info().phase === 'fight', null, 120000).catch(() => {});

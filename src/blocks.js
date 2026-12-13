@@ -520,6 +520,13 @@ export const PLACEABLE = [
 PLACEABLE.splice(PLACEABLE.indexOf(B.LAMP) + 1, 0, B.DOORMAT, B.BED, B.FIREPLACE);
 PLACEABLE.push(WOOL.cozy, WOOL.normal, WOOL.fire, WOOL.water, WOOL.grass, WOOL.electric, WOOL.pixie, WOOL.treasure);
 PLACEABLE.push(...MISSION_BLOCKS); // T29
+// Owner 2026-12-11 (plans/crafting.md): Picture World blocks you make in the Wizard's Workshop (craftcore.js BLOCK_RECIPES) and build with
+// in the main world only. Limited like the gems (a count; breaking one you placed gives it back); `crafted` lets a placed one be broken
+// at home although it is `fixed` in its own world (world.js editAllowed). Shown in the Blocks panel once the workshop is open.
+export const CRAFTED_BLOCKS = [B.HEDGE, B.MIRROR_PANE, B.FOAM, B.STAR_GRASS, B.TRAMPOLINE, B.BOUNCE,
+  ...['tiny', 'pirate', 'racer', 'ball', 'portal', 'funfair', 'surprise', 'doodle', 'atlantis', 'knight', 'bubble', 'gravity', 'mirror'].map(t => WOOL[t])];
+for (const id of CRAFTED_BLOCKS) Object.assign(BLOCKS[id], { limited: true, crafted: true, getMore: 'Make more in the Workshop!' });
+PLACEABLE.push(...CRAFTED_BLOCKS);
 
 // Blocks you can see through, so they don't hide the faces of their neighbours.
 const SEE_THROUGH = new Set([B.AIR, B.WATER, B.LEAVES, B.PINE_LEAVES, B.FLOWER_BUSH, B.GLASS, B.MAPLE_LEAVES, B.HOUSE_PROP, B.COASTER_SUPPORT]);

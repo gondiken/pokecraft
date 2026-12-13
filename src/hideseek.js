@@ -4,11 +4,13 @@ import { sound } from './sound.js';
 import { el } from './util.js';
 import { SEEK } from './glint.js';
 
-export const HS = { hide: 60, seek: 180, brk: 6, answer: 30, radius: 40, near: 24, help: 6, beat: 2, lost: 10,
+// radius: the play area round the middle of where both stood (owner 2026-12-11: "too limiting", it was 40; tag's is 100 too).
+// seek: a bigger area needs a bit longer to search (it was 180 s with radius 40).
+export const HS = { hide: 60, seek: 240, brk: 6, answer: 30, radius: 100, near: 24, help: 6, beat: 2, lost: 10,
   bump: 1.0, fenceToast: 3, VERSION: 1 };
 const ORDER = { hide: 0, seek: 1, brk: 2 };
 export const seekPeriod = d => SEEK.period(d);
-export const seekWord = d => (d > 30 ? 'Cold' : d > 15 ? 'Warm' : d > 6 ? 'Hot!' : 'Very hot!');
+export const seekWord = d => (d > 60 ? 'Freezing' : d > 30 ? 'Cold' : d > 15 ? 'Warm' : d > 6 ? 'Hot!' : 'Very hot!');
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 const clock = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;

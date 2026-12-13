@@ -133,27 +133,29 @@ export async function runDigStep({ tries = 8 } = {}) {
 }
 
 /* ---- 2 PUSH: the Boulder Crossing ---- */
-// lane L's place in its period now (0 = a boulder comes out of its hole; it is at the tunnel 0.75..1.25 later)
+// lane L's place in its period now (0 = a boulder comes out of its hole; it is in the tunnel over hillsrun.js laneSpan(L))
 const tauOf = (E, run, L) => { const P = E.H.CROSS.period; return ((run.clock('push') - L.phase) % P + P) % P; };
-// push the stone (hold W), but stop with it just south of each lane (lane z + 2) until `go(...)` says so
+// push the stone (hold W), but stop with it 2 blocks south of each lane (lane z + 2: you stand clear of the lane behind) until `go(...)` says so
 function crossBrain(go) {
   return () => (E, run, t, st) => {
     const p = E.player, { CROSS } = E.H;
     if (st.puffed) { st.puffed = false; st.go = {}; }
     st.go ??= {};
     steer(p, CROSS.x0 + 1, p.pos.z - 4);
-    const waitAt = { [CROSS.lanes[0].z + 2]: 0, [CROSS.lanes[1].z + 3]: 1 }[run.stone]; // (the stone just south of each lane: 2 and 3 blocks)
-    if (waitAt != null && !st.go[run.stone] && run.from == null) {
+    const waitAt = CROSS.lanes.findIndex(L => L.z + 2 === run.stone);
+    if (waitAt >= 0 && !st.go[run.stone] && run.from == null) {
       if (!go(E, run, CROSS.lanes[waitAt], waitAt, st, t)) return {};
       st.go[run.stone] = true;
     }
     return { KeyW: true };
   };
 }
-// skilled: right after a boulder went by (lane 1: tau 1.3..1.9; lane 2, a push further away: 1.0..1.6)
-const skilledCross = (E, run, L, i) => { const tau = tauOf(E, run, L); return i === 0 ? tau > 1.3 && tau < 1.9 : tau > 1.0 && tau < 1.6; };
-// the kid: sees the boulder go by (tau 1.25) and goes 0.35 s later
-const kidCross = (E, run, L, i, st, t) => { const tau = tauOf(E, run, L); if (st.seenAt == null && tau > 1.25 && tau < 1.6) st.seenAt = t; if (st.seenAt != null && t >= st.seenAt + 0.35) { st.seenAt = null; return true; } return false; };
+// skilled: right after the lane's boulder left the tunnel (`out` .. `out` + 0.55 of its period)
+const skilledCross = (E, run, L) => { const tau = tauOf(E, run, L), out = E.R.laneSpan(L)[1]; return tau > out + 0.05 && tau < out + 0.55; };
+// the kid: sees the boulder leave the tunnel and goes 0.35 s later
+const kidCross = (E, run, L, i, st, t) => { const tau = tauOf(E, run, L), out = E.R.laneSpan(L)[1]; if (st.seenAt == null && tau > out && tau < out + 0.35) st.seenAt = t; if (st.seenAt != null && t >= st.seenAt + 0.35) { st.seenAt = null; return true; } return false; };
+// looks only one way: waits for the westward lanes' boulders like the skilled player but walks straight into the eastward lane
+const oneWayCross = (E, run, L, i) => (L.dir ?? -1) > 0 || skilledCross(E, run, L);
 const holdW = () => (E) => { steer(E.player, E.H.CROSS.x0 + 1, E.player.pos.z - 4); return { KeyW: true }; };
 
 export async function runPushStep({ tries = 12 } = {}) {
@@ -164,9 +166,10 @@ export async function runPushStep({ tries = 12 } = {}) {
     skilledMetal: { body: B.metal, brain: crossBrain(skilledCross), want: 'always' },
     kid: { body: B.pusher, brain: crossBrain(kidCross), want: 'mostly' },
     holdW: { body: B.pusher, brain: holdW, want: 'never' },
+    oneWay: { body: B.pusher, brain: crossBrain(oneWayCross), want: 'never' },
     nonPusher: { body: B.climber, brain: holdW, want: 'never' },
     zapper: { body: B.zapper, brain: crossBrain(skilledCross), want: 'never' },
-  }, { tries, secs: 30, start: CROSS.start, yaw: 0, won, keys: ['pw:wobble:hills:dig'], period: CROSS.period }, out, problems);
+  }, { tries, secs: 45, start: CROSS.start, yaw: 0, won, keys: ['pw:wobble:hills:dig'], period: CROSS.period }, out, problems);
   return { out, problems };
 }
 
@@ -233,27 +236,36 @@ export async function runClimbStep({ tries = 12 } = {}) {
   return { out, problems };
 }
 
-/* ---- 4 ZAP: the Swinging Fan ---- */
-// zap the coil (look at it, press), walk onto the grate, keep under the wind (A / D toward where it is `late` s ago), and once you are over
-// the summit's top, W onto it. `follow: false` = zap and stand in the middle.
+/* ---- 4 ZAP: the Swinging Fans (owner 2026-12-12: two, the first up to the Fan Ledge, the second from there over the summit) ---- */
+// zap the coil (look at it, press), walk onto the grate, keep under the wind (A / D toward where it was `late` s ago); at the first wind's
+// top, step east onto the ledge when the wind is near its east end (`hop`: false = never); on the ledge zap the second coil, ride its wind
+// and once over the summit's top, W onto it. `follow: false` = zap and stand in the middle.
 export function fanBrainForTest(o) { return fanBrain(o); }
-function fanBrain({ late = 0, follow = true, zap = true } = {}) {
+function fanBrain({ late = 0, follow = true, zap = true, hop = true } = {}) {
   return () => (E, run, t, st) => {
-    const p = E.player, { FAN, SUMMIT } = E.H;
-    if (!run.blowing() && p.onGround && p.pos.z > FAN.coil[2]) { // (behind the coil: look at it and zap)
+    const p = E.player, { FAN, FANS, LEDGE, SUMMIT } = E.H;
+    if (p.onGround || st.f == null) st.f = p.pos.y > LEDGE.top + 0.5 ? 1 : 0; // (a brain started mid-ride: the fan under it by height)
+    const f = st.f ?? 0, F = FANS[f];
+    if (st.puffed) { st.puffed = false; st.hopping = false; }
+    if (p.onGround) st.hopping = false;
+    const behind = f === 0 ? p.pos.z > F.coil[2] : p.pos.z > F.coil[2] - 0.2;
+    if (!run.blowing(f) && p.onGround && (behind || f === 1)) { // (by the coil: look at it and zap)
+      if (f === 1 && Math.hypot(p.pos.x - (F.coil[0] - 1), p.pos.z - (F.coil[2] + 0.5)) > 0.3) { steer(p, F.coil[0] - 1, F.coil[2] + 0.5); return { KeyW: true }; }
       if (!zap) { st.zapped = true; }
-      else { lookAt(p, FAN.coil[0] + 0.5, FAN.coil[1] + 0.6, FAN.coil[2] + 0.5); tap(st, 4); return {}; }
+      else { lookAt(p, F.coil[0] + 0.5, F.coil[1] + 0.6, F.coil[2] + 0.5); tap(st, 4); return {}; }
     }
     p.pitch = 0;
-    if (p.pos.z > FAN.coil[2] - 1.2) { steer(p, FAN.coil[0] + 2.5, FAN.coil[2] - 2); return { KeyW: true }; } // (round the coil)
-    if (p.pos.z > FAN.z0 + 0.9) { steer(p, FAN.x, FAN.z0 + 0.6); return { KeyW: true }; }
+    if (f === 0 && p.pos.z > F.coil[2] - 1.2) { steer(p, F.coil[0] + 2.5, F.coil[2] - 2); return { KeyW: true }; } // (round the coil)
+    if (p.pos.z > F.z0 + 0.9 && !st.hopping) { steer(p, f === 1 ? F.x - 1.5 : F.x, F.z0 + 0.6); return { KeyW: true }; }
     p.yaw = 0;
     if (p.pos.y > SUMMIT.top + 1.3) return { KeyW: true };
     if (follow !== true) { const at = typeof follow === 'number' ? follow : null; return at == null || Math.abs(p.pos.x - at) < 0.15 ? {} : { [at > p.pos.x ? 'KeyD' : 'KeyA']: true }; }
     st.seen ??= [];
-    st.seen.push([t, run.windNow()]);
+    st.seen.push([t, run.windNow(f)]);
     while (st.seen.length > 1 && st.seen[1][0] <= t - late) st.seen.shift();
-    const x = st.seen[0][1], d = x - p.pos.x;
+    const x = f === 1 && p.onGround ? Math.max(LEDGE.x0 + 0.6, Math.min(LEDGE.x1 + 0.4, st.seen[0][1])) : st.seen[0][1], d = x - p.pos.x; // (on the ledge: never off its edge)
+    // the hop: high in the first wind and it is near its east end (as seen) = step east onto the ledge
+    if (f === 0 && hop && (st.hopping || (!p.onGround && p.pos.y > LEDGE.top + 0.9 && x > F.x + F.amp - 1.2))) { st.hopping = true; return { KeyD: true }; }
     return Math.abs(d) < 0.15 ? {} : { [d > 0 ? 'KeyD' : 'KeyA']: true };
   };
 }
@@ -268,9 +280,10 @@ export async function runZapStep({ tries = 12 } = {}) {
     kid: { body: B.zapper, brain: fanBrain({ late: 0.35 }), want: 'mostly' },
     standStill: { body: B.zapper, brain: fanBrain({ follow: false }), want: 'never' },
     standAtEnd: { body: B.zapper, brain: fanBrain({ follow: FAN.x + FAN.amp }), want: 'never' },
+    noHop: { body: B.zapper, brain: fanBrain({ hop: false }), want: 'never' },
     nonZapper: { body: B.climber, brain: fanBrain(), want: 'never' },
     flier: { body: B.flier, brain: flyAtSummit, want: 'never' },
-  }, { tries, secs: 30, start: FAN.start, yaw: 0, won, keys: ['pw:wobble:hills:dig', 'pw:wobble:hills:push', 'pw:wobble:hills:climb'], period: 4 * FAN.amp / FAN.speed }, out, problems);
+  }, { tries, secs: 45, start: FAN.start, yaw: 0, won, keys: ['pw:wobble:hills:dig', 'pw:wobble:hills:push', 'pw:wobble:hills:climb'], period: 4 * FAN.amp / FAN.speed }, out, problems);
   return { out, problems };
 }
 
