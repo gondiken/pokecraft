@@ -9,8 +9,9 @@
 // Nests are drawn only in your own main world (not while visiting a friend, not in a realm). Nothing is sent in play together.
 import * as THREE from 'three';
 import { SPECIES, MOVES, TYPE_COLORS, nameOf, buildModel, animateModel, disposeModel } from './species.js';
-import { ABILITIES } from './abilities.js';
-import { EGG, RUB, makeEgg, canParent, linesLeft, isReady, rub, hatchInto, shellColours, nestsDue, giveNests, loadEggs, eggsToSave, emptyEggs, nestCells } from './eggs.js';
+import { ABILITIES, abilityText } from './abilities.js';
+import { abilityIcon } from './abilitychips.js';
+import { EGG, RUB, makeEgg, canParent, parentAbilities, cleanPicks, linesLeft, isReady, rub, hatchInto, shellColours, nestsDue, giveNests, loadEggs, eggsToSave, emptyEggs, nestCells } from './eggs.js';
 import { buildNest, buildEgg, setLines, buildShellBits, moveShellBits, disposeGroup } from './eggprops.js';
 import { PATCHES, REGIONS, regionState } from './wobbleland.js';
 import { teamMax } from './teamsize.js';
@@ -37,7 +38,7 @@ const isWizardNpc = npc => !!(npc && (npc.def?.wizard || npc.def?.allyWizard || 
 export function createEggs(game, { save }) {
   let S = emptyEggs();
   const models = new Map(); // "x,y,z" -> { group, nest, egg, lines }
-  let shown = null, last = null, open = false, pick = [], anims = [];
+  let shown = null, last = null, open = false, pick = [], picks = [], anims = [];
   const toast = t => game.ui?.toast(t);
   const key = at => `${at.x},${at.y},${at.z}`;
   const here = () => !!game.world && !game.world.realm && !game.homeWorld && (game.place ?? 'main') === 'main';
@@ -159,7 +160,7 @@ export function createEggs(game, { save }) {
   /* ---- choosing two (the #nest panel) ---- */
   let nestAt = null;
   function openPanel(at) {
-    nestAt = at; pick = [];
+    nestAt = at; pick = []; picks = [];
     game.openNest?.();
   }
   function render() {
@@ -174,6 +175,7 @@ export function createEggs(game, { save }) {
         onclick: () => {
           if (!ok) { toast(`${nameOf(c)} is one of a kind. Choose another!`); return; }
           pick = on ? pick.filter(x => x !== c) : [...pick.slice(-1), c];
+          picks = [];
           render();
         },
       }, el('img', { src: portrait(c.species, 70, 60, false, c.paint), width: 70, height: 60, alt: sp.name }),
@@ -181,10 +183,24 @@ export function createEggs(game, { save }) {
       el('div', { class: 'ty', style: `background:${TYPE_COLORS[sp.type]}` }, sp.type));
     };
     const two = pick.length === 2;
+    if (two) picks = cleanPicks(pick[0], pick[1], picks);
+    // owner 2026-12-13: the baby gets two abilities, one picked from each parent (Fly comes by itself when its kind flies)
+    const side = i => {
+      const c = pick[i], type = SPECIES[c.species].type, other = picks[1 - i];
+      const ids = parentAbilities(c);
+      return el('div', { class: 'nest-side' }, el('div', { class: 'nest-from' }, `From ${nameOf(c)}:`),
+        ids.length ? el('div', { class: 'nest-abis' }, ...ids.map(id => {
+          const taken = i === 1 && id === other, on = picks[i] === id, a = abilityText(id, type);
+          return el('button', { class: `nest-abi${on ? ' on' : ''}${taken ? ' dim' : ''}`, 'data-side': String(i), 'data-ability': id, type: 'button', title: a.line,
+            onclick: () => { if (taken) { toast(`${a.name} comes from ${nameOf(pick[0])} already. Pick another!`); return; } pickAbility(i, id); } },
+          abilityIcon(id, 30), el('span', {}, a.name));
+        })) : el('div', { class: 'nest-none' }, 'Nothing new to give'));
+    };
     body.replaceChildren(
       el('h2', {}, '🪺 Choose two creatures'),
-      el('p', { class: 'nest-line' }, two ? `${nameOf(pick[0])} and ${nameOf(pick[1])}: their egg will be striped in both their colours!`
-        : 'Tap two. Their baby will be one of their kinds, with a move and a skill from the other!'),
+      el('p', { class: 'nest-line' }, two ? `${nameOf(pick[0])} and ${nameOf(pick[1])}! Pick one skill from each for their baby:`
+        : 'Tap two. Their baby will be one of their kinds, with a move from the other and a skill from each!'),
+      two ? el('div', { class: 'nest-picks' }, side(0), side(1)) : null,
       el('div', { class: 'nest-grid' }, ...all.map(card)),
       el('div', { class: 'nest-buttons' },
         el('button', { id: 'nest-make', class: `primary${two ? '' : ' dim'}`, type: 'button', onclick: () => make() }, 'Make an egg!'),
@@ -192,13 +208,21 @@ export function createEggs(game, { save }) {
         el('button', { id: 'nest-close', type: 'button', onclick: () => game.closeNest?.() }, 'Not now')),
     );
   }
+  function pickAbility(i, id) {
+    if (pick.length !== 2) return false;
+    const next = [...picks]; next[i] = id;
+    if (i === 0 && next[1] === id) next[1] = null; // b gives something else
+    picks = cleanPicks(pick[0], pick[1], next);
+    render();
+    return picks[i] === id;
+  }
   function make() {
     if (pick.length !== 2 || !nestAt || nestAt.egg) return false;
-    const egg = makeEgg(pick[0], pick[1]);
+    const egg = makeEgg(pick[0], pick[1], undefined, picks);
     if (!egg) return false;
     nestAt.egg = egg;
     snuggle(nestAt, pick.map(c => c.species));
-    pick = [];
+    pick = []; picks = [];
     game.closeNest?.();
     sync(); chip();
     sound.play('caught');
@@ -248,7 +272,7 @@ export function createEggs(game, { save }) {
     const name = SPECIES[c.species].name;
     game.ui?.celebrate('Your egg hatched!', `It's a ${name}!`, 6000);
     const extra = [c.moves.includes(egg.move) && egg.move ? `it already knows ${MOVES[egg.move]?.name ?? egg.move}` : null,
-      c.ab ? `it can ${ABILITIES[c.ab]?.name ?? c.ab}` : null].filter(Boolean);
+      c.abs?.length ? `it can ${c.abs.map(id => abilityText(id, SPECIES[c.species].type).name).join(' and ')}` : null].filter(Boolean);
     if (extra.length) toast(`${name}: ${extra.join(', and ')}!`);
     if (c.traits.includes('rideable')) toast(`You can ride ${name} when it grows big!`);
     if (full) toast(`${name} is waiting in your box.`);
@@ -297,9 +321,10 @@ export function createEggs(game, { save }) {
     talk(npc) { return isWizardNpc(npc) && !!game.studio?.ally && api.gift('talk'); },
     patchWon(region) { if (game.studio?.ally && S.started && regionsCleared().includes(region) && !S.regions.includes(region)) api.gift('region'); },
     open() { open = true; render(); },
-    close() { open = false; nestAt = null; pick = []; },
+    close() { open = false; nestAt = null; pick = []; picks = []; },
     // tests: pick creatures by uid and make the egg as the panel's buttons do
-    choose(uids) { pick = uids.map(u => [...game.party, ...game.box].find(c => c.uid === u)).filter(Boolean); render(); return pick.length; },
+    choose(uids) { pick = uids.map(u => [...game.party, ...game.box].find(c => c.uid === u)).filter(Boolean); picks = []; render(); return pick.length; },
+    pickAbility, picks: () => [...picks],
     make, pickUp,
     update(dt) {
       sync(); chip();
@@ -322,7 +347,7 @@ export function createEggs(game, { save }) {
     },
     info() {
       return { nests: S.nests, started: S.started, month: S.month, regions: [...S.regions], walked: S.walked, models: models.size, open,
-        placed: S.placed.map(a => ({ x: a.x, y: a.y, z: a.z, egg: a.egg ? { species: a.egg.species, parents: a.egg.parents, move: a.egg.move, ab: a.egg.ab, lines: linesLeft(a.egg), ready: isReady(a.egg) } : null })),
+        placed: S.placed.map(a => ({ x: a.x, y: a.y, z: a.z, egg: a.egg ? { species: a.egg.species, parents: a.egg.parents, move: a.egg.move, abs: a.egg.abs, lines: linesLeft(a.egg), ready: isReady(a.egg) } : null })),
         cells: (() => { const h = myCozy(); return h && game.world ? nestCells(h, game.world, B) : []; })(), chip: chipText, last: last?.kind ?? null };
     },
   };

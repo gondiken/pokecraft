@@ -84,7 +84,10 @@ export function abilitiesOf(sp, c) {
       if (pick) has.add(pick);
     }
   }
-  if (c?.ab && !sp.kit) { const egg = cleanChoice(c.ab); if (egg) has.add(egg); } // eggs (plans/eggs.md): a hatched creature's ability from its other parent
+  if (Array.isArray(c?.abs) && !sp.kit) { // eggs (plans/eggs.md, owner 2026-12-13): a hatched creature has the two abilities picked at
+    const picks = [...new Set(c.abs.map(cleanChoice).filter(Boolean))].slice(0, 2); // the nest, one from each parent, + Fly when its kind flies
+    if (picks.length) { const flies = has.has('fly'); has.clear(); if (flies) has.add('fly'); for (const id of picks) has.add(id); }
+  }
   return ABILITY_IDS.filter(id => has.has(id));
 }
 export const hasAbility = (sp, c, id) => abilitiesOf(sp, c).includes(id);

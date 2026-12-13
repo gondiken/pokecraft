@@ -893,3 +893,11 @@ body.touch #eggs-chip { min-height: 40px; display: flex; align-items: center; }
 .ws-chip { position: fixed; left: 50%; top: 32%; transform: translateX(-50%); font-size: 26px; font-weight: bold; color: #fff; text-shadow: 0 2px 4px #000; pointer-events: none; z-index: 60; animation: wschip 1.4s ease-out forwards; }
 @keyframes wschip { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -60px); } }
 .mon .own-cube { width: 22px; height: 22px; vertical-align: middle; margin-left: 4px; image-rendering: pixelated; }
+#nest .nest-picks { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; }
+#nest .nest-side { flex: 1 1 220px; background: #f4f0ff; color: #1a1a2e; border-radius: 8px; padding: 6px 8px; }
+#nest .nest-from { font-size: 12px; margin-bottom: 4px; }
+#nest .nest-abis { display: flex; gap: 6px; flex-wrap: wrap; }
+#nest .nest-abi { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 4px 8px; font-size: 11px; background: #e6e6ee; color: #1a1a2e; border: 3px solid transparent; }
+#nest .nest-abi.on { border-color: #e8a400; background: #fff6d6; }
+#nest .nest-abi.dim { opacity: .4; }
+#nest .nest-none { font-size: 12px; opacity: .7; }

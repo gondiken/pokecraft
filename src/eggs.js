@@ -6,14 +6,15 @@
 // Wizard (a month you did not play is gone).
 //
 // The baby: level 1, the first form of ONE parent's family (half and half, from the egg's uid); it knows the OTHER parent's
-// strongest ordinary move (another type is fine; never a big move), gets ONE ability of the other parent's type (never Fly, never one
-// it has; owner 2026-12-13: "extra ability + rideability"; the first such ability of that type: plans/eggs.md Q1, not decided yet), and
-// is always rideable when its kind can be ridden (wild ones 1 in 4). Its stats are a wild one's (owner: not higher).
+// strongest ordinary move (another type is fine; never a big move), has TWO abilities that you pick at the nest, one from each parent
+// (owner 2026-12-13: "two abilities (one from each parent) and it'd be possible to pick them ... besides flying of course if it has
+// wings": they replace its type's list; Fly is never picked, it comes with the kind when its type flies), and is always rideable when
+// its kind can be ridden (wild ones 1 in 4). Its stats are a wild one's (owner: not higher).
 //
 // Saved (`eggs` in the save): { nests, placed: [{ x, y, z, egg }], month, regions: [ids] }. An egg: { uid, parents: [spA, spB],
-// species, move, ab, rubbed }. A hatched creature carries `hatch: { parents, by }` and `ab` (abilities.js abilitiesOf adds it).
+// species, move, abs: [from A, from B], rubbed }. A hatched creature carries `hatch: { parents, by }` and `abs` (abilities.js abilitiesOf).
 import { SPECIES, MOVES, TYPE_COLORS, makeCreature, autoMoves, isBig } from './species.js';
-import { TYPE_ABILITIES, CHOOSABLE, cleanChoice } from './abilities.js';
+import { CHOOSABLE, cleanChoice, abilitiesOf } from './abilities.js';
 import { canHave, hash32 } from './traits.js';
 
 export const EGG = {
@@ -68,20 +69,28 @@ export function giftMove(c) {
   return first ? first[1] : null;
 }
 
-// The other parent's ability the baby gets: the first of the other parent's TYPE that is choosable (never Fly) and the baby does not
-// already have; null if none is left.
-export function giftAbility(babySpecies, otherSpecies) {
-  const own = new Set(TYPE_ABILITIES[SPECIES[babySpecies]?.type] || []);
-  const theirs = TYPE_ABILITIES[SPECIES[otherSpecies]?.type] || [];
-  return theirs.find(id => CHOOSABLE.includes(id) && !own.has(id)) ?? null;
+// What a parent can hand on: its abilities (a hatched parent's own picks too), never Fly (Fly comes with the baby's kind).
+export const parentAbilities = c => abilitiesOf(SPECIES[c?.species], c).filter(id => CHOOSABLE.includes(id));
+// The picks at the nest: [from a, from b], each one of that parent's abilities, never the same twice. A missing or wrong pick takes the
+// first one left (a parent with nothing new to give gives nothing: a Sky parent only flies).
+export function cleanPicks(a, b, picks = []) {
+  const fromA = parentAbilities(a), fromB = parentAbilities(b);
+  const leavesB = id => fromB.some(x => x !== id); // b still has something else to give
+  const pa = fromA.includes(picks[0]) ? picks[0] : fromA.find(id => id !== picks[1] && leavesB(id)) ?? fromA[0] ?? null;
+  const restB = fromB.filter(id => id !== pa);
+  const pb = restB.includes(picks[1]) ? picks[1] : restB[0] ?? null;
+  return [pa, pb];
 }
+
+// a saved list of picked abilities: known, choosable, no doubles, at most two
+export const cleanAbs = list => (Array.isArray(list) ? [...new Set(list.map(cleanChoice).filter(Boolean))].slice(0, 2) : []);
 
 /* ------------------------------------- eggs ------------------------------------- */
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 // Two parents -> an egg. Everything is decided here, from the egg's uid (no later random), and hidden until it hatches.
-export function makeEgg(a, b, id = uid()) {
+export function makeEgg(a, b, id = uid(), picks = []) {
   if (!canParent(a) || !canParent(b) || a === b || (a.uid && a.uid === b.uid)) return null;
   const first = hash32(`egg|${id}`) % 2 === 0; // which parent's family
   const mum = first ? a : b, other = first ? b : a;
@@ -91,7 +100,7 @@ export function makeEgg(a, b, id = uid()) {
     parents: [a.species, b.species],
     species,
     move: giftMove(other),
-    ab: giftAbility(species, other.species),
+    abs: cleanPicks(a, b, picks).filter(Boolean),
     rubbed: 0,
   };
 }
@@ -121,8 +130,8 @@ export function hatchInto(egg, by = '') {
   const moves = egg.move && MOVES[egg.move] && !own.includes(egg.move) ? [...own.slice(0, 3), egg.move] : own;
   const c = makeCreature(egg.species, EGG.level, moves);
   c.hatch = { parents: [...egg.parents], by };
-  const ab = cleanChoice(egg.ab);
-  if (ab) c.ab = ab;
+  const abs = cleanAbs(egg.abs);
+  if (abs.length) c.abs = abs;
   if (canHave('rideable', egg.species) && !c.traits.includes('rideable')) c.traits.push('rideable');
   return c;
 }
@@ -170,7 +179,7 @@ function cleanEgg(e) {
   return {
     uid: String(e.uid), parents, species: e.species,
     move: typeof e.move === 'string' && MOVES[e.move] && !isBig(e.move) ? e.move : null,
-    ab: cleanChoice(e.ab),
+    abs: cleanAbs(e.abs),
     rubbed: Math.max(0, Math.min(EGG.lines, Math.floor(Number(e.rubbed)) || 0)),
   };
 }

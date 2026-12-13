@@ -91,6 +91,7 @@ get another nest.
   says *"Learned from Frostlet"*. Not a big move (T25: wild and young creatures never start with one); if the other parent knows only big
   moves, the baby gets the other parent's family's first ordinary move.
 - **Its level (owner 2026-12-13):** **level 1**, no XP boost. A real baby: first form, it evolves the usual way.
+  **(Replaced 2026-12-13, see section 9: two abilities picked at the nest, one from each parent.)**
 - **The extra advantage (owner 2026-12-13: "one extra advantage ... not sure what it could be"), recommended: an ability from the other
   parent.** Besides the other parent's move, the baby also gets **one ability of the other parent's type** (chapter 3, abilities.js), so a
   Fire baby from a Fire + Ice pair can also **Freeze** in Wobbleland. It is the guardian's chosen-ability rule (`ab`, `cleanChoice`: never
@@ -161,8 +162,8 @@ the box when the team is full), the Book marks it caught, and **the nest crumble
   `tests/egg-preview.mjs` photographs them.
 
 **Save:** a new field **`eggs`** = `{ nests, placed: [{ x, y, z, egg | null }], month, got: [regions] }` (the region marks may also be
-keys in `beaten`). Creature fields (optional, old saves have none): `hatch: { parents: [a, b], by }`, `ab` (the inherited ability, cleaned with
-`cleanChoice`; abilities.js `abilitiesOf` adds it for any creature, as for the guardian). `swapcore.js` `cleanCreature` keeps `hatch` and `ab`. No `WORLD_VERSION` (the nest is no block) and no duel `VERSION` bump (a duel
+keys in `beaten`). Creature fields (optional, old saves have none): `hatch: { parents: [a, b], by }`, `abs` (the two abilities picked at the nest, cleaned with
+`cleanChoice`; abilities.js `abilitiesOf` gives exactly them + Fly when the kind flies). `swapcore.js` `cleanCreature` keeps `hatch` and `abs`. No `WORLD_VERSION` (the nest is no block) and no duel `VERSION` bump (a duel
 copies species, level and moves; the badge is a look).
 
 **Hooks (one line each, `game.eggs?.rub(...)`):** main.js `onBattleEnd` (a win), scribble.js first win (+ the region rule), campfriends.js
@@ -192,16 +193,19 @@ wanted) the rideable rule and anything the questions add.
 
 ## 9. Questions for the owner (still open, 2026-12-13)
 
-Decided: everything but these.
-
-1. **Which inherited ability:** the first of the other parent's type, or chosen at the nest? (Never Fly.)
-2. **Incubation length:** 8 lines (about 10-20 minutes of play) is the plan; say if it should be longer after trying it.
+All decided. Owner 2026-12-13: **"I thought baby would have two abilities (one from each parent) and it'd be possible to pick them.
+This would be besides flying of course if it has wings. 8 lines are fine."** So the baby has exactly two abilities, picked at the nest,
+one from each parent (any of that parent's abilities, a hatched parent's own picks too; never Fly, never the same twice), plus Fly when
+its kind flies (its type has Fly). This replaces the "one ability of the other parent's type" above (the extra advantage).
 
 ## 10. Built (2026-12-13)
 
 Files: `src/eggs.js` (rules), `src/eggslive.js` (the game side), `src/eggprops.js` (nest and egg models); spec `eggs`, Node check
 `tests/eggscheck.mjs`; pictures in `plans/eggs/`. Choices made while building (easy to change):
-- The inherited ability is the first ability of the other parent's type that the baby's own type doesn't have (Q1 still open).
-- 8 lines: a won battle 1, a scribble fight 2, a rescued friend 2, every 300 blocks walked 1 (Q2 still open).
+- Abilities: when two creatures are tapped, the panel shows "From A:" and "From B:" with each parent's ability badges; the first of
+  each is picked, a tap changes it (B's badge that A already gives is dim). Saved on the egg and the baby as `abs: [fromA, fromB]`;
+  `abilitiesOf` then gives exactly those two (+ Fly when its kind flies) instead of its type's list. Two Water parents can only give Swim,
+  so that baby has one (a parent with nothing new gives nothing).
+- 8 lines: a won battle 1, a scribble fight 2, a rescued friend 2, every 300 blocks walked 1 (owner: "8 lines are fine").
 - The family (which parent's first form) is picked by the egg itself, so it can't be re-rolled by reloading.
 - A ready egg hatches as you walk up to it (or E / tap "Hatch!"). The nest panel also has "Pick up nest" while it is empty.

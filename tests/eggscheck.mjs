@@ -34,19 +34,44 @@ let fromA = 0;
 for (let i = 0; i < 400; i++) { const e = E.makeEgg(fire, ice, 'u' + i); if (e.species === E.firstForm('blazehound')) fromA++; else ok(e.species === E.firstForm('blizzbear'), 'one of the two families'); }
 ok(fromA > 150 && fromA < 250, `half and half (${fromA} / 400)`);
 
-// the other parent's move (another type is fine), never a big move; its ability (never Fly, never one it has)
+// the other parent's move (another type is fine), never a big move; two abilities, one from each parent, never Fly
 for (let i = 0; i < 60; i++) {
   const e = E.makeEgg(fire, ice, 'm' + i);
   const other = e.species === E.firstForm('blazehound') ? ice : fire;
   ok(e.move === E.giftMove(other) && other.moves.includes(e.move), 'the other parent\'s move');
   ok(!isBig(e.move), 'never a big move');
-  ok(e.ab === null || e.ab !== 'fly', 'never Fly');
+  ok(e.abs.length === 2 && !e.abs.includes('fly') && e.abs[0] !== e.abs[1], `two different abilities, never Fly (${e.abs})`);
 }
 const fireBaby = E.makeEgg(fire, ice, Array.from({ length: 50 }, (_, i) => 'f' + i).find(u => E.makeEgg(fire, ice, u).species === E.firstForm('blazehound')));
-ok(fireBaby.ab === 'freeze', `a Fire baby from Fire + Ice can Freeze (${fireBaby.ab})`);
 ok(MOVES[fireBaby.move].type === 'ice' || ice.moves.includes(fireBaby.move), 'it knows the Ice parent\'s move');
-const bug = makeCreature('beetlet', 20);
-ok(E.giftAbility('sproutle', 'beetlet') !== 'fly', 'a Bug parent gives Climb, not Fly');
+// the picks (owner 2026-12-13): any of each parent's abilities, the player's choice, never the same twice
+assert.deepEqual(E.parentAbilities(fire), ['glow', 'burn'].filter(id => E.parentAbilities(fire).includes(id))); n++;
+ok(!E.parentAbilities(makeCreature('beetlet', 20)).includes('fly'), 'a Bug parent never hands on Fly');
+assert.deepEqual(E.makeEgg(fire, ice, 'p1', ['burn', 'freeze']).abs, ['burn', 'freeze']); n++;
+assert.deepEqual(E.makeEgg(fire, ice, 'p1', ['glow', 'freeze']).abs, ['glow', 'freeze']); n++;
+assert.deepEqual(E.makeEgg(fire, ice, 'p1', ['swim', 'zap']).abs, E.cleanPicks(fire, ice, []), 'wrong picks = the defaults'); n++;
+const fire2 = makeCreature('blazehound', 30);
+const same = E.makeEgg(fire, fire2, 'p2', ['burn', 'burn']).abs;
+ok(same.length === 2 && same[0] === 'burn' && same[1] === 'glow', `never the same twice (${same})`);
+const water = makeCreature(Object.keys(SPECIES).find(id => SPECIES[id].type === 'water' && !SPECIES[id].legendary), 20);
+const water2 = makeCreature(water.species, 20);
+assert.deepEqual(E.makeEgg(water, water2, 'p3').abs, ['swim'], 'two Water parents: only Swim to give'); n++;
+// the baby has exactly the two picks, plus Fly when its kind flies
+const pixie = Object.keys(SPECIES).find(id => SPECIES[id].type === 'pixie' && !SPECIES[id].legendary);
+for (let i = 0; i < 40; i++) {
+  const e = E.makeEgg(makeCreature(pixie, 20), fire, 'q' + i, ['charm', 'burn']);
+  const b = E.hatchInto(e);
+  const has = abilitiesOf(SPECIES[b.species], b);
+  const flies = SPECIES[b.species].type === 'pixie';
+  assert.deepEqual(has.filter(x => x !== 'fly').sort(), ['burn', 'charm'], `the baby has the two picks (${has})`); n++;
+  ok(has.includes('fly') === flies, `Fly only when its kind flies (${b.species}: ${has})`);
+}
+// a hatched parent hands on its own picks
+const kid = E.hatchInto(E.makeEgg(fire, ice, 'k1', ['burn', 'freeze']));
+ok(E.parentAbilities(kid).includes('freeze'), 'a hatched parent can hand on its picked Freeze');
+ok(JSON.stringify(E.cleanAbs(['burn', 'fly', 'burn', 'zzz', 'swim', 'zap'])) === '["burn","swim"]', 'cleanAbs');
+const { cleanCreature } = await import('../src/swapcore.js');
+assert.deepEqual(cleanCreature({ ...kid })?.abs, kid.abs, 'a trade keeps the picks'); n++;
 
 // lines: an adventure rubs every egg in the nests; ready at 0
 const placed = [{ x: 1, y: 2, z: 3, egg: E.makeEgg(fire, ice, 'r1') }, { x: 4, y: 2, z: 3, egg: null }];
@@ -62,7 +87,7 @@ const egg = E.makeEgg(fire, ice, 'h1');
 const baby = E.hatchInto(egg, 'me');
 ok(baby.level === 1 && baby.species === egg.species, 'level 1, the egg\'s species');
 ok(baby.moves.includes(egg.move) && baby.moves.length <= 4, 'knows the gift move');
-ok(!egg.ab || abilitiesOf(SPECIES[baby.species], baby).includes(egg.ab), 'the gift ability counts');
+ok(egg.abs.every(id => abilitiesOf(SPECIES[baby.species], baby).includes(id)), 'the picked abilities count');
 const plain = makeCreature(baby.species, 1);
 assert.equal(JSON.stringify(Object.keys(plain).filter(k => !['uid', 'moves', 'learned', 'traits'].includes(k)).map(k => [k, plain[k]])), JSON.stringify(Object.keys(plain).filter(k => !['uid', 'moves', 'learned', 'traits'].includes(k)).map(k => [k, baby[k]]))); n++;
 const rideEgg = E.makeEgg(makeCreature('blazehound', 30), makeCreature('blazehound', 30), 'ride1');

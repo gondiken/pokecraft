@@ -1,5 +1,5 @@
 // Eggs (plans/eggs.md): the Wizard's nests, a nest by the fire of a finished cozy home, two creatures make an egg, its lines come off
-// by playing (battles, scribble fights, places, walking), it hatches at level 1 with a move and an ability from the other parent.
+// by playing (battles, scribble fights, places, walking), it hatches at level 1 with a move from the other parent and a skill picked from each.
 // Parts (EGGS_ONLY=rules|desktop|gifts|old|ipad):
 //   rules   = tests/eggscheck.mjs in Node
 //   desktop = real keys through the game's loop: talk to the Wizard (a nest), E on the floor in front of the fire (Put nest), E on the
@@ -116,9 +116,16 @@ export default async function ({ browser, base, t }) {
     await page.click(`#nest-body .nest-mon[data-uid="${st.a.uid}"]`);
     t.ok(await page.evaluate(() => document.getElementById('nest-make').classList.contains('dim')), 'one picked: Make is dim');
     await page.click(`#nest-body .nest-mon[data-uid="${st.b.uid}"]`);
+    // owner 2026-12-13: one skill picked from each parent (defaults first, a click changes one; never Fly)
+    const sides = await page.evaluate(() => [0, 1].map(i => [...document.querySelectorAll(`#nest-body .nest-abi[data-side="${i}"]`)].map(b => b.dataset.ability)));
+    t.ok(sides[0].includes('burn') && sides[1].length && !sides.flat().includes('fly'), `each parent's skills to pick from ${JSON.stringify(sides)}`);
+    await page.click('#nest-body .nest-abi[data-side="0"][data-ability="burn"]');
+    const picked = await page.evaluate(() => window.pokecraft.eggs.picks());
+    t.ok(picked[0] === 'burn' && picked[1] && picked[1] !== 'burn', `a click picks Burn ${JSON.stringify(picked)}`);
     await page.click('#nest-make');
     I = await info(page);
     const egg = I.placed[0].egg;
+    t.ok(egg && JSON.stringify(egg.abs) === JSON.stringify(picked), `the egg keeps the picks ${JSON.stringify(egg?.abs)}`);
     t.ok(egg && egg.lines === 8 && egg.parents.length === 2 && [st.a.species, st.b.species].includes(egg.parents[0]) && !I.open, `the egg is laid ${JSON.stringify(egg)}`);
     t.ok(await page.evaluate(() => document.getElementById('nest').classList.contains('hidden')), 'the panel closes');
     t.ok(/🥚 8/.test(I.chip ?? ''), `the chip shows the lines (${I.chip})`);
@@ -166,10 +173,10 @@ export default async function ({ browser, base, t }) {
     t.ok(I.placed.length === 0 && I.nests === 0, 'coming close hatches it and the nest is used up');
     t.ok(baby && baby.level === 1 && [egg.species].includes(baby.species), `the baby: level 1, the egg's kind ${JSON.stringify(baby && { s: baby.species, l: baby.level })}`);
     t.ok(baby && baby.moves.includes(egg.move), `it knows the other parent's move ${egg.move} (${baby?.moves})`);
-    t.ok(baby && (!egg.ab || baby.ab === egg.ab), `it has the other parent's ability ${egg.ab} (${baby?.ab})`);
+    t.ok(baby && JSON.stringify(baby.abs) === JSON.stringify(egg.abs), `it has the picked abilities ${egg.abs} (${baby?.abs})`);
     t.ok(baby && baby.hatch?.parents?.length === 2, `it remembers its parents ${JSON.stringify(baby?.hatch)}`);
     const abil = await page.evaluate(async () => { const { abilitiesOf } = await import('/src/abilities.js'); const S = await import('/src/species.js'); const g = window.pokecraft; const c = [...g.party, ...g.box].find(x => x.hatch); return [...abilitiesOf(S.SPECIES[c.species], c)]; });
-    t.ok(!egg.ab || abil.includes(egg.ab), `abilitiesOf counts the gift (${abil})`);
+    t.ok(egg.abs.every(id => abil.includes(id)) && abil.filter(id => id !== 'fly').length === egg.abs.length, `abilitiesOf = the picks (+ Fly if its kind flies) (${abil})`);
     t.ok(await page.evaluate(() => window.__toasts.length > 0 || !!document.querySelector('.celebrate, #celebrate')), 'the hatch is celebrated');
     // the card's hatch line
     await pause(page);
@@ -182,8 +189,8 @@ export default async function ({ browser, base, t }) {
     await page.reload();
     await page.waitForFunction(() => window.pokecraft && window.pokecraft.world, null, { timeout: 120000 });
     await continueGame(page);
-    const kept = await page.evaluate(() => { const g = window.pokecraft; const c = [...g.party, ...g.box].find(x => x.hatch); return c && { s: c.species, ab: c.ab ?? null, hatch: !!c.hatch, moves: c.moves }; });
-    t.ok(kept && kept.hatch && kept.ab === (egg.ab ?? null) && kept.moves.includes(egg.move), `after a reload the baby keeps its gifts ${JSON.stringify(kept)}`);
+    const kept = await page.evaluate(() => { const g = window.pokecraft; const c = [...g.party, ...g.box].find(x => x.hatch); return c && { s: c.species, abs: c.abs ?? null, hatch: !!c.hatch, moves: c.moves }; });
+    t.ok(kept && kept.hatch && JSON.stringify(kept.abs) === JSON.stringify(egg.abs) && kept.moves.includes(egg.move), `after a reload the baby keeps its gifts ${JSON.stringify(kept)}`);
     t.ok((await info(page)).placed.length === 0, 'and the nest stays gone');
     t.ok(page.errors.length === 0, `no page errors ${page.errors.slice(0, 3)}`);
     await page.context().close();
@@ -265,6 +272,8 @@ export default async function ({ browser, base, t }) {
     t.ok((await info(page)).open, 'a tap on the nest opens the panel');
     await page.tap(`#nest-body .nest-mon[data-uid="${st.a.uid}"]`);
     await page.tap(`#nest-body .nest-mon[data-uid="${st.b.uid}"]`);
+    await page.tap('#nest-body .nest-abi[data-side="0"][data-ability="burn"]');
+    t.ok((await page.evaluate(() => window.pokecraft.eggs.picks()))[0] === 'burn', 'a tap picks a skill');
     const fits = await page.evaluate(() => { const r = document.querySelector('#nest .panel').getBoundingClientRect(); return r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && r.top >= -1; });
     t.ok(fits, 'the panel fits the iPad screen');
     await page.screenshot({ path: new URL('../screenshots/eggs-ipad-panel.png', import.meta.url).pathname });

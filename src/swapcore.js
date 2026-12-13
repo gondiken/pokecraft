@@ -4,7 +4,7 @@
 // No messages and no DOM here: game-like objects ({ party, box, book? }) only.
 import { SPECIES, MOVES, MAX_LEVEL, xpForLevel, statsFor, autoMoves } from './species.js';
 import { cleanTraits } from './traits.js';
-import { cleanChoice } from './abilities.js'; // eggs (plans/eggs.md): a hatched creature's ability
+import { cleanChoice } from './abilities.js'; // eggs (plans/eggs.md): a hatched creature's picked abilities
 import { cleanLook } from './craftcore.js';
 
 export const SWAP = {
@@ -42,7 +42,7 @@ export function cleanCreature(c) {
   if (Array.isArray(c.learned)) out.learned = c.learned.filter(m => typeof m === 'string' && MOVES[m]); // as it was (old creatures have none: kept so)
   out.traits = cleanTraits(c.traits, c.species);
   if (c.hatch && typeof c.hatch === 'object') out.hatch = { parents: (Array.isArray(c.hatch.parents) ? c.hatch.parents : []).filter(s => SPECIES[s]).slice(0, 2), by: typeof c.hatch.by === 'string' ? c.hatch.by.slice(0, 16) : '' }; // eggs (plans/eggs.md): who hatched it, its parents
-  if (typeof c.ab === 'string' && cleanChoice(c.ab)) out.ab = cleanChoice(c.ab); // eggs: its ability from the other parent
+  if (Array.isArray(c.abs)) { const abs = [...new Set(c.abs.map(cleanChoice).filter(Boolean))].slice(0, 2); if (abs.length) out.abs = abs; } // eggs: the two abilities picked at the nest
   if (c.cube) out.cube = cleanLook(c.cube); // owner 2026-12-11: the cube it was caught in (a look only) travels with it
   const max = statsFor(out).maxHp, hp = Math.floor(Number(c.hp));
   out.hp = Number.isFinite(hp) ? Math.max(0, Math.min(max, hp)) : max;
