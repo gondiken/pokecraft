@@ -97,7 +97,7 @@ get another nest.
   Fly, which comes from a body with wings) on an ordinary creature: `abilitiesOf(sp, c)` adds `c.ab`. Shown as one more chip on its card,
   with a small 🥚 corner. Why this one: it is something no wild creature can ever have, it makes planning the pair matter (which two
   creatures, for which place), and it fits the game the son plays now. Every ability place still needs its ability (the bots check the
-  ability, not the type), so nothing gets a shortcut. Which of the other parent's abilities: the one listed first for its type, or (**Q2**)
+  ability, not the type), so nothing gets a shortcut. Which of the other parent's abilities: the one listed first for its type, or (**Q1**)
   you pick it at the nest.
 - **And always rideable** (owner 2026-12-13: "extra ability + rideability"): if its kind can be ridden at all (`TRAITS.rideable`), the
   baby can (wild ones only 1 in 4): `traits` gets `rideable` at hatch time when `canHave`. **Its stats are a wild one's** (owner: no higher).
