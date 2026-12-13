@@ -847,10 +847,11 @@ body.touch #eggs-chip { min-height: 40px; display: flex; align-items: center; }
 #nest h2 { margin: 0 0 6px; font-size: 18px; }
 #nest .nest-line { margin: 0 0 10px; font-size: 14px; }
 #nest .nest-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-#nest .nest-mon { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-size: 11px; border: 3px solid transparent; background: rgba(255,255,255,.6); min-height: 44px; }
+#nest .nest-mon { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-size: 11px; border: 3px solid transparent; background: #e6e6ee; color: #1a1a2e; min-height: 44px; }
 #nest .nest-mon.on { border-color: #e8a400; background: #fff6d6; }
 #nest .nest-mon.dim { opacity: .4; }
 #nest .nest-mon .ty { color: #fff; padding: 0 6px; font-size: 10px; }
+#nest .nest-mon .nm { color: #1a1a2e; }
 #nest .nest-buttons { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
 #nest .nest-buttons button { min-height: 44px; }
 #nest .nest-buttons .dim { opacity: .45; }

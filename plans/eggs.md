@@ -196,3 +196,12 @@ Decided: everything but these.
 
 1. **Which inherited ability:** the first of the other parent's type, or chosen at the nest? (Never Fly.)
 2. **Incubation length:** 8 lines (about 10-20 minutes of play) is the plan; say if it should be longer after trying it.
+
+## 10. Built (2026-12-13)
+
+Files: `src/eggs.js` (rules), `src/eggslive.js` (the game side), `src/eggprops.js` (nest and egg models); spec `eggs`, Node check
+`tests/eggscheck.mjs`; pictures in `plans/eggs/`. Choices made while building (easy to change):
+- The inherited ability is the first ability of the other parent's type that the baby's own type doesn't have (Q1 still open).
+- 8 lines: a won battle 1, a scribble fight 2, a rescued friend 2, every 300 blocks walked 1 (Q2 still open).
+- The family (which parent's first form) is picked by the egg itself, so it can't be re-rolled by reloading.
+- A ready egg hatches as you walk up to it (or E / tap "Hatch!"). The nest panel also has "Pick up nest" while it is empty.

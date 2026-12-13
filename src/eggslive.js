@@ -222,9 +222,9 @@ export function createEggs(game, { save }) {
   function snuggle(at, species) {
     species.forEach((s, i) => {
       const m = buildModel(s); const k = 0.55 / Math.max(0.6, new THREE.Box3().setFromObject(m).getSize(tmp).y);
-      m.scale.multiplyScalar(Math.min(1, k * 1.6));
+      m.scale.multiplyScalar(Math.min(0.6, k)); // small, so the nest and its new egg stay in view
       game.scene.add(m);
-      anims.push({ m, t: 0, T: 1.8, kind: 'parent', x: at.x + 0.5 + (i ? 0.7 : -0.7), y: at.y, z: at.z + 0.5, side: i ? -1 : 1 });
+      anims.push({ m, t: 0, T: 1.8, kind: 'parent', x: at.x + 0.5 + (i ? 1.0 : -1.0), y: at.y, z: at.z + 0.5, side: i ? -1 : 1 });
     });
   }
   function hatch(at) {
@@ -316,7 +316,7 @@ export function createEggs(game, { save }) {
         const k = Math.min(1, a.t / a.T);
         if (a.kind === 'bits') moveShellBits(a.m, k);
         else if (a.kind === 'baby') { a.m.position.set(a.x, a.y + Math.abs(Math.sin(a.t * 7)) * 0.5 * (1 - k), a.z); animateModel(a.m, now, false); }
-        else if (a.kind === 'parent') { const s = Math.sin(k * Math.PI); a.m.position.set(a.x + a.side * 0.35 * s, a.y + Math.abs(Math.sin(a.t * 8)) * 0.25 * (1 - k), a.z); a.m.lookAt(a.x + a.side * 2, a.y, a.z); }
+        else if (a.kind === 'parent') { const s = Math.sin(k * Math.PI); a.m.position.set(a.x + a.side * 0.25 * s, a.y + Math.abs(Math.sin(a.t * 8)) * 0.25 * (1 - k), a.z); a.m.lookAt(a.x + a.side * 2, a.y, a.z); }
         if (a.t >= a.T) { if (a.kind === 'bits') disposeGroup(a.m); else { a.m.removeFromParent(); disposeModel(a.m); } anims.splice(anims.indexOf(a), 1); }
       }
     },
