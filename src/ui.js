@@ -1,6 +1,6 @@
 // HUD, toasts, team screen and creature portraits.
 import * as THREE from 'three';
-import { BLOCKS, PLACEABLE, drawBlockIcon } from './blocks.js';
+import { BLOCKS, BUILDABLE, drawBlockIcon } from './blocks.js';
 import { TRAITS } from './traits.js';
 import { rideKind } from './riding.js';
 import { SPECIES, MOVES, TYPE_COLORS, statsFor, nameOf, xpForLevel, buildModel, disposeModel } from './species.js';
@@ -23,8 +23,10 @@ let portraitRenderer = null;
 const portraitCache = new Map();
 
 // Renders a creature model to a small image (cached per species).
-export function portrait(species, w = 140, h = 120, silhouette = false, paint = null) {
-  const key = `${species}:${w}x${h}${silhouette ? ':s' : ''}${paint ? `:p${Array.isArray(paint) ? paint.join('.') : JSON.stringify(paint)}` : ''}`; // a designed guardian's paint (or part-kit design) is part of its picture
+// look: a creature's own { tint, wear } (owner 2026-12-13, creaturelook.js); pass the creature itself
+export function portrait(species, w = 140, h = 120, silhouette = false, paint = null, look = null) {
+  const dress = look && (look.tint != null || look.wear) ? { tint: look.tint ?? null, wear: look.wear ?? null } : null;
+  const key = `${species}:${w}x${h}${silhouette ? ':s' : ''}${paint ? `:p${Array.isArray(paint) ? paint.join('.') : JSON.stringify(paint)}` : ''}${dress ? `:t${dress.tint}:w${dress.wear}` : ''}`; // a designed guardian's paint (or part-kit design) is part of its picture
   if (portraitCache.has(key)) return portraitCache.get(key);
   if (!portraitRenderer) {
     portraitRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -35,7 +37,7 @@ export function portrait(species, w = 140, h = 120, silhouette = false, paint = 
   const sun = new THREE.DirectionalLight(0xffffff, 1.4);
   sun.position.set(2, 4, 3);
   scene.add(sun);
-  const model = buildModel(species, paint || undefined);
+  const model = buildModel(species, paint || undefined, dress);
   if (silhouette) model.traverse(o => { if (o.isMesh) { o.material.dispose(); o.material = new THREE.MeshBasicMaterial({ color: 0x0d0f16 }); } });
   scene.add(model);
   const box = new THREE.Box3().setFromObject(model);
@@ -114,7 +116,7 @@ export class UI {
     const g = this.game;
     document.getElementById('blocks-slot').textContent = g.selected + 1;
     // Limited blocks (T20 treasure) show how many you have ("Ruby ×3") and are greyed out at 0.
-    document.getElementById('block-list').replaceChildren(...PLACEABLE.filter(id => !BLOCKS[id].crafted || g.craft?.lesson || g.blockCounts[id]).map(id => { // (owner 2026-12-11: Picture World blocks once the workshop is open)
+    document.getElementById('block-list').replaceChildren(...BUILDABLE.filter(id => !BLOCKS[id].crafted || g.craft?.lesson || g.blockCounts[id]).map(id => { // (owner 2026-12-11: Picture World blocks once the workshop is open)
       const def = BLOCKS[id], n = g.blockCounts[id] || 0;
       return el('button', {
         class: `${id === g.hotbar[g.selected] ? 'sel' : ''}${def.limited && !n ? ' empty' : ''}`, title: def.name,
@@ -401,7 +403,7 @@ export class UI {
     return el('div', { class: `mon${inParty && i === 0 ? ' lead' : ''}${match ? ' match' : ''}` },
       el('div', { class: 'top' },
         el('button', { class: 'wlink pic', 'data-species': c.species, title: `${sp.name} in the Creature Book`, onclick: () => this.openBook({ species: c.species }) },
-          el('img', { src: portrait(c.species, 70, 60, false, c.paint), width: 70, height: 60, alt: sp.name })),
+          el('img', { src: portrait(c.species, 70, 60, false, c.paint, c), width: 70, height: 60, alt: sp.name })),
         el('div', { style: 'flex:1;margin-left:8px' },
           el('button', { class: 'wlink nm', 'data-species': c.species, onclick: () => this.openBook({ species: c.species }) }, nameOf(c)),
           c.cube && Object.assign(cubePicture(c.cube, 22, this.game.workshop?.guardianImg?.()), { className: 'own-cube', title: 'Caught in your own Capture Cube' }), // owner 2026-12-11
@@ -531,7 +533,7 @@ export class UI {
   askLetGo(c) {
     const name = nameOf(c);
     document.getElementById('box-confirm-text').replaceChildren(
-      el('img', { src: portrait(c.species, 100, 86, false, c.paint), width: 100, height: 86, alt: '' }),
+      el('img', { src: portrait(c.species, 100, 86, false, c.paint, c), width: 100, height: 86, alt: '' }),
       `Say goodbye to ${name} (Lv ${c.level})? It goes back to the wild.`);
     this.confirmYes = () => {
       const g = this.game;

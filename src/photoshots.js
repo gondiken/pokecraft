@@ -152,7 +152,27 @@ export const BACKDROPS = [
   { id: 'night', icon: '🌙', name: 'Night', sky: ['#070b24', '#1a2456', '#3a3f7a'], ground: 'GRASS', step: 'COBBLE', decor: 'trees', stars: true, moon: true, light: [1.25, 0x303858, 0.9], tint: 0xb8c4ff },
   { id: 'swirl', icon: '🌀', name: 'Swirl', sky: ['#8f7fe8', '#f0a8dc', '#ffe6c8'], ground: 'CLOUD', step: 'CLOUD', decor: 'puffs', stars: true, light: [1.7, 0x9a80b8, 1.2] },
 ];
+// Owner 2026-12-13 (recipe 6): Picture World backdrops, made in the Workshop (craftcore.js BACKDROP_RECIPES, save `craft.backdrops`).
+// Block names are B names, or 'wool:<type>' (WOOL). decor 'props': `props` = stacks of [block, w, h, d] (bottom up) at the trees' spots; `float` = a block floating in the sky like the puffs.
+const PW = (id, icon, name, sky, ground, step, more) => ({ id, icon, name, sky, ground, step, decor: 'props', craft: true, light: [1.6, 0x667080, 1.3], ...more });
+BACKDROPS.push(
+  PW('castle', '🏰', 'Castle', ['#4a8fe0', '#9cd0ff', '#e8f6ff'], 'GRASS', 'COBBLE', { props: [[['COBBLE', 3, 6, 3], ['wool:knight', 3, 1, 3]], [['HEDGE', 4, 2, 1]], [['COBBLE', 2, 8, 2], ['wool:knight', 2, 2, 2]], [['HEDGE', 3, 2, 2]]] }),
+  PW('fair', '🎡', 'Funfair', ['#5a6fd8', '#f0a0c8', '#ffe2b0'], 'FAIR_FLOOR', 'CANDY_STRIPE', { props: [[['CANDY_STRIPE', 2, 4, 2], ['MARQUEE', 2, 1, 2]], [['TRAMPOLINE', 3, 1, 3]], [['CANDY_STRIPE', 1, 6, 1], ['MARQUEE', 3, 1, 3]], [['wool:funfair', 2, 2, 2]]], light: [1.7, 0x806070, 1.3] }),
+  PW('planets', '🪐', 'Cube Planets', ['#05081e', '#142060', '#3a2f78'], 'STAR_GRASS', 'PLANET_ROCK', { stars: true, float: 'PLANET_ROCK', props: [[['PLANET_ROCK', 2, 2, 2]], [['wool:gravity', 1, 1, 1]]], light: [1.3, 0x303858, 1.0], tint: 0xd0d8ff }),
+  PW('mirror', '🪞', 'Mirror Palace', ['#4a3a8a', '#b8a0e0', '#f2e8ff'], 'wool:mirror', 'MIRROR_PANE', { props: [[['MIRROR_PANE', 1, 6, 1]], [['wool:mirror', 2, 3, 2], ['MIRROR_PANE', 2, 1, 2]], [['MIRROR_PANE', 3, 4, 1]]] }),
+  PW('bubble', '🫧', 'Bubble Well', ['#5ab0e8', '#b8ecff', '#f2fdff'], 'FOAM', 'FIZZ_WALL', { float: 'FOAM', props: [[['FIZZ_WALL', 2, 3, 2], ['FOAM', 2, 1, 2]], [['wool:bubble', 1, 2, 1]]] }),
+  PW('pirate', '🏴‍☠️', 'Pirate Seas', ['#2f9fe0', '#9fe0f5', '#fff3d6'], 'SHELL_SAND', 'DECK', { decor: 'palms', light: [1.7, 0x7a6a4a, 1.5] }),
+  PW('atlantis', '🔱', 'Sunken City', ['#082a5a', '#1a5c9a', '#3a9ac8'], 'AT_MOSAIC', 'AT_BRICK', { props: [[['AT_COLUMN', 1, 6, 1], ['AT_BRICK', 2, 1, 2]], [['AT_RIM_CORAL', 2, 2, 2]], [['AT_BRICK', 3, 3, 2], ['AT_RIM_CORAL', 1, 1, 1]], [['AT_COLUMN', 1, 4, 1]]], light: [1.4, 0x204060, 1.0], tint: 0xb8e0ff }),
+  PW('party', '🎉', 'Surprise Party', ['#7a5ad8', '#f0a8e0', '#fff0c8'], 'PARTY_FLOOR', 'GIFT_WALL', { props: [[['PRESENT', 2, 2, 2], ['PRESENT', 1, 1, 1]], [['CAKE', 3, 2, 3], ['CAKE', 2, 1, 2]], [['GIFT_WALL', 2, 3, 2]], [['wool:surprise', 1, 1, 1]]] }),
+  PW('sketch', '✏️', 'Sketchbook', ['#e8e4d8', '#f4f1e8', '#fffdf6'], 'DO_PAPER', 'DO_BINDING', { props: [[['DO_INK', 1, 5, 1], ['DO_INK', 3, 1, 1]], [['wool:doodle', 2, 2, 2]], [['DO_INK', 3, 3, 1]]], light: [1.8, 0x888070, 1.1] }),
+  PW('house', '🏠', 'Giant House', ['#e8c890', '#f8e4c0', '#fff6e6'], 'HOUSE_FLOOR', 'CUPBOARD', { props: [[['CUPBOARD', 3, 5, 2]], [['COOKIE', 4, 1, 4]], [['WALLPAPER', 6, 8, 1]], [['wool:tiny', 1, 1, 1]]], light: [1.6, 0x806848, 1.2] }),
+  PW('race', '🏎️', 'Race Track', ['#3f8fe6', '#8cc8ff', '#dff3ff'], 'ASPHALT', 'CHECKER', { props: [[['TYRE_WALL', 2, 2, 1]], [['CHECKER', 1, 4, 1], ['CHECKER', 4, 1, 1]], [['TYRE_WALL', 1, 3, 1]], [['wool:racer', 2, 1, 2]]] }),
+  PW('stadium', '⚽', 'Ball Stadium', ['#3f8fe6', '#8cc8ff', '#dff3ff'], 'PITCH_LIGHT', 'STAND_SEAT', { props: [[['STAND_SEAT', 6, 2, 2], ['STAND_SEAT', 6, 2, 1]], [['wool:ball', 1, 4, 1]], [['STAND_SEAT', 5, 3, 2]]] }),
+  PW('portal', '🌀', 'Portal House', ['#8f7fe8', '#f0a8dc', '#ffe6c8'], 'SWIRL_CLOUD', 'SWIRL_STONE', { stars: true, float: 'GLOW_PUFF', props: [[['SWIRL_STONE', 2, 4, 2], ['SWIRL_PAINT', 2, 1, 2]], [['wool:portal', 1, 2, 1]]], light: [1.7, 0x9a80b8, 1.2] }),
+);
 export const backdropOf = id => BACKDROPS.find(b => b.id === id) ?? BACKDROPS[0];
+// a made-in-the-Workshop place needs `craft.backdrops` to hold it
+export const backdropOpen = (b, craft) => !b?.craft || !!craft?.backdrops?.includes(b.id);
 
 // The saved file's name: pokecraft-team-2026-11-29-1530.png
 export function fileName(shot, me, date = new Date()) {

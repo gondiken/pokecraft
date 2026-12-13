@@ -287,11 +287,11 @@ export class CreatureManager {
     return s.y + 1;
   }
 
-  trySpawn(center, spawnPoint, night) {
+  trySpawn(center, spawnPoint, night, near = null) {
     const ctx = CreatureManager.asCtx(night);
     const angle = Math.random() * Math.PI * 2;
-    // Some close by (so a small place like a peak gets its own creatures), most a bit further out.
-    const dist = Math.random() < 0.4 ? 9 + Math.random() * 8 : 14 + Math.random() * 22;
+    // Some close by (so a small place like a peak gets its own creatures), most a bit further out. near: [min, max] (a treat's visitor)
+    const dist = near ? near[0] + Math.random() * (near[1] - near[0]) : Math.random() < 0.4 ? 9 + Math.random() * 8 : 14 + Math.random() * 22;
     const x = Math.floor(center.x + Math.cos(angle) * dist);
     const z = Math.floor(center.z + Math.sin(angle) * dist);
     if (x < 2 || z < 2 || x >= this.world.W - 2 || z >= this.world.D - 2) return;
@@ -339,10 +339,12 @@ export class CreatureManager {
       block = Disguise.pick(this.world, x, y, z, d.blocks);
       if (block === null) return null;
     }
-    const model = buildModel(species);
+    const tint = this.nextTint ?? null; this.nextTint = null; // owner 2026-12-13: a treat's visitor comes in the treat's colour (a look only)
+    const model = buildModel(species, undefined, tint != null ? { tint } : null);
     sketchModel(model); // T45: pencil in the Sketchbook
     const pos = d ? new THREE.Vector3(x + size / 2, y, z + size / 2) : new THREE.Vector3(x + 0.5, y, z + 0.5);
     const wild = new Wild(makeCreature(species, level), model, pos);
+    if (tint != null) { wild.data.tint = tint; wild.treat = true; }
     wild.when = when;
     if (cave) wild.cave = true;
     if (indoor) wild.indoor = true; // T22: a home visitor walks on the floor like a cave creature, under any roof
@@ -431,6 +433,24 @@ export class CreatureManager {
     return null;
   }
 
+  // Owner 2026-12-13 (crafting recipe 7): a treat put down (`this.treat = { x, y, z, tint, next }`, treats.js) asks for a visitor every
+  // TREAT.every s: an ordinary spawn try round it, by the usual tables and conditions of that place and time (so only a creature that
+  // could appear there then comes), which comes in the treat's colour. -> calls onTreat(wild) once one came.
+  treatStep(spawnPoint, ctx) {
+    const t = this.treat;
+    if (!t || t.done || performance.now() < (t.next ?? 0)) return;
+    t.next = performance.now() + (t.every ?? 2) * 1000;
+    if (this.list.length >= (this.world?.realm?.wild?.max ?? MAX_WILD)) { // room for it: the furthest one wanders off
+      const free = this.list.filter(w => !w.frozen && !w.treat);
+      if (free.length) this.remove(free.reduce((far, w) => (w.pos.distanceTo(t) > far.pos.distanceTo(t) ? w : far)));
+    }
+    const before = this.list.length, n = this.list.length;
+    this.nextTint = t.tint;
+    this.trySpawn(t, spawnPoint, ctx, [3, 7]);
+    this.nextTint = null;
+    if (this.list.length > before) { t.done = true; this.onTreat?.(this.list[n]); }
+  }
+
   remove(wild) {
     this.list = this.list.filter(w => w !== wild);
     if (wild.wrapBox) { wild.model.remove(wild.wrapBox); wild.wrapBox = null; } // T44: the box's geometry is shared: never disposed
@@ -450,6 +470,7 @@ export class CreatureManager {
         if (under) for (let i = 0; i < 4; i++) this.trySpawnCave(playerPos, spawnPoint, ctx);
         else this.trySpawn(playerPos, spawnPoint, ctx);
       }
+      this.treatStep(spawnPoint, ctx);
       // Creatures wander off: when far away, after a while, or (for day- or night-only ones) when
       // the time of day changes. Never right next to the player, so nobody vanishes in front of you.
       for (const w of this.list) {

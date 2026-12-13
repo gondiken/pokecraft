@@ -193,7 +193,7 @@ function fighter(c, side, x, y, z) {
 // Your team for the fight: copies of your first creatures (never your real ones: nothing here changes a save).
 export function squadOf(party) {
   return (party || []).filter(c => c && SPECIES[c.species] && (c.moves || []).some(m => MOVES[m])).slice(0, FIGHT.squad)
-    .map(c => ({ species: c.species, level: Math.max(5, Math.min(100, c.level | 0)), moves: c.moves.filter(m => MOVES[m]).slice(0, 4), paint: c.paint }));
+    .map(c => ({ species: c.species, level: Math.max(5, Math.min(100, c.level | 0)), moves: c.moves.filter(m => MOVES[m]).slice(0, 4), paint: c.paint, tint: c.tint ?? null, wear: c.wear ?? null })); // (tint / wear: a look only, owner 2026-12-13)
 }
 
 export class ScribbleFight {

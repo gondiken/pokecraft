@@ -7,6 +7,7 @@ import { buildKit, kitModel, isKitDesign, cleanDesign } from './guardiankit.js';
 import { TRAITS, drawTraits, gainTraits } from './traits.js';
 import { registerMoves } from './movekinds.js'; // owner 2026-11-11: each attack's live kind by its id (MOVE_KIND)
 import { SHAPES, box, pivot, eyes, glow, zigzag, addWings, gem, mushroomCap, sparkleGeometry, addTypeLook, animateLooks, animateRedo } from './shapes.js';
+import { dressModel } from './creaturelook.js'; // owner 2026-12-13: a creature's tint and accessory (crafting)
 
 export const TYPE_COLORS = {
   normal: '#c6c59a', fire: '#f2914a', water: '#7aa4f5', grass: '#8fd166', electric: '#f7d84a', rock: '#c9b45a',
@@ -3656,7 +3657,8 @@ function buildBug(root, m, parts) {
 }
 
 // `paint` (optional, [body, accent, belly]) only means something to a `designed` species (the Custom guardians): its colours replace the model's.
-export function buildModel(species, paint) {
+// look (owner 2026-12-13, creaturelook.js): a creature's own { tint, wear } from the Workshop (pass the creature itself), or nothing
+export function buildModel(species, paint, look = null) {
   const sp = SPECIES[species];
   const m = sp.kit ? kitModel(isKitDesign(paint) ? paint : null) : sp.designed ? paintModel(sp.model, paint) : sp.model;
   const group = new THREE.Group();
@@ -3718,9 +3720,10 @@ export function buildModel(species, paint) {
       parts.sparkle.push({ g, spots, phase: k * 0.37, period: 1.1 + (k % 3) * 0.2 });
     }
   }
+  group.userData.parts = parts;
+  if (look && (look.tint != null || look.wear)) dressModel(group, look); // owner 2026-12-13: its colour from a treat, what it wears
   if (sp.type === 'doodle') doodleInk(root); // pencil outlines and hatching in their own colours (the Sketchbook draws them fully in pencil)
   root.scale.setScalar(m.scale);
-  group.userData.parts = parts;
   group.userData.species = species;
   return group;
 }

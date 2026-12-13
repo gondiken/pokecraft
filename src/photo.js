@@ -5,12 +5,12 @@
 // Snap! takes the picture (`PHOTO.w` x `PHOTO.h` PNG); Save puts it on the computer (a download) or the tablet (the share sheet's
 // "Save Image"; the picture can also be pressed and held). A new kind of photo = one `addShot`, a new place = one `BACKDROPS` entry.
 import * as THREE from 'three';
-import { B, BLOCKS, tileX, tileY } from './blocks.js';
+import { B, BLOCKS, WOOL, tileX, tileY } from './blocks.js';
 import { buildModel, animateModel, disposeModel, nameOf } from './species.js';
 import { buildPerson, PLAYER_OUTFIT } from './npc.js';
 import { el } from './util.js';
 import { sound } from './sound.js';
-import { PHOTO, SHOTS, shotOf, shotCreatures, firstShot, groupLayout, fitDistance, BACKDROPS, backdropOf, fileName } from './photoshots.js';
+import { PHOTO, SHOTS, shotOf, shotCreatures, firstShot, groupLayout, fitDistance, BACKDROPS, backdropOf, backdropOpen, fileName } from './photoshots.js';
 
 const KEY = 'pokecraft-photo';
 const TILE = 16;
@@ -56,6 +56,7 @@ export function createPhoto(game, { atlas }) {
     m.userData.box = true;
     return m;
   }
+  const bid = name => (name.startsWith('wool:') ? WOOL[name.slice(5)] : B[name]); // a block by its B name, or 'wool:<type>'
   const put = (parent, mesh, x, y, z) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
 
   // ---- the sky: a band of dome behind the group that follows the camera (40 degrees up to 10 below the horizon, half way round) ----
@@ -120,6 +121,28 @@ export function createPhoto(game, { atlas }) {
       put(g, sea, 0, 0.04, z0 - 450);
       for (const [kx, k, w, h] of [[-0.95, -0.2, 2, 1], [-0.85, 0, 1, 2], [0.95, -0.3, 2, 1], [1.1, -0.1, 1, 1]]) put(g, blockBox(B.SANDSTONE, w, h, 1), Math.round(kx * v.half(k)), h / 2, Math.round(v.z(k)));
     },
+    // owner 2026-12-13: a Picture World backdrop's stacks of its own blocks (photoshots.js PW) and things floating in its sky
+    props(g, box, v, bd) {
+      [[-0.92, 0.2], [-0.5, 1.2], [-0.12, 2.2], [0.38, 1], [0.8, 0.1], [1.2, 1.6], [-1.3, 2]].forEach(([kx, k], i) => {
+        const stack = bd.props?.[i % bd.props.length] || [];
+        const x = Math.round(kx * v.half(k)), z = Math.round(v.z(k));
+        let y = 0;
+        for (const [name, w, h, d = w] of stack) { put(g, blockBox(bid(name), w, h, d), x, y + h / 2, z); y += h; }
+      });
+      if (bd.float) for (const [kx, k, deg, w] of [[-0.8, 0.6, 3, 2], [-0.3, 2.4, 6, 3], [0.45, 1.6, 4.5, 2], [0.85, 0.4, 2.5, 2], [0.1, 3, 7, 3], [-1.1, 2.8, 5.5, 2]]) {
+        put(g, blockBox(bid(bd.float), w, w, w), Math.round(kx * v.half(k)), Math.round(v.up(k, deg)), Math.round(v.z(k)));
+      }
+    },
+    palms(g, box, v, bd) {
+      DECOR.sea(g, box, v, bd);
+      [[-0.92, 0.1], [-0.55, 0.3], [0.42, 0.25], [0.86, 0.05], [1.15, 0.35]].forEach(([kx, k], i) => {
+        const x = Math.round(kx * v.half(k)), z = Math.round(v.z(k)), h = 4 + (i % 2);
+        put(g, blockBox(B.PALM_LOG, 1, h, 1), x, h / 2, z);
+        put(g, blockBox(B.PALM_LEAVES, 5, 1, 1), x, h + 0.5, z);
+        put(g, blockBox(B.PALM_LEAVES, 1, 1, 5), x, h + 0.5, z);
+        put(g, blockBox(B.PALM_LEAVES, 1, 1, 1), x, h + 1.5, z);
+      });
+    },
     puffs(g, box, v) {
       for (const [kx, k, deg, w, d] of [[-0.8, 0.6, 3, 4, 2], [-0.3, 2.4, 6, 5, 3], [0.45, 1.6, 4.5, 3, 2], [0.85, 0.4, 2.5, 4, 2], [0.1, 3, 7, 6, 3], [-1.1, 2.8, 5.5, 3, 2]]) {
         const x = Math.round(kx * v.half(k)), y = Math.round(v.up(k, deg)), z = Math.round(v.z(k));
@@ -143,7 +166,7 @@ export function createPhoto(game, { atlas }) {
     const g = new THREE.Group();
     const geo = new THREE.PlaneGeometry(1800, 1800);
     geo.attributes.uv.array.forEach((v, i, a) => { a[i] = v * 1800; });
-    const ground = new THREE.Mesh(geo, tileMat(BLOCKS[B[bd.ground]].top));
+    const ground = new THREE.Mesh(geo, tileMat(BLOCKS[bid(bd.ground)].top));
     ground.rotation.x = -Math.PI / 2;
     g.add(ground);
     const x0 = L.box.x0 - 0.7, x1 = L.box.x1 + 0.7;
@@ -151,7 +174,7 @@ export function createPhoto(game, { atlas }) {
       if (row.y <= 0) return;
       const last = r === L.rows.length - 1;
       const front = row.z + row.d / 2 + PHOTO.rowGap / 2, back = row.z - row.d / 2 - (last ? 0.5 : PHOTO.rowGap / 2);
-      put(g, blockBox(B[bd.step], x1 - x0, row.y, front - back), (x0 + x1) / 2, row.y / 2, (front + back) / 2);
+      put(g, blockBox(bid(bd.step), x1 - x0, row.y, front - back), (x0 + x1) / 2, row.y / 2, (front + back) / 2);
     });
     const fit = fitCamera(), tanH = Math.tan(PHOTO.fov * Math.PI / 360) * PHOTO.w / PHOTO.h;
     const behind = k => 13 + fit.dist * 0.4 + k * (5 + fit.dist * 0.22);
@@ -159,7 +182,7 @@ export function createPhoto(game, { atlas }) {
       z: k => L.box.z0 - behind(k),
       half: k => (fit.dist + (L.box.z1 - L.box.z0) / 2 + behind(k)) * tanH,
       up: (k, deg) => fit.y + Math.sin(PHOTO.pitch0) * fit.dist + (fit.dist + (L.box.z1 - L.box.z0) / 2 + behind(k)) * Math.tan(deg * Math.PI / 180),
-    });
+    }, bd);
     s.scene.add(g); s.place = g;
     const horizon = new THREE.Color(bd.sky[2]);
     s.dome.material.map = skyTexture(bd); s.dome.material.needsUpdate = true;
@@ -186,7 +209,7 @@ export function createPhoto(game, { atlas }) {
     st.cut = cut;
     const g = new THREE.Group(), shadowMat = s.shadowMat, bb = new THREE.Box3(), one = new THREE.Box3(), c = new THREE.Vector3();
     const built = list.map((cr, i) => {
-      const model = buildModel(cr.species, cr.paint || undefined);
+      const model = buildModel(cr.species, cr.paint || undefined, cr);
       bb.makeEmpty();
       for (const t of POSES) { animateModel(model, t, false); bb.union(one.setFromObject(model)); } // its room while it bobs, hops and hovers
       bb.getCenter(c);
@@ -346,11 +369,13 @@ export function createPhoto(game, { atlas }) {
             })),
             (() => { const b = opt('photo-me', 'ph-me', st.me, false, el('span', { class: 'ph-ico' }, '🧍'), el('span', {}, st.me ? 'With me: yes' : 'With me: no')); b.addEventListener('click', () => api.setMe(!st.me)); return b; })(),
             el('div', { class: 'ph-label' }, 'Where?'),
-            el('div', { class: 'ph-row', id: 'photo-places' }, BACKDROPS.map(b => {
+            el('div', { class: 'ph-row', id: 'photo-places' }, BACKDROPS.filter(b => backdropOpen(b, game.craft)).map(b => {
               const k = opt(`photo-place-${b.id}`, 'ph-place', b.id === st.backdrop, false, el('span', { class: 'ph-ico' }, b.icon), el('span', {}, b.name));
               k.addEventListener('click', () => api.setBackdrop(b.id));
               return k;
-            })),
+            }), game.craft?.lesson && BACKDROPS.some(b => !backdropOpen(b, game.craft)) // owner 2026-12-13: Picture World places are made in the Workshop
+              ? (() => { const k = opt('photo-place-more', 'ph-place', false, true, el('span', { class: 'ph-ico' }, '🧪'), el('span', {}, 'More places')); k.addEventListener('click', () => say('Make Picture World places in the Workshop!')); return k; })()
+              : null),
             el('button', { id: 'photo-snap', class: 'primary ph-big', onclick: () => api.snap() }, '📸 Snap!'),
             el('p', { id: 'photo-said', class: 'ph-said' }, st.cut ? `So many! The first ${PHOTO.max} are in the photo.` : ''))));
     stage.w = 0; // the stage box is new: measure it again
@@ -384,6 +409,7 @@ export function createPhoto(game, { atlas }) {
       ensureStage(); wire();
       st.photo = null; st.saved = null;
       st.shot = firstShot(game, st.shot) ?? 'team';
+      if (!backdropOpen(backdropOf(st.backdrop), game.craft)) st.backdrop = BACKDROPS[0].id; // (a place made in another save)
       buildGroup(); buildPlace();
       render();
       const s = stage;
@@ -413,6 +439,7 @@ export function createPhoto(game, { atlas }) {
       buildGroup(); buildPlace(); render(); draw();
     },
     setBackdrop(id) {
+      if (!backdropOpen(backdropOf(id), game.craft)) { say('Make this place in the Workshop first!'); return false; }
       st.backdrop = backdropOf(id).id; store.set({ me: st.me, backdrop: st.backdrop });
       if (!api.isOpen) return;
       buildPlace(); render(); draw();

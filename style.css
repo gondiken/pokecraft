@@ -865,7 +865,7 @@ body.touch #eggs-chip { min-height: 40px; display: flex; align-items: center; }
 .ws-pouch { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .ws-thing { background: rgba(255,255,255,0.12); border-radius: 10px; padding: 3px 8px; font-size: 15px; }
 .ws-thing.none { opacity: 0.45; }
-.ws-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.ws-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .ws-tabs button.sel, .ws-tag.sel, .ws-design.sel { outline: 3px solid #ffd84a; }
 .ws-cube { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
 .ws-big { width: 120px; height: 120px; image-rendering: pixelated; flex: none; }
@@ -892,6 +892,18 @@ body.touch #eggs-chip { min-height: 40px; display: flex; align-items: center; }
 .ws-need, .ws-have { font-size: 14px; white-space: nowrap; }
 .ws-chip { position: fixed; left: 50%; top: 32%; transform: translateX(-50%); font-size: 26px; font-weight: bold; color: #fff; text-shadow: 0 2px 4px #000; pointer-events: none; z-index: 60; animation: wschip 1.4s ease-out forwards; }
 @keyframes wschip { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -60px); } }
+/* owner 2026-12-13: the new recipes' tabs (dress up, statues, photo places, treats) and the blocks' world headers */
+.ws-world { margin: 8px 0 0; font-size: 15px; }
+.ws-world small { opacity: 0.8; font-weight: normal; }
+.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+.ws-item { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.08); border-radius: 10px; padding: 4px 8px; min-height: 44px; }
+.ws-item.cant { opacity: 0.6; }
+.ws-item button { min-height: 36px; font-size: 13px; }
+.ws-ico { font-size: 22px; width: 30px; text-align: center; }
+.ws-crits { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.ws-crit { display: flex; flex-direction: column; align-items: center; padding: 3px 6px; min-width: 70px; }
+.ws-crit span { font-size: 12px; }
+.ws-crit.sel { outline: 3px solid #ffd84a; }
 .mon .own-cube { width: 22px; height: 22px; vertical-align: middle; margin-left: 4px; image-rendering: pixelated; }
 #nest .nest-picks { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; }
 #nest .nest-side { flex: 1 1 220px; background: #f4f0ff; color: #1a1a2e; border-radius: 8px; padding: 6px 8px; }

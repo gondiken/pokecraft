@@ -2494,7 +2494,7 @@ class NeedPlaces extends Piece {
       if (!n.who.includes(i)) return;
       const d = document.createElement('span');
       d.className = `need-mon can${i === swapTo ? ' next' : ''}`;
-      d.innerHTML = `<img src="${portrait(c.species, 64, 54, false, c.paint)}" width="30" height="25" alt=""><span>${nameOf(c)}</span>`;
+      d.innerHTML = `<img src="${portrait(c.species, 64, 54, false, c.paint, c)}" width="30" height="25" alt=""><span>${nameOf(c)}</span>`;
       who.appendChild(d);
     });
     // owner 2026-12-05: "Find one" opens your team with the box filtered by this ability (P on a desktop: the mouse is locked); F still swaps

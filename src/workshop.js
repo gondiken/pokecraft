@@ -5,7 +5,11 @@
 import {
   THINGS, PAINT_IDS, SOUVENIR, svId, pouchAdd, pouchHas, pouchTake, paintsOfHex, PAINT_GAIN, CUBE_COLOURS, PATTERNS, STICKERS,
   GUARDIAN_STICKER, PLAIN, CUBE_MAKE, cleanLook, designCost, makeCubes, BLOCK_RECIPES, recipeNeed, loadCraft,
+  FINISHES, ACCESSORIES, accessoryNeed, makeAccessory, cleanWear, BACKDROP_RECIPES, backdropNeed, makeBackdrop,
+  TINTS, treatId, treatNeed, makeTreat, STATUE,
 } from './craftcore.js';
+import { BACKDROPS } from './photoshots.js';
+import { nameOf } from './species.js';
 import { cubePicture, drawSticker } from './cubelook.js';
 import { sound } from './sound.js';
 import { B, BLOCKS, WOOL, drawBlockIcon } from './blocks.js';
@@ -38,7 +42,7 @@ export const blockOf = r => (r.wool ? WOOL[r.wool] : B[r.block]);
 export const CRAFT_BLOCKS = new Set(BLOCK_RECIPES.map(blockOf).filter(id => id != null));
 
 export function createWorkshop(game, { save = () => {}, atlas = null } = {}) {
-  let isOpen = false, tab = 'cubes', lessonMode = false;
+  let isOpen = false, tab = 'cubes', lessonMode = false, dressPick = 0, statuePick = 0;
   let draft = { ...PLAIN };
   const craft = () => (game.craft ??= loadCraft(null));
   const toast = t => game.ui?.toast?.(t);
@@ -115,7 +119,48 @@ export function createWorkshop(game, { save = () => {}, atlas = null } = {}) {
       save(); render(); game.ui?.renderHud?.();
       return true;
     },
-    info() { const c = craft(); return { open: isOpen, tab, lesson: c.lesson, seen: c.seen, pouch: { ...c.pouch }, designs: c.designs.map(d => ({ ...d })), use: c.use, draft: { ...draft } }; },
+    // ---- owner 2026-12-13: accessories, photo places, treats, statues
+    makeAccessory(id) {
+      const a = ACCESSORIES.find(q => q.id === id);
+      if (!a) return false;
+      if (!makeAccessory(craft(), id)) { if (!craft().wardrobe.includes(id)) toast(`You need ${needText(accessoryNeed(a))}.`); return false; }
+      sound.play('cube'); toast(`${a.icon} You made a ${a.name}! Pick a creature to wear it.`);
+      save(); render();
+      return true;
+    },
+    pickDress(i) { dressPick = i; render(); },
+    // put accessory `id` (or null = take it off) on team creature i
+    wear(i, id) {
+      const c = game.party?.[i];
+      if (!c || (id && !craft().wardrobe.includes(id))) return false;
+      if (id) c.wear = cleanWear(id); else delete c.wear;
+      sound.play('place'); save(); render(); game.ui?.renderHud?.();
+      return true;
+    },
+    makeBackdrop(id) {
+      const r = BACKDROP_RECIPES.find(q => q.id === id), b = BACKDROPS.find(q => q.id === id);
+      if (!r) return false;
+      if (!makeBackdrop(craft(), id)) { if (!craft().backdrops.includes(id)) toast(`You need ${needText(backdropNeed(r))}.`); return false; }
+      sound.play('cube'); toast(`🖼️ ${b?.name ?? 'A new place'} for your photos! Pause, ⚙️ More, 📷 Photo.`);
+      save(); render();
+      return true;
+    },
+    makeTreat(t) {
+      if (!makeTreat(craft(), t)) { toast(`You need ${needText(treatNeed(t))}.`); return false; }
+      sound.play('cube'); toast(`+1 ${THINGS[treatId(t)].name}!`);
+      save(); render();
+      return true;
+    },
+    putTreat(t) { if (!game.treats?.put(t)) { render(); return false; } game.closeWorkshop?.(); return true; },
+    pickStatue(i) { statuePick = i; render(); },
+    makeStatue(kind) {
+      const c = game.party?.[statuePick];
+      if (!game.statues?.make(c, kind)) { render(); return false; }
+      game.closeWorkshop?.();
+      return true;
+    },
+    removeStatue(i) { const ok = game.statues?.remove(i); render(); return !!ok; },
+    info() { const c = craft(); return { open: isOpen, tab, lesson: c.lesson, seen: c.seen, pouch: { ...c.pouch }, designs: c.designs.map(d => ({ ...d })), use: c.use, draft: { ...draft }, wardrobe: [...c.wardrobe], backdrops: [...c.backdrops], statues: c.statues.length, dressPick, statuePick }; },
   };
 
   function finishLesson() {
@@ -180,7 +225,10 @@ export function createWorkshop(game, { save = () => {}, atlas = null } = {}) {
           const pic = document.createElement('canvas'); pic.width = pic.height = 30;
           if (i) drawSticker(pic.getContext('2d'), i, 15, 15, 13, gi);
           return el('button', { class: `ws-tag ws-st${draft.sticker === i ? ' sel' : ''}`, 'data-sticker': i, title: s, onclick: () => api.set('sticker', i) }, i ? pic : 'None');
-        })))),
+        })),
+        el('div', { class: 'ws-row' }, el('b', {}, 'Finish'), ...FINISHES.map((f, i) => el('button', { // owner 2026-12-13: recipe 1
+          class: `ws-tag${(draft.finish || 0) === i ? ' sel' : ''}`, 'data-finish': i, title: i ? `${f.name} (${needText(f.cost)})` : 'None', onclick: () => api.set('finish', i),
+        }, i ? `${['', '✨', '💡', '🥇', '🌈'][i]} ${f.name}` : 'None'))))),
       el('p', { class: 'ws-make' },
         el('span', {}, `Costs ${needText(cost)} · makes ${CUBE_MAKE.makes}`),
         el('button', { id: 'ws-make', class: `primary${lessonMode ? ' pulse' : ''}`, disabled: !can, onclick: () => api.makeCubes() }, `Make ${CUBE_MAKE.makes}!`)),
@@ -194,15 +242,20 @@ export function createWorkshop(game, { save = () => {}, atlas = null } = {}) {
 
   function blocksTab() {
     const c = craft();
-    const rows = BLOCK_RECIPES.map(r => {
+    const order = PICTURE_WORLDS.map(w => w.id); // owner 2026-12-13: grouped by world (more home blocks)
+    const sorted = [...BLOCK_RECIPES].sort((a, b) => order.indexOf(a.world) - order.indexOf(b.world));
+    let last = null;
+    const rows = sorted.flatMap(r => {
       const b = blockOf(r), need = recipeNeed(r), can = pouchHas(c, need), pw = PICTURE_WORLDS.find(w => w.id === r.world);
-      if (b == null) return null;
+      if (b == null) return [];
+      const head = r.world !== last ? el('h4', { class: 'ws-world' }, `${pw?.emoji ?? ''} ${pw?.name ?? r.world}`, el('small', {}, ` · ${THINGS[`sv_${r.world}`]?.icon ?? ''} ×${c.pouch[`sv_${r.world}`] || 0}`)) : null;
+      last = r.world;
       const icon = atlas ? drawBlockIcon(atlas, b, 40) : el('span', {}, '■');
-      return el('div', { class: `ws-block${can ? '' : ' cant'}` }, icon,
-        el('span', { class: 'ws-bname' }, BLOCKS[b].name, el('small', {}, ` ${pw?.emoji ?? ''} ${pw?.name ?? ''}`)),
+      return [head, el('div', { class: `ws-block${can ? '' : ' cant'}` }, icon,
+        el('span', { class: 'ws-bname' }, BLOCKS[b].name),
         el('span', { class: 'ws-need' }, needText(need)),
         el('span', { class: 'ws-have' }, `have ×${game.blockCounts?.[b] || 0}`),
-        el('button', { class: 'primary', 'data-recipe': r.id, disabled: !can, onclick: () => api.makeBlock(r.id) }, `Make ${r.n}`));
+        el('button', { class: 'primary', 'data-recipe': r.id, disabled: !can, onclick: () => api.makeBlock(r.id) }, `Make ${r.n}`))];
     });
     return [
       el('p', { class: 'ws-note' }, 'Blocks from the Picture Worlds, made from their souvenirs. Build with them in your own world.'),
@@ -210,15 +263,77 @@ export function createWorkshop(game, { save = () => {}, atlas = null } = {}) {
     ];
   }
 
+  // ---- owner 2026-12-13: the new recipes' tabs
+  const card = (c, i, sel, on) => el('button', { class: `ws-crit${sel ? ' sel' : ''}`, 'data-crit': i, onclick: on },
+    el('img', { src: portrait(c.species, 70, 60, false, c.paint, c), width: 56, height: 48, alt: '' }), el('span', {}, nameOf(c)));
+  function dressTab() {
+    const c = craft(), team = game.party || [];
+    if (dressPick >= team.length) dressPick = 0;
+    const who = team[dressPick];
+    return [
+      el('p', { class: 'ws-note' }, 'Hats and things for your creatures, made from Picture World souvenirs. Just for looks!'),
+      el('div', { class: 'ws-grid' }, ...ACCESSORIES.map(a => {
+        const mine = c.wardrobe.includes(a.id), need = accessoryNeed(a), can = pouchHas(c, need);
+        return el('div', { class: `ws-item${mine || can ? '' : ' cant'}` }, el('span', { class: 'ws-ico' }, a.icon), el('span', { class: 'ws-bname' }, a.name),
+          mine ? el('span', { class: 'ws-have' }, '✓ yours') : el('button', { class: 'primary', 'data-acc': a.id, disabled: !can, onclick: () => api.makeAccessory(a.id) }, `Make ${needText(need)}`));
+      })),
+      el('h3', {}, 'Dress up'),
+      el('div', { class: 'ws-crits' }, ...team.map((cr, i) => card(cr, i, i === dressPick, () => api.pickDress(i)))),
+      who ? el('div', { class: 'ws-row' }, el('b', {}, 'Wears'),
+        el('button', { class: `ws-tag${who.wear ? '' : ' sel'}`, 'data-wear': '', onclick: () => api.wear(dressPick, null) }, 'Nothing'),
+        ...ACCESSORIES.filter(a => c.wardrobe.includes(a.id)).map(a => el('button', { class: `ws-tag${who.wear === a.id ? ' sel' : ''}`, 'data-wear': a.id, onclick: () => api.wear(dressPick, a.id) }, `${a.icon} ${a.name}`))) : null,
+    ];
+  }
+  function statuesTab() {
+    const c = craft(), team = game.party || [];
+    if (statuePick >= team.length) statuePick = 0;
+    const gold = c.pouch.gold || 0;
+    return [
+      el('p', { class: 'ws-note' }, 'A statue of one of your creatures. It stands in front of you, out in your own world.'),
+      el('div', { class: 'ws-crits' }, ...team.map((cr, i) => card(cr, i, i === statuePick, () => api.pickStatue(i)))),
+      el('p', { class: 'ws-make' },
+        el('button', { class: 'primary', id: 'ws-statue-stone', disabled: gold < STATUE.stone.gold, onclick: () => api.makeStatue('stone') }, `🗿 Stone ${needText(STATUE.stone)}`),
+        el('button', { class: 'primary', id: 'ws-statue-gold', disabled: gold < STATUE.gold.gold, onclick: () => api.makeStatue('gold') }, `🏆 Gold ${needText(STATUE.gold)}`)),
+      c.statues.length ? el('h3', {}, `Your statues (${c.statues.length} / ${STATUE.max})`) : null,
+      el('div', { class: 'ws-grid' }, ...c.statues.map((st, i) => el('div', { class: 'ws-item' }, el('span', { class: 'ws-ico' }, st.kind === 'gold' ? '🏆' : '🗿'), el('span', { class: 'ws-bname' }, st.name),
+        el('button', { 'data-unstatue': i, onclick: () => api.removeStatue(i) }, '✕ Take down')))),
+    ];
+  }
+  function photoTab() {
+    const c = craft();
+    return [
+      el('p', { class: 'ws-note' }, 'New places for photo mode, from the Picture Worlds you won.'),
+      el('div', { class: 'ws-grid' }, ...BACKDROP_RECIPES.map(r => {
+        const b = BACKDROPS.find(q => q.id === r.id), mine = c.backdrops.includes(r.id), need = backdropNeed(r), can = pouchHas(c, need);
+        if (!b) return null;
+        return el('div', { class: `ws-item${mine || can ? '' : ' cant'}` }, el('span', { class: 'ws-ico' }, b.icon), el('span', { class: 'ws-bname' }, b.name),
+          mine ? el('span', { class: 'ws-have' }, '✓ yours') : el('button', { class: 'primary', 'data-backdrop': r.id, disabled: !can, onclick: () => api.makeBackdrop(r.id) }, `Make ${needText(need)}`));
+      })),
+    ];
+  }
+  function treatsTab() {
+    const c = craft();
+    return [
+      el('p', { class: 'ws-note' }, 'Put a treat down outside in your world and wait close by. A creature that lives there may come for it, in the treat\'s colour!'),
+      el('div', { class: 'ws-grid' }, ...TINTS.map(t => {
+        const need = treatNeed(t), have = c.pouch[treatId(t)] || 0, can = pouchHas(c, need);
+        return el('div', { class: 'ws-item' }, el('span', { class: 'ws-sw sel', style: `background:${css(CUBE_COLOURS[t].hex)}` }), el('span', { class: 'ws-bname' }, CUBE_COLOURS[t].name, el('small', {}, ` ×${have}`)),
+          el('button', { class: 'primary', 'data-treat': t, disabled: !can, onclick: () => api.makeTreat(t) }, `Make ${needText(need)}`),
+          el('button', { 'data-put': t, disabled: !have || game.treats?.active, onclick: () => api.putTreat(t) }, 'Put down'));
+      })),
+    ];
+  }
+  const TABS = [['cubes', '🧊 Cubes'], ['blocks', '🧱 Blocks'], ['dress', '🎀 Dress up'], ['statues', '🗿 Statues'], ['photo', '🖼️ Photo places'], ['treats', '🍬 Treats']];
+  const TAB_BODY = { cubes: () => cubesTab(), blocks: () => blocksTab(), dress: dressTab, statues: statuesTab, photo: photoTab, treats: treatsTab };
+
   function render() {
     if (typeof document === 'undefined') return;
     const body = document.getElementById('workshop-body');
     if (!body || !isOpen) return;
     const c = craft();
-    const tabs = el('div', { class: 'ws-tabs' },
-      el('button', { class: tab === 'cubes' ? 'sel' : '', 'data-tab': 'cubes', onclick: () => api.setTab('cubes') }, '🧊 My Capture Cubes'),
-      c.lesson ? el('button', { class: tab === 'blocks' ? 'sel' : '', 'data-tab': 'blocks', onclick: () => api.setTab('blocks') }, '🧱 Picture World blocks') : null);
-    body.replaceChildren(el('h2', {}, '🧪 The Wizard\'s Workshop'), pouchRow(), tabs, ...(tab === 'blocks' && c.lesson ? blocksTab() : cubesTab()));
+    const tabs = el('div', { class: 'ws-tabs' }, ...(c.lesson ? TABS : TABS.slice(0, 1)).map(([id, label]) =>
+      el('button', { class: tab === id ? 'sel' : '', 'data-tab': id, onclick: () => api.setTab(id) }, label)));
+    body.replaceChildren(el('h2', {}, '🧪 The Wizard\'s Workshop'), pouchRow(), tabs, ...(c.lesson && TAB_BODY[tab] ? TAB_BODY[tab]() : cubesTab()));
   }
 
   addPauseButton();

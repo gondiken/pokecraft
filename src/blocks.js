@@ -1,4 +1,5 @@
 // Block definitions and the procedurally drawn pixel-art texture atlas.
+import { BLOCK_RECIPES } from './craftcore.js';
 
 const TILE = 16;
 
@@ -523,10 +524,12 @@ PLACEABLE.push(...MISSION_BLOCKS); // T29
 // Owner 2026-12-11 (plans/crafting.md): Picture World blocks you make in the Wizard's Workshop (craftcore.js BLOCK_RECIPES) and build with
 // in the main world only. Limited like the gems (a count; breaking one you placed gives it back); `crafted` lets a placed one be broken
 // at home although it is `fixed` in its own world (world.js editAllowed). Shown in the Blocks panel once the workshop is open.
-export const CRAFTED_BLOCKS = [B.HEDGE, B.MIRROR_PANE, B.FOAM, B.STAR_GRASS, B.TRAMPOLINE, B.BOUNCE,
-  ...['tiny', 'pirate', 'racer', 'ball', 'portal', 'funfair', 'surprise', 'doodle', 'atlantis', 'knight', 'bubble', 'gravity', 'mirror'].map(t => WOOL[t])];
+// Owner 2026-12-13: the list is craftcore.js BLOCK_RECIPES (more home blocks: existing ids of every Picture World, no new ids).
+export const CRAFTED_BLOCKS = [...new Set(BLOCK_RECIPES.map(r => (r.wool ? WOOL[r.wool] : B[r.block])).filter(id => id != null))];
 for (const id of CRAFTED_BLOCKS) Object.assign(BLOCKS[id], { limited: true, crafted: true, getMore: 'Make more in the Workshop!' });
-PLACEABLE.push(...CRAFTED_BLOCKS);
+// Owner 2026-12-13: they are kept out of PLACEABLE (the build missions' wool list, the specs' "cannot be built with" checks read it):
+// BUILDABLE = what the Blocks panel and the hotbar may hold.
+export const BUILDABLE = [...PLACEABLE, ...CRAFTED_BLOCKS];
 
 // Blocks you can see through, so they don't hide the faces of their neighbours.
 const SEE_THROUGH = new Set([B.AIR, B.WATER, B.LEAVES, B.PINE_LEAVES, B.FLOWER_BUSH, B.GLASS, B.MAPLE_LEAVES, B.HOUSE_PROP, B.COASTER_SUPPORT]);
