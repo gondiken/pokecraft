@@ -33,6 +33,8 @@ import { teamMax } from './teamsize.js'; // (Rubbit joins your team, or your box
 import { WINDY_PIECES } from './windylive.js';
 import { KNOT_PIECES } from './bigknotlive.js'; // (2026-12-12: the Big Knot's gate, ink, words and ending) // (2026-12-11: Windy Heights' ribbon, windmill, vane, pads and words)
 import { TOY_PIECES } from './toytownlive.js'; // (2026-12-11: Clockwork Toytown's tram, pendulum, clock and words)
+import { KnotFriends } from './knotfriends.js'; // (2026-12-13: Toytown's, Windy Heights' and Doodle Downs' ending friends)
+import { DOWNS_PIECES } from './downslive.js'; // (2026-12-13: the Ink Dam in Doodle Downs; before FireIce: its ink is its own)
 import { HILLS_PIECES } from './hillslive.js'; // (A2 overnight 2026-12-05: Bumpy Hills' journey, before Earthworks: its packed earth is about its way)
 import { ABILITIES, senseLookOf, SENSE_LOOKS } from './abilities.js'; // (owner 2026-12-05: Sense's look by type)
 import { pickOffer, angleOf } from './aimrule.js'; // owner 2026-12-05: the big button's one aim rule
@@ -405,7 +407,7 @@ const FAR = 56; // (blocks: a place's models further away than this are not draw
 // rescue shares (sound.js 'rescue')
 function endingSound(how) { try { if (how) sound.play(how); setTimeout(() => { try { sound.play('rescue'); } catch { /* optional */ } }, how ? 380 : 0); } catch { /* optional */ } }
 function whyOnce(game, kind, text = THINGS[kind]?.why) { const id = 'thing:' + kind; if (!text || game.toldOnce?.has(id)) return; game.toldOnce?.add(id); game.ui?.toast(text); }
-const EARTH_KINDS = new Set(['soft', 'ground']), FIRE_KINDS = new Set(['thorns', 'icewall', 'water', 'falls', 'ice', 'inkflow']);
+const EARTH_KINDS = new Set(['soft', 'ground']), FIRE_KINDS = new Set(['thorns', 'icewall', 'water', 'falls', 'ice', 'inkflow', 'inkstream']);
 const WARM_COLOURS = [0xffd84a, 0xff3a2a, 0xff9a2a, 0xffe14a, 0x4aa8ff]; // 0 the key (gold), 1 red, 2 orange, 3 yellow, 4 cold blue
 function outlined(geo, colour) {
   const g = new THREE.Group();
@@ -2680,7 +2682,7 @@ class PageLands extends Piece {
   }
   info() { return { rapidsFoam: STREAKS, tangle: !!this.tangle, toldClosed: Object.keys(this.told) }; }
 }
-const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, ...TOY_PIECES, ...WINDY_PIECES, ...KNOT_PIECES, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, Workshop, BookSigns, Adventure, PageLands, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
+const PIECES = [Puffs, PaintPots, Bugs, Springs, RiverMarks, HillStrings, Skids, NightEyes, Fireflies, WayPlaces, BurrowLook, ...HILLS_PIECES, ...DOWNS_PIECES, ...TOY_PIECES, ...WINDY_PIECES, ...KNOT_PIECES, KnotFriends, Earthworks, FireIce, SlipPieces, ZapSprint, GrowHeal, GiantLook, MarshLook, LiftRewind, Charm, SneakSense, NeedPlaces, CloudLayer, CampFriends, Workshop, BookSigns, Adventure, PageLands, ...SELF_PIECES]; // (LiftRewind and Charm before SneakSense: a Mind creature's Lift! / Drop! at a stone beats Echo!, which works anywhere; BurrowLook before Earthworks: a press at the Burrow Run's earth is about its way, not the grass round it; GiantLook and MarshLook (owner 2026-12-05, Heal's two places) before Charm / SneakSense: their E without Heal says why first)
 
 export class WobbleLive {
   constructor(game, part) {

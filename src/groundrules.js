@@ -9,6 +9,8 @@
 //   overshoot:    how far a slipping monster's charge goes past its aim (its red line is drawn that much longer)
 //   sight(type):  how far a creature of this type lights the dark round itself (Infinity = no dark: you see everything)
 //   climb(type):  the highest step a creature of this type gets up in a fight here (null = the fight's own FIGHT.climb)
+//   drift(dx, dz, t, type): what the ground itself pushes a fighter by (blocks a second) at (dx, dz) from the ring's middle at the fight's
+//                 clock t (null = nothing); scribblefight.js moves every fighter by it, scribble.js draws it as arrows in the ring
 import { TYPE_ABILITIES } from './abilities.js';
 
 export class GroundRule {
@@ -19,6 +21,7 @@ export class GroundRule {
   overshoot() { return 0; }
   sight() { return Infinity; }
   climb() { return null; }
+  drift() { return null; }
   // how far something moving at speed `s` goes before it stops if it lets go now (the bots and the skid marks read it)
   stopDist() { return 0; }
 }
@@ -71,4 +74,37 @@ export class High extends GroundRule {
   climb(type) { return this.flaps(type) ? this.high : null; }
 }
 
-export const GROUND = { ice: new Ice(), dark: new Dark(), high: new High() };
+// 2026-12-13 (Alper: "add these to overnight builds"; plans/chapter3-main.md section 3: the journeys' fight twists): grounds that MOVE
+// you. Who `grips` stands firm; everyone else (you and the monsters alike) is carried along, so a monster's aim and your dodge both drift.
+// GUESS: every number and who grips.
+// Clockwork Toytown: the Clock Square's floor turns slowly round the ring's middle, like a clock's hand. Metal creatures stand firm (magnet feet).
+export class Turning extends GroundRule {
+  constructor(o = {}) { super({ id: 'turning', w: 0.1, word: '🕰️ The clock floor turns you round! Metal creatures stand firm.', ...o }); }
+  grips(type) { return type === 'metal'; }
+  drift(dx, dz, t, type) { return this.grips(type) ? null : { x: -this.w * dz, z: this.w * dx }; }
+  shows(dx, dz) { return { x: -this.w * dz, z: this.w * dx, on: 1 }; }
+}
+// Windy Heights: gusts blow across the ring for `blow` s, a calm between, each from another side. Heavy creatures (Rock, Metal, Ground)
+// stand firm. The arrows show a gust coming `warn` s before it blows.
+export const HEAVY = ['rock', 'metal', 'ground'];
+export class Gusts extends GroundRule {
+  constructor(o = {}) { super({ id: 'gusts', foes: false, blow: 2.6, calm: 1.8, s: 2.6, warn: 0.8, word: '🌬️ Gusts! Watch the arrows. Rock, Metal and Ground creatures stand firm.', ...o }); }
+  grips(type) { return HEAVY.includes(type); }
+  gustAt(t) {
+    const slot = this.blow + this.calm, k = Math.floor(t / slot), r = t - k * slot, a = k * 2.3;
+    if (r < this.blow) return { x: Math.cos(a), z: Math.sin(a), on: 1 };
+    const b = (k + 1) * 2.3;
+    return r > slot - this.warn ? { x: Math.cos(b), z: Math.sin(b), on: 0.35 } : null;
+  }
+  drift(dx, dz, t, type) { const g = this.gustAt(t); return g && g.on === 1 && !this.grips(type) ? { x: g.x * this.s, z: g.z * this.s } : null; }
+  shows(dx, dz, t) { const g = this.gustAt(t); return g && { x: g.x * this.s, z: g.z * this.s, on: g.on }; }
+}
+// The Big Knot: sticky ink pulls everyone slowly into the ring's middle, where the knot is. Water and Slime creatures slip out of it.
+export class InkPull extends GroundRule {
+  constructor(o = {}) { super({ id: 'inkpull', s: 0.7, word: '🖋️ The ink pulls you in! Water and Slime creatures slip out of it.', ...o }); }
+  grips(type) { return type === 'water' || type === 'slime'; }
+  drift(dx, dz, t, type) { const d = Math.hypot(dx, dz); if (this.grips(type) || d < 0.5) return null; const k = this.s * Math.min(1, d / 3) / d; return { x: -dx * k, z: -dz * k }; }
+  shows(dx, dz) { const d = Math.hypot(dx, dz) || 1, k = this.s * Math.min(1, d / 3) / d; return { x: -dx * k, z: -dz * k, on: 1 }; }
+}
+
+export const GROUND = { ice: new Ice(), dark: new Dark(), high: new High(), turning: new Turning(), gusts: new Gusts(), inkpull: new InkPull() };

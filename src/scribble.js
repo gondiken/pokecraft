@@ -178,6 +178,7 @@ export function createScribble(game) {
   scene?.add(group);
   let parts = null; // everything drawn for one patch
   let skids = null; // Slippy Lake's skid marks (skidmarks.js), made at the first slide
+  let drifts = null; // 2026-12-13: a moving ground's arrows in the ring (groundrules.js drift: Toytown's turning floor, the gusts, the ink)
   let t = 0, phaseT = 0, boilT = 0, boil = 0, backT = 0, firstFight = true;
   const yourModels = new Map(); // squad index -> model (built on first use)
   let you = null, avatar = null, cube = null, ui = null;
@@ -838,6 +839,31 @@ body.scribbling #hotbar, body.scribbling #cubes, body.scribbling #party-mini, bo
     F.input.mz = -Math.cos(y) * f - Math.sin(y) * s;
     F.aimDir = null;
   }
+  // ---- a ground that moves you (groundrules.js `shows`): white chevrons on the ring's floor pointing where it pushes (faint = a gust coming)
+  const DRIFT_RINGS = [2.5, 5, 7.5], DRIFT_N = 10;
+  function drawDrift(F) {
+    const rule = F && S.phase === 'fight' ? F.g.rule?.(F.C.x, F.C.z, F.you.y) : null;
+    if (!rule?.shows) { if (drifts) drifts.visible = false; return; }
+    if (!drifts) {
+      const tri = new THREE.ConeGeometry(0.32, 0.7, 3); tri.rotateX(Math.PI / 2); tri.scale(1, 0.12, 1);
+      drifts = new THREE.InstancedMesh(tri, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }), DRIFT_RINGS.length * DRIFT_N);
+      drifts.frustumCulled = false; drifts.name = 'scribble-drift'; group.add(drifts);
+    }
+    const d = new THREE.Object3D(), y = F.C.y ?? F.you.y;
+    let n = 0, on = 0;
+    DRIFT_RINGS.forEach((r, k) => { for (let i = 0; i < DRIFT_N; i++) {
+      const a = (i + k * 0.5) / DRIFT_N * Math.PI * 2, dx = Math.cos(a) * r, dz = Math.sin(a) * r, v = rule.shows(dx, dz, F.clock);
+      if (!v || Math.hypot(v.x, v.z) < 0.05) continue;
+      on = Math.max(on, v.on ?? 1);
+      const slide = ((F.clock * 0.8 + i * 0.13) % 1) * 0.6;
+      const len = Math.hypot(v.x, v.z), ux = v.x / len, uz = v.z / len;
+      d.position.set(F.C.x + dx + ux * slide, y + 0.08, F.C.z + dz + uz * slide); d.rotation.set(0, Math.atan2(ux, uz), 0); d.updateMatrix();
+      drifts.setMatrixAt(n++, d.matrix);
+    } });
+    drifts.count = n; drifts.instanceMatrix.needsUpdate = true;
+    drifts.material.opacity = 0.65 * on; drifts.visible = n > 0;
+    if (rule.word && !game.toldOnce?.has('twist:' + rule.id)) { game.toldOnce?.add('twist:' + rule.id); game.ui?.toast?.(rule.word); }
+  }
   // ---- drawing the creatures each frame
   function drawModels(dt) {
     const F = S.fight;
@@ -846,6 +872,7 @@ body.scribbling #hotbar, body.scribbling #cubes, body.scribbling #party-mini, bo
       for (const f of [F.you, ...F.foes]) if (f.alive && f.skid) skids.track(f, f.x, f.y, f.z, f.vel.x, f.vel.z, dt);
     }
     skids?.update(dt);
+    drawDrift(F);
     if (parts) parts.monsters.forEach((m, i) => {
       m.t += dt;
       const f = F?.foes[i];

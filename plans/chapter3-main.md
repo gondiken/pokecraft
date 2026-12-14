@@ -451,3 +451,41 @@ Changed (Dig and Climb untouched):
 - **What comes after the summit:** the knot 27 (Stompasaur) waits up there, but only once the castle's six other patches (21-26) are
   free. Before that the summit was simply empty. Now reaching it says so: "The castle's big knot sleeps up here. Free the castle's other
   scribble patches first (n left)!".
+
+## 10. Overnight 2026-12-13/14: Doodle Downs, ending friends, fight twists
+
+Alper: "In some parts of wobbleland I still see lots of empty land, with the words: doodle downs is still being drawn."
+
+### What was built
+
+- **Doodle Downs is drawn** (`src/doodledowns.js`, `src/downsrun.js`, `src/downslive.js`). Its north-west corner is **the Ink Dam**,
+  the fourth mixed journey, with the four abilities no journey used yet: the **Ink Pond** (Freeze: ink puffs you back, freeze it and
+  run from isle to isle right after an ink wave), the **Blot Stream** (Swim: up a strong current, bay to bay while ink blots go by),
+  **Thorn Canyon** (Burn: four bramble plugs; the wind turns round the compass, burn only while it blows away from you, else the fire
+  blows back) and the **Roller Crack** (Squeeze: a one-high crack, ink rollers roll down it, two nooks beside it are safe). Patches
+  38-40 in its yards, the knot 41 (a Graphitan Grumble) at the Scribble's inkwell, three open patches 42-44 on the downs with giant
+  pencils, paper balls and ink puddles. The adventure's 13th step (the Big Knot is now 14th), a "Where to go" row, the guide arrow.
+- **Ending friends** (`src/knotfriends.js`): freeing Toytown's knot frees **Tickatin**, Windy Heights' knot **Kiteling**, the Ink
+  Dam's knot **Nibling**. Each says a few lines and waits at Inkpot Camp (none joins your team).
+- **Fight twists** (`src/groundrules.js` `drift`, `scribblefight.js`, drawn as white arrows round the ring by `scribble.js`):
+  Windy Heights' rings have **gusts** (they blow your creature; Rock, Metal and Ground creatures stand firm; arrows show the next gust
+  first), the Big Knot's rings an **ink pull** toward the middle (Water and Slime creatures slip out). A monster winding up never drifts.
+
+### Bot tables
+
+Ink Dam (`tests/downsbots.mjs`, 6 runs at 60 and 20 fps, Normal; Easy and Hard pass too): skilled and a kid 0.35 s late win every step
+(freeze about 14 s, swim 10 s, burn 39 s, squeeze 9 s); walking straight, the wrong creature, fliers, swimmers in ink, mashing
+Burn!, burning in any wind and walking straight through the crack never do. Fights (`tests/wobblebots.mjs`, 3 games): patches 33-37
+skilled 6/6, mashing at most 6/24.
+
+### Not built / changed my mind
+
+- **Toytown's turning floor** (`Turning` is in groundrules.js but not used): at every strength tried (everyone, only you, only the
+  monsters) the skilled bots lost 1-2 fights in 6 on patches 28-30. Toytown's fights stay as they were.
+
+### GUESSES for Alper
+
+- Every number of the four Ink Dam steps (wave timing, blot gaps, wind order and times, roller speed and gaps).
+- Who the ending friends are, where they stand at the Camp and their words.
+- The Ink Dam's knot is NOT needed to open the Big Knot's Thorn Gate (that still needs knots 27, 32, 35).
+- The twists' strengths (gusts 2.6 b/s, ink pull 0.7 b/s) and who stands firm.

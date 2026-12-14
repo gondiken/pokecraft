@@ -539,6 +539,14 @@ export class ScribbleFight {
       if (f.grumble) f.openT = Math.max(0, f.openT - dt);
       f.c.atkUp = f.buffT > 0 ? FIGHT.powerUp.atk : 1; f.c.defUp = f.guardT > 0 ? FIGHT.tough.def : 1;
     }
+    // 2026-12-13: a ground that moves fighters by itself (groundrules.js drift: Toytown's turning floor, Windy Heights' gusts, the Big
+    // Knot's ink); nowhere else it is null, so every other fight is exactly as before
+    for (const f of [you, ...this.foes]) {
+      if (f.alive === false) continue;
+      if (f !== you && (f.tell || f.charging || this.g.rule?.(f.x, f.z, f.y)?.foes === false)) continue; // a monster winding up stands where its warning says
+      const dv = this.g.rule?.(f.x, f.z, f.y)?.drift?.(f.x - this.C.x, f.z - this.C.z, this.clock, f.type);
+      if (dv) { this.move(f, dv.x * dt, dv.z * dt); this.fence(f); }
+    }
     if (this.charge.slot > 0) { this.charge.t += dt; if (this.charge.t >= LIVE.charge) this.release(this.charge.slot); }
     // you
     if (this.healing) { // sitting down to heal: it cannot move; done = healed

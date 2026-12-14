@@ -24,6 +24,8 @@ export const THINGS = {
   ground: { needs: 'dig', how: 'aim', word: 'Dig!', why: '' },
   falls: { needs: 'freeze', how: 'aim', word: 'Freeze!', why: 'A waterfall! Only ice could stop it.' },
   inkflow: { needs: 'never', how: 'aim', word: '', why: 'Ink rapids! Ink never freezes, and they are too strong to swim up.' }, // owner 2026-12-07: the Ink Marsh's door (inkmarsh.js RAPIDS); no creature has `never`
+  inkpond: { needs: 'freeze', how: 'aim', word: 'Freeze!', why: 'Ink! Only an icy creature can freeze it.' },     // 2026-12-13: the Ink Dam's pond (doodledowns.js; downsrun.js freezes it)
+  inkstream: { needs: 'never', how: 'aim', word: '', why: 'Running ink! It never freezes.' },                     // the Ink Dam's Blot Stream (no creature has `never`)
   crack: { needs: 'squeeze', how: 'walk', why: 'Too narrow! Only a squishy creature fits in a crack.' },                  // slipthrough.js
   faded: { needs: 'pass', how: 'walk', why: 'A faded pencil wall! Only a ghostly creature can pass through it.' },
   wilted: { needs: 'heal', how: 'aim', word: 'Heal!', why: 'A wilted flower! Only a healer can bring it back.' },        // growheal.js (Heal only since owner 2026-12-05: Grow's `seam` / `seed` are gone)

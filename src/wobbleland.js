@@ -21,6 +21,7 @@ import { landAt, pageHeight, pageLand, PAGE_W, WOOD_PINES } from './pagelands.js
 import { TOY_PATCHES, toytownLand, toytownRoute, YARDS as TOY_YARDS } from './toytown.js'; // 2026-12-11: Clockwork Toytown, the second mixed journey
 import { WINDY_PATCHES, windyLand, windyRoute, ISLES as WINDY_ISLES, WTOP } from './windyheights.js';
 import { KNOT_PATCHES, bigKnotLand, knotRoute, YARDS as KNOT_YARDS2, inKnot } from './bigknot.js'; // 2026-12-12: the Big Knot, the last journey // 2026-12-11: Windy Heights, the third, over Toytown
+import { DOWNS_PATCHES, inDam, downsHeight, downsLand, downsFlow, downsPush, downsSpot, downsRoute, inJourney as inDownsJourney } from './doodledowns.js'; // overnight 2026-12-13/14: Doodle Downs' Ink Dam, the fourth mixed journey
 import { HILL_PATCHES, HILLS, inHills, hillsHeight, hillsLand, hillsFlow, hillsLift, hillsRoute, hillsSpot } from './bumpyhills.js'; // A2 overnight 2026-12-05: Bumpy Hills, the first mixed journey
 import { kit, buildWayBack } from './picturelands.js';
 import { GROUND } from './groundrules.js'; // Slippy Lake: the ice's rule (the player and the fight both ask world.groundAt)
@@ -52,7 +53,7 @@ export const REGIONS = {
   // there), no patches; the main game is round it. Overnight 2026-12-05 (A1): ONE compact Practice Book on the south strip of the new
   // land (practicebook.js BOOK); its old place (the first page's north band and middle) is Doodle Downs, plain grey main-game hills.
   lab: { name: 'Practice Book', biome: 'wobbleLab', practice: true },
-  downs: { name: 'Doodle Downs', biome: 'wobbleDowns', soon: true }, // (the old Practice Pages' land: wobbly grey hills, no patches yet; Smudge Shore could go on its north band)
+  downs: { name: 'Doodle Downs', biome: 'wobbleDowns', journey: true }, // (the old Practice Pages' land; overnight 2026-12-13/14 (Alper: "still being drawn"): drawn: the Ink Dam journey in its north-west corner, open patches and doodles on the rest (doodledowns.js))
   blank: { name: 'Blank Page', biome: 'wobbleBlank', soon: true }, // (none left since 2026-12-07)
   toytown: { name: 'Clockwork Toytown', biome: 'wobbleToytown', journey: true },
   windy: { name: 'Windy Heights', biome: 'wobbleToytown', journey: true, sky: true }, // 2026-12-11: the cotton isles over Toytown (windyheights.js; regionAt never answers it: the isles are over Toytown's ground) // 2026-12-11: built (toytown.js; owner 2026-12-07: drawn, its gate shut until then)
@@ -70,7 +71,12 @@ export const inLab = (x, z) => regionAt(x, z) === 'lab';
 export const OLD_PLACE_SKY = { x0: 151, x1: 179, z0: 89, z1: 95, y0: 28 };
 export const inOldPlaces = (x, y, z) => regionAt(x, z) === 'downs' || (x >= OLD_PLACE_SKY.x0 && x <= OLD_PLACE_SKY.x1 && z >= OLD_PLACE_SKY.z0 && z <= OLD_PLACE_SKY.z1 && y >= OLD_PLACE_SKY.y0);
 export const KNOT = { x: 112, z: 62 };                          // the Big Knot (the end of the chapter) in the middle of the closed page
-export const RING = 10;                                         // the fight's ring (scribblefight.js FIGHT.R): patches are checked with it
+export const RING = 10;
+// 2026-12-13: the journeys' fight twists (groundrules.js): inside a patch's ring in Clockwork Toytown the floor turns, on Windy Heights
+// gusts blow, in the Big Knot the ink pulls (height-aware for the isles' rings)
+// (Toytown's turning floor, groundrules.js `Turning`, is not used: with it the skilled bots lost 1-2 fights in 6 at every strength tried)
+const TWISTS = [[WINDY_PATCHES, 'gusts'], [KNOT_PATCHES, 'inkpull']].flatMap(([list, id]) => list.map(q => ({ q, rule: GROUND[id] })));
+export const twistAt = p => { if (!p) return null; for (const { q, rule } of TWISTS) if (Math.hypot(p.x - q.x - 0.5, p.z - q.z - 0.5) < RING + 0.5 && (q.y == null ? p.y < 30 : Math.abs(p.y - q.y) < 8)) return rule; return null; };                                         // the fight's ring (scribblefight.js FIGHT.R): patches are checked with it
 // The patches (append-only ids: a cleared patch saves `pw:wobble:patch<id>`). size: smudge 3 monsters (2 were always mashable, tests/wobblebots.mjs), tangle 3-4, knot 4 + a Grumble.
 // `wet`: a puddle inside the ring (the water twist: everyone swims slowly, Water creatures at full speed). `pot`: the paint pot's colour
 // a cleared patch leaves (A3: paint-pot hops, wobblelive.js).
@@ -110,6 +116,7 @@ export const PATCHES = [
   ...HILL_PATCHES, // A2: Bumpy Hills (ids 21-27, bumpyhills.js): one outside, two in each valley, one on the plateau, the knot on the summit
   ...TOY_PATCHES, // 2026-12-11: Clockwork Toytown (ids 28-32, toytown.js): two in the Gate Yard, one in the Toy Square, one in the Gear Yard, the knot in the Clock Square
   ...KNOT_PATCHES, // 2026-12-12: the Big Knot (ids 36-37, bigknot.js): one in the Thorn Yard, the last knot in the Nest (open only once the Thorn Gate is: `after`)
+  ...DOWNS_PATCHES, // overnight 2026-12-13/14: Doodle Downs (ids 38-44, doodledowns.js): one in each of the Ink Dam's Gate, Mill and Thorn Yards, three on the open downs, the knot in the Inkwell Yard
   ...WINDY_PATCHES, // 2026-12-11: Windy Heights (ids 33-35, windyheights.js): on the Kite Isle, the Vane Isle, the knot on the Knot Isle (each with its own `y`, up on the isles)
 ];
 export const CAMP_POT = { x: 120, z: 207, colour: 0xff8a1c };    // A3: the Camp's own paint pot (a hop back home)
@@ -118,7 +125,7 @@ export const patchKey = id => `pw:wobble:patch${id}`;
 // Owner 2026-11-11: they stay near their own patch ('near:patch<id>'), and some live up on the floating hills ('near:float').
 // (Patch 11, the lake's knot, sits at the lake's far north end: you meet the tangles on the way.)
 // One table per region (realms.js spawns by the region's biome): the lake's creatures also live on its islands ('near:isle').
-const HOMES = { lake: 'isle', cave: 'skylight', hills: 'hills', toytown: 'toytown', windy: 'windy', knot: 'knot' }; // where a region's freed creatures also live (wobbleSpot)
+const HOMES = { downs: 'downs', lake: 'isle', cave: 'skylight', hills: 'hills', toytown: 'toytown', windy: 'windy', knot: 'knot' }; // where a region's freed creatures also live (wobbleSpot)
 export const freedSpawns = region => PATCHES.filter(p => p.region === region).flatMap(p => [...p.species, ...(p.grumble ? [p.grumble] : [])].flatMap(sp => [
   [sp, p.grumble === sp ? 0.25 : 1, `near:patch${p.id}`, `wobble:${p.id}`],
   [sp, p.grumble === sp ? 0.15 : 0.5, `near:${HOMES[region] ?? 'float'}`, `wobble:${p.id}`],
@@ -279,6 +286,7 @@ const smooth = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a
 // The ground's height at (x, z) (pure: the checks and the look use it too). Patch rings are flat (a gentle edge outside them), the Camp is flat.
 export function heightAt(x, z) {
   if (inHills(x, z)) return hillsHeight(x, z); // A2: Bumpy Hills (Scribble Castle)
+  if (inDam(x, z)) return downsHeight(x, z); // overnight 2026-12-13/14: Doodle Downs' Ink Dam (flat: its hill is blocks)
   const ph = pageHeight(x, z); if (ph != null) return ph; // owner 2026-12-07: Toytown, the Big Knot, the woods, the ridge (pagelands.js)
   if (isNewLand(x, z)) return BASE; // the Practice Book is flat grass
   if (inLakeBox(x, z)) return lakeHeight(x, z);
@@ -408,6 +416,7 @@ export function wobbleLand(world) {
   }
   practiceFence(world, put);
   pageLand(world, put); // owner 2026-12-07: Toytown's wall and towers, the frozen tops of the closed cliffs, the Big Knot's ink (pagelands.js)
+  downsLand(world, put, heightAt); // overnight 2026-12-13/14: Doodle Downs' Ink Dam and doodles (rewrites the dam's box; world.downs, its need places)
   hillsLand(world, put); // A2: Bumpy Hills (rewrites its own box: the massif, its ice, the four steps' blocks; world.hills, its need places)
   // where the Scribble is: the patches (scribble.js draws them; their keys say which are cleared), the regions, the wall
   world.wobble = { patches: PATCHES.map(p => ({ ...p, y: p.y ?? heightAt(p.x, p.z) + 1 })), camp: { ...CAMP, y: BASE + 1 }, regions: REGIONS, knot: KNOT };
@@ -416,8 +425,8 @@ export function wobbleLand(world) {
   world.people ??= []; // the Wizard at the Camp (step 6): his words follow your progress (WIZARD_LINES; scribble.js says them on a win)
   world.people.push({ name: 'The Wizard', title: 'The Wizard · Inkpot Camp', colors: { skin: 0xf2c9a0, hair: 0xf4f0ea, shirt: 0x6a3ab8, pants: 0x4a2a90 }, look: 'wizard',
     line: "The Scribble is in my very first drawing. Let's colour it back in! Grey means the Scribble.", pos: [WIZARD_SPOT.x, BASE + 1, WIZARD_SPOT.z], heading: Math.PI });
-  world.flowAt = p => riverFlow(p) ?? lakeFlow(p) ?? caveFlow(p) ?? sluiceFlow(p) ?? rapidsFlow(world, p) ?? fallsFlow(world, p) ?? rapidsPush(p) ?? hillsFlow(p); // (step D: the Sluice Gate's bubble jets; Freeze's rapids and falls)
-  world.pushAt = p => rapidsFlow(world, p) ?? rapidsPush(p) ?? world.trials?.windy?.wind(p) ?? world.trials?.knot?.wind(p) ?? null; // (2026-12-11: Windy Heights' ribbon of wind: windyrun.js) // (owner 2026-12-07: the Ink Marsh's rapids, its only door: inkmarsh.js RAPIDS)
+  world.flowAt = p => riverFlow(p) ?? lakeFlow(p) ?? caveFlow(p) ?? sluiceFlow(p) ?? rapidsFlow(world, p) ?? fallsFlow(world, p) ?? rapidsPush(p) ?? hillsFlow(p) ?? downsFlow(world, p); // (step D: the Sluice Gate's bubble jets; Freeze's rapids and falls)
+  world.pushAt = p => rapidsFlow(world, p) ?? rapidsPush(p) ?? downsPush(world, p) ?? world.trials?.windy?.wind(p) ?? world.trials?.knot?.wind(p) ?? null; // (2026-12-11: Windy Heights' ribbon of wind: windyrun.js) // (owner 2026-12-07: the Ink Marsh's rapids, its only door: inkmarsh.js RAPIDS)
   world.fadedAt = (x, y, z) => fadedAt(world, x, y, z, world.slipT ?? 0); // (step D: a ghostly creature walks through these solid cells; slipthrough.js SlipRun keeps world.slipT) // (step D: the rapids' spray pushes a flier back too, and nobody grips the wet walls there)
   world.dragAt = p => sluiceDrag(p);
   world.stickyAt = p => (world.marsh?.clean ? null : inkSticky(p)); // (owner 2026-12-05, inkmarsh.js: the Ink Marsh's sticky ink caps everyone's speed; player.js reads it)
@@ -425,7 +434,7 @@ export function wobbleLand(world) {
   // (step D, Zap: a running fan's wind carries you up; player.js reads world.liftAt)
   world.flyCeiling = FLY_CEILING; // owner 2026-11-14: wings go up to the cloud layer, the same height everywhere (player.js fly; never 6 over whatever is under you here) // step D: the Sluice Gate's kelp slows a swimmer (player.js; undefined in every other world)
   world.skyDim = (x, y, z) => (y < CAVE.roof && inCave(x, z) ? CAVE.dim : 1); // Glowcap Caves: no daylight inside (world.skyAt: the blocks' baked light; main.js: underground) // the floating river's current, the lake's chutes and leads (player.js)
-  world.groundAt = p => iceUnder(world, p) ?? darkIn(p) ?? (p && inHills(Math.floor(p.x), Math.floor(p.z)) ? GROUND.high : null); // Slippy Lake: on ice you slide; Glowcap Caves: inside it is dark (groundrules.js; the player and the fight ask it)
+  world.groundAt = p => iceUnder(world, p) ?? darkIn(p) ?? twistAt(p) ?? (p && inHills(Math.floor(p.x), Math.floor(p.z)) ? GROUND.high : null); // Slippy Lake: on ice you slide; Glowcap Caves: inside it is dark (groundrules.js; the player and the fight ask it)
   world.spawnSpot = (arg, near) => wobbleSpot(world, arg, near); // creatures.js: where 'near:<arg>' creatures appear
   world.parts.push({ id: 'wobble', live: 'wobble' }); // wobblelive.js: the paint-pot hops (A3)
   world.realmBiome = (x, z) => REGIONS[regionAt(x, z)].biome;
@@ -614,6 +623,7 @@ export function wobbleSpot(world, arg, near) {
     return world.get(x, LAKE.y + 2, z) === B.AIR && world.get(x, LAKE.y + 1, z) === B.SNOW ? { x, y: LAKE.y + 2, z } : null;
   }
   if (arg === 'hills') return hillsSpot(world, near); // A2: Bumpy Hills' plateau
+  if (arg === 'downs') return downsSpot(world, near); // Doodle Downs' Ink Dam: its Mill and Thorn Yards
   if (arg === 'toytown') { // 2026-12-11: Clockwork Toytown's Clock Square
     const b = TOY_YARDS.square, x = Math.floor(b.x0 + 1 + rnd() * (b.x1 - b.x0 - 1)), z = Math.floor(b.z0 + 1 + rnd() * (b.z1 - b.z0 - 1));
     return ok(x, z) && world.get(x, 11, z) === B.AIR && world.get(x, 12, z) === B.AIR ? { x, y: 11, z } : null;
@@ -725,6 +735,7 @@ export function wobbleAim(world, p, game) {
   }
   if (q?.region === 'knot') { const r = knotRoute(p, q, pp => hillsRoute(pp, HILL_PATCHES[0], !!world.marsh?.clean)), v = r.here || inKnot(p) ? r : aroundLab(p, r.x, r.z, world); return { x: v.x, z: v.z, text: (a, m) => `${r.label} ${a} ${m}m` }; } // 2026-12-12: the Big Knot's way: down to the castle's foot, the Thorn Gate, over the pit, through the tunnel, up
   if (q?.region === 'windy') { const r = windyRoute(p, q), v = r.up ? r : aroundLab(p, r.x, r.z, world); return { x: v.x, z: v.z, text: (a, m) => `${r.label} ${a} ${m}m` }; } // 2026-12-11: Windy Heights' way: through Toytown, up the crag, over the isles
+  if (q?.region === 'downs' && inDownsJourney(q)) { const r = downsRoute(p, q), v = aroundLab(p, r.x, r.z, world); return { x: v.x, z: v.z, text: (a, m) => `${r.label} ${a} ${m}m` }; } // overnight 2026-12-13/14: the Ink Dam's way goes through its steps
   if (q?.region === 'toytown') { const r = toytownRoute(p, q), v = aroundLab(p, r.x, r.z, world); return { x: v.x, z: v.z, text: (a, m) => `${r.label} ${a} ${m}m` }; } // 2026-12-11: Toytown's way goes through its steps
   if (q?.region === 'hills') { const r = hillsRoute(p, q, !!world.marsh?.clean), v = aroundLab(p, r.x, r.z, world); return { x: v.x, z: v.z, text: (a, m) => `${r.label ?? `✏️ ${word}`} ${a} ${m}m` }; } // A2: Bumpy Hills' way goes through its steps
   if (q) { const v = aroundLab(p, q.x + 0.5, q.z + 0.5, world); return { x: v.x, z: v.z, text: (a, m) => `✏️ ${word} ${a} ${m}m` }; }
@@ -742,9 +753,9 @@ export function paperDoor(world) {
   return { cells, stand: [wz.x + 0.5, y0, z + 2.5, Math.PI] };
 }
 // The Wizard's words after a patch is cleared (n = patches cleared in the region, of = how many it has).
-const NEXT_WORDS = { meadow: 'Next: Slippy Lake, west of the meadow!', lake: 'Next: Glowcap Caves, east of the meadow.', cave: 'Next: Scribble Castle, south-east of the caves!', hills: 'Next: Clockwork Toytown! Its gate is in the wall north of Doodle Downs.', toytown: 'Next: Windy Heights! Climb the crag in the Clock Square.', windy: 'Next: the Big Knot! The Thorn Gate is in the castle\'s foot.', knot: 'The Scribble is free of its knot!' }; // (A2: Bumpy Hills)
-const KNOT_WORDS = { meadow: 'Be careful: something grumbles in there!', lake: 'Be careful: something big and icy waits in there!', cave: 'Be careful: something big hides in the dark there!', hills: 'Be careful: something big stomps on the summit!', toytown: 'Be careful: something big ticks in the Clock Square!', windy: 'Be careful: something huge floats on the Knot Isle!' , knot: 'Be careful: the Scribble itself waits in its Nest!' };
-const FIRST_WORDS = { lake: '🧙 You did it! Ice is slippy, but you kept your feet!', cave: '🧙 You did it! Even in the dark, you found the way!', hills: '🧙 You did it! Up and up, one creature after another!', toytown: '🧙 You did it! Every toy is a little brighter!', windy: '🧙 You did it! You rode the wind!' , knot: '🧙 You did it! Even the Scribble\'s own thorns let go!' };
+const NEXT_WORDS = { meadow: 'Next: Slippy Lake, west of the meadow!', lake: 'Next: Glowcap Caves, east of the meadow.', cave: 'Next: Scribble Castle, south-east of the caves!', hills: 'Next: Clockwork Toytown! Its gate is in the wall north of Doodle Downs.', toytown: 'Next: Windy Heights! Climb the crag in the Clock Square.', windy: 'Next: the Ink Dam! Its gate is in Doodle Downs, north of the meadow.', downs: 'Next: the Big Knot! The Thorn Gate is in the castle\'s foot.', knot: 'The Scribble is free of its knot!' }; // (A2: Bumpy Hills)
+const KNOT_WORDS = { meadow: 'Be careful: something grumbles in there!', lake: 'Be careful: something big and icy waits in there!', cave: 'Be careful: something big hides in the dark there!', hills: 'Be careful: something big stomps on the summit!', toytown: 'Be careful: something big ticks in the Clock Square!', downs: 'Be careful: something big and inky waits by the inkwell!', windy: 'Be careful: something huge floats on the Knot Isle!' , knot: 'Be careful: the Scribble itself waits in its Nest!' };
+const FIRST_WORDS = { lake: '🧙 You did it! Ice is slippy, but you kept your feet!', cave: '🧙 You did it! Even in the dark, you found the way!', hills: '🧙 You did it! Up and up, one creature after another!', toytown: '🧙 You did it! Every toy is a little brighter!', downs: '🧙 You did it! The ink is running clearer already!', windy: '🧙 You did it! You rode the wind!' , knot: '🧙 You did it! Even the Scribble\'s own thorns let go!' };
 export function wizardLine(n, of, region = 'meadow') {
   const name = REGIONS[region]?.name ?? 'Puddle Meadow';
   if (n >= of) return `🧙 ${name} is bright again! ${NEXT_WORDS[region] ?? ''}`.trim();
