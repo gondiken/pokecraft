@@ -539,7 +539,7 @@ body.scribbling #hotbar, body.scribbling #cubes, body.scribbling #party-mini, bo
     let m = yourModels.get(i);
     if (!m) {
       const c = S.fight.squad[i].c;
-      m = buildModel(c.species, c.paint);
+      m = buildModel(c.species, c.paint, c);
       m.userData.h = sized(m, 1.5);
       yourModels.set(i, m);
     }

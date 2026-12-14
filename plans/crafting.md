@@ -1,4 +1,4 @@
-# Crafting: the Wizard's Workshop (plan v3, 2026-12-11; first part built)
+# Crafting: the Wizard's Workshop (plan v3, 2026-12-11; first part built; second batch built 2026-12-13)
 
 ## 0. Decided and built (v3, 2026-12-11 night)
 
@@ -40,6 +40,57 @@ Builds on: `STORY.md` chapter 3 ("**His workshop:** he teaches you to make thing
 (simple crafting; the owner's **Mixing** idea of 2026-10-28), the backlog ("gold -> Capture Cubes", "bouncy blocks you place") and
 `plans/chapter3-world.md` section 9 (the workshop at Inkpot Camp, paint drops from cleared patches, `wizardtower.js` `mixPaint`). Open
 questions are marked **(Q n)** and listed in section 11.
+
+## 0b. The second batch (owner 2026-12-13, built overnight)
+
+Alper picked recipes 1, 2, 3, 5 and 6 from the options list, and reshaped 7 (treats). He said no to 4 (fireworks). Everything is a
+look only, so the rule in section 1 still holds: nothing made here helps you past a challenge.
+
+**1. Cube finishes.** A design can have a finish: Glitter (1 🪙), Glow (🟡 🔵), Gold (2 🪙, gold band and rim) or Rainbow (🔴 🟡 🔵).
+It is part of the design (`finish`, ids append-only). A design without one keeps its old fields and key, so old cubes stay the same.
+A creature caught in one of your cubes now pops out of it in a burst of the cube's colours (`cubelook.js makeBurst`). A finished cube
+gives a bigger burst in its finish's colours.
+
+**3. More home blocks.** 33 more blocks, all existing Picture World ids (no ids are left): Giant House (cookie, wallpaper, cupboard),
+Pirate Seas (ship planks, deck, palm log and leaves, shell sand), Race Track (chequer, tyre wall), Ball Stadium (court floor, seat,
+pitch grass), Portal House (swirl stone, paint, cloud, glow puff), Funfair (candy stripe, fair lights, fair floor), Surprise Party
+(gift wrap, party floor, present, cake), Sketchbook (blank page, pencil line, rings), Sunken City (brick, mosaic, column, glow coral),
+Bubble Well (fizzy wall), Cube Planets (planet rock). Each costs 1 souvenir of its world, plus a paint drop for the colourful ones.
+The Blocks tab now groups them by world. They are only in the build list (`BUILDABLE`), not in `PLACEABLE`. Before this,
+PR #4's blocks leaked into the build missions' wool list and into the specs' "cannot be built with" checks.
+
+**2. Accessories** (`creaturelook.js`). There are 10, each made from 2 souvenirs of its world, and once made you keep it:
+Crown (Castle), Pirate hat, Party hat, Bow (Funfair), Top hat (Mirror), Sports cap (Stadium), Chef hat (Giant House),
+Propeller cap (Portal, it spins), Flower crown (Sketchbook) and Bandana (Race Track). The Dress up tab puts one on a team creature
+(`c.wear`). It sits on the head, sized to it, and nods with it. It shows everywhere the creature is drawn: battles, riding,
+being it, photos, cards, the scribble fight and statues. A trade keeps it, cleaned.
+
+**5. Statues** (`statues.js`). In the Statues tab, pick a team creature. A stone statue costs 1 🪙 and a gold one costs 3 🪙. It
+stands 3 blocks in front of you on a plinth, in your own world only. It can't go in a gym, a realm, underground or a friend's
+world, and you can have at most 24. It is a model, not blocks: you walk through it and it is never sent to friends. You can take
+a statue down in the tab.
+
+**6. Photo places.** 13 Picture World backdrops for photo mode, each made from 2 souvenirs of its world (`craft.backdrops`).
+Photo mode lists only the places you have made, plus a dim "🧪 More places" button. Each place is built from its world's own
+blocks; the Pirate Seas has a beach with palms.
+
+**7. Treats** (`treats.js`, `creatures.js treatStep`). Alper's rule: a treat brings a REGULAR creature in a different colour, and
+it still follows its own rules. How it works:
+- You make a treat in one of 8 colours (its paint) and put it down outside in your own world.
+- Every 2 s, for up to 60 s, the game makes an ordinary spawn try 3-7 blocks from the bowl. It uses the usual table of that place
+  and its time and conditions, so only a creature that can appear there at that moment comes.
+- The creature that comes has its usual species, stats, level rules and Book entry. Only its colour is the treat's (`c.tint`).
+  It keeps that colour when you catch it.
+- If nobody comes, you keep the treat. The treat leaves the pouch only once it is eaten, so a reload never loses one.
+
+**Tests:** spec `workshop`, parts `recipes|finish|dress|statues|photo|treats|ipad2` (real clicks, the iPad, reloads, a real visitor
+caught). Previews of every accessory and colour are made by `tests/crafting-preview.mjs` -> `plans/crafting/preview-*.png`.
+
+**My guesses (Alper can change them):**
+- The costs.
+- Dress up and statues are only for creatures in your team, not the box.
+- Treats work only in the main world.
+- A statue has no colour (stone or gold), but it keeps its accessory.
 
 ## 1. The rule: crafting never helps you past a challenge
 

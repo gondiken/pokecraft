@@ -17,7 +17,7 @@ export default async function ({ browser, base, t }) {
     const { B, BLOCKS, TREASURE, MISSION_BLOCKS, CRAFTED_BLOCKS, PLACEABLE, isLimited } = await import('/src/blocks.js');
     const out = {
       ids: TREASURE.join(), names: TREASURE.map(id => BLOCKS[id].name).join(),
-      limited: TREASURE.every(isLimited) && PLACEABLE.filter(isLimited).join() === [...TREASURE, ...MISSION_BLOCKS, ...CRAFTED_BLOCKS].join(), // T29: the mission blocks 75-77 are limited too; crafting: the workshop's blocks
+      limited: TREASURE.every(isLimited) && PLACEABLE.filter(isLimited).join() === [...TREASURE, ...MISSION_BLOCKS].join() && CRAFTED_BLOCKS.every(isLimited), // T29: the mission blocks 75-77 are limited too; crafting: the workshop's blocks (BUILDABLE, not PLACEABLE)
       others: PLACEABLE.filter(id => !TREASURE.includes(id) && !MISSION_BLOCKS.includes(id) && !CRAFTED_BLOCKS.includes(id)).every(id => !isLimited(id)),
       ownTiles: new Set(TREASURE.map(id => BLOCKS[id].side)).size === 3 && TREASURE.every(id => ![B.GOLD_ORE, B.CRYSTAL].some(o => BLOCKS[o].side === BLOCKS[id].side)),
       seeds: {},

@@ -15,7 +15,7 @@ import { lookOf } from './guardiankit.js'; // owner 2026-11-09: a guardian's att
 import { RUSH } from './movekinds.js';
 import { exitFor } from './battleexit.js'; // owner 2026-11-07: Run or Give up, one object per battle
 import { battleLevel } from './difficulty.js'; // owner 2026-11-08: Easy / Normal / Hard (duels and co-op always Normal)
-import { makeCubeMesh, disposeCube } from './cubelook.js'; // owner 2026-12-11: your own Capture Cubes (a look only)
+import { makeCubeMesh, disposeCube, makeBurst } from './cubelook.js'; // owner 2026-12-11: your own Capture Cubes (a look only)
 import { cubeToThrow, cleanLook } from './craftcore.js';
 import { teamMax } from './teamsize.js'; // owner 2026-12-05: three in Wobbleland
 
@@ -336,7 +336,7 @@ export class Battle {
     const right = new THREE.Vector3(-dir.z, 0, dir.x);
     const pos = p.clone().addScaledVector(dir, Math.min(2.6, gap * 0.45)).addScaledVector(right, 1.5 * (this.coop ? this.coopSign() : 1));
     pos.y = this.groundBelow(pos.x, pos.z, p.y + 1);
-    const model = buildModel(this.ally.species, this.ally.paint); sketchModel(model); // T45
+    const model = buildModel(this.ally.species, this.ally.paint, this.ally); sketchModel(model); // T45
     model.position.copy(pos);
     model.rotation.y = Math.atan2(w.x - pos.x, w.z - pos.z);
     this.showsCreature(model, this.ally);
@@ -347,6 +347,9 @@ export class Battle {
     if (own) {
       const cube = makeCubeMesh(own, g.workshop?.guardianImg?.());
       cube.position.copy(pos).add(new THREE.Vector3(0, 0.25, 0)); cube.scale.setScalar(1.6); g.scene.add(cube);
+      const burst = makeBurst(own); // owner 2026-12-13: it pops out in a burst of the cube's colours
+      burst.obj.position.copy(pos).add(new THREE.Vector3(0, 0.6, 0)); g.scene.add(burst.obj);
+      tween(own.finish ? 900 : 650, t => { burst.step(t); if (t >= 1) { g.scene.remove(burst.obj); disposeCube(burst.obj); } });
       return tween(380, t => { model.scale.setScalar(easeOut(t)); cube.scale.setScalar(1.6 * (1 + t * 0.6)); cube.rotation.y = t * 4; cube.position.y = pos.y + 0.25 + t * 0.6; if (t >= 1) { g.scene.remove(cube); disposeCube(cube); } });
     }
     return tween(300, t => model.scale.setScalar(easeOut(t)));
@@ -372,7 +375,7 @@ export class Battle {
     const right = new THREE.Vector3(-dir.z, 0, dir.x);
     const pos = a.clone().addScaledVector(dir, Math.min(2.6, gap * 0.45)).addScaledVector(right, -1.5 * this.coopSign());
     pos.y = this.groundBelow(pos.x, pos.z, a.y + 1);
-    const model = buildModel(this.friend.species, this.friend.paint); sketchModel(model); // T45
+    const model = buildModel(this.friend.species, this.friend.paint, this.friend); sketchModel(model); // T45
     model.position.copy(pos);
     model.rotation.y = Math.atan2(w.x - pos.x, w.z - pos.z);
     this.showsCreature(model, this.friend);
@@ -422,7 +425,7 @@ export class Battle {
     dir.normalize();
     const pos = npc.pos.clone().addScaledVector(dir, Math.min(2.2, dist * 0.4));
     pos.y = this.groundBelow(pos.x, pos.z, npc.pos.y + 0.5);
-    const model = buildModel(this.foe.species, this.foe.paint); sketchModel(model); // T45
+    const model = buildModel(this.foe.species, this.foe.paint, this.foe); sketchModel(model); // T45
     model.position.copy(pos);
     model.rotation.y = Math.atan2(p.x - pos.x, p.z - pos.z);
     model.scale.setScalar(0.01);
@@ -444,7 +447,7 @@ export class Battle {
     const at = this.foePos;
     this.modMap.delete(this.foe);
     const mid = g.player.pos.clone().add(this.duel.avatar.pos).multiplyScalar(0.5);
-    const model = buildModel(this.foe.species, this.foe.paint); sketchModel(model); // T45
+    const model = buildModel(this.foe.species, this.foe.paint, this.foe); sketchModel(model); // T45
     model.position.copy(at);
     model.rotation.y = Math.atan2(mid.x - at.x, mid.z - at.z);
     model.scale.setScalar(0.01);

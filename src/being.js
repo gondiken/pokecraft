@@ -65,7 +65,7 @@ export function createBeing(game, { scene }) {
       p.be = { ...body, slip: false };
       p.ride = null;
       bodyStep(p, game.world, body, RIDE);
-      try { model = buildModel(c.species, c.paint); sketchModel(model); fit = fitRide(model); scene.add(model); } catch { model = null; }
+      try { model = buildModel(c.species, c.paint, c); sketchModel(model); fit = fitRide(model); scene.add(model); } catch { model = null; }
       try { sound.cry(c.species, body.type); } catch { /* optional */ }
       if (say) {
         toast(`You are ${nameOf(c)}!${body.fly ? ' Hold Jump to fly.' : ''}`);

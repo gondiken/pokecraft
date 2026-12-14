@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { wildAfter } from './wildafter.js';
-import { B, BLOCKS, HOTBAR, PLACEABLE, drawAtlas, flickerFire, swirlPortal, isLimited } from './blocks.js';
+import { B, BLOCKS, HOTBAR, BUILDABLE, drawAtlas, flickerFire, swirlPortal, isLimited } from './blocks.js';
 import { World, WORLD_W, WORLD_D, MID_X, MID_Z, raycastVoxel, convertEdits } from './world.js';
 import { Player } from './player.js';
 import { CreatureManager } from './creatures.js';
@@ -44,6 +44,8 @@ import { el } from './util.js';
 import { sound } from './sound.js';
 import { createWorkshop, CRAFT_BLOCKS } from './workshop.js'; // owner 2026-12-11: crafting, the Wizard's Workshop (plans/crafting.md)
 import { loadCraft } from './craftcore.js';
+import { createTreats } from './treats.js'; // owner 2026-12-13: a treat brings a regular creature in another colour
+import { createStatues } from './statues.js'; // owner 2026-12-13: statues of your creatures in your own world
 import { FUN } from './forfun.js';
 import { Fx } from './fx.js';
 import { Weather } from './weather.js';
@@ -186,6 +188,8 @@ game.ui = new UI(game, atlas);
 game.photo = createPhoto(game, { atlas }); // owner 2026-11-29: photo mode (the pause screen's Photo button)
 game.craft = loadCraft(null);
 game.workshop = createWorkshop(game, { save: () => save(true), atlas }); // owner 2026-12-11: the Wizard's Workshop (crafting.md)
+game.treats = createTreats(game, { save: () => save(true) }); // owner 2026-12-13: crafting recipe 7
+game.statues = createStatues(game, { save: () => save(true) }); // owner 2026-12-13: crafting recipe 5
 FUN.onWon = () => { const w = PICTURE_WORLDS.find(q => q.realm === game.place); if (w) game.workshop.funWon(w.id); }; // a for-fun round: a souvenir
 game.homeUi = createHomeUi(game, { atlas, texture });
 game.missionUi = createMissionUi(game, { atlas }); // T29
@@ -350,7 +354,7 @@ function startNew(starterId) {
   game.records = {}; // owner 2026-10-30: time trials (houserun.js)
   game.studio.load(null); // wave 19
   game.eggs.load(null); // eggs
-  game.craft = loadCraft(null); // owner 2026-12-11: the workshop
+  game.treats?.reset(); game.craft = loadCraft(null); // owner 2026-12-11: the workshop
   game.cubes = 10;
   game.time = 0.05;
   game.badges = [];
@@ -398,12 +402,12 @@ function continueGame(saved) {
   game.records = saved.records ?? {}; // owner 2026-10-30: time trials (houserun.js loadRecords cleans them; old saves have none)
   game.studio.load(saved.wizard); // wave 19: old saves have none
   game.eggs.load(saved.eggs); // eggs (plans/eggs.md): old saves have none
-  game.craft = loadCraft(saved.craft); game.workshop.refreshButton(); // owner 2026-12-11: the Wizard's Workshop (old saves have none)
+  game.treats.reset(); game.craft = loadCraft(saved.craft); game.workshop.refreshButton(); // owner 2026-12-11: the Wizard's Workshop (old saves have none)
   setDifficulty(difficultyOf(saved.difficulty)); showLevel(); // owner 2026-11-08: old saves have none = Normal
   game.playerId = saved.playerId || game.playerId || randomId(); // T22: the same on every device with this save
   game.homes.load(saved.homes, game.playerId); // old saves have none
   // Saves from before the Blocks panel have no hotbar; unknown blocks fall back to the default.
-  game.hotbar = HOTBAR.map((id, i) => (BLOCKS[saved.hotbar?.[i]] && PLACEABLE.includes(saved.hotbar[i]) ? saved.hotbar[i] : id));
+  game.hotbar = HOTBAR.map((id, i) => (BLOCKS[saved.hotbar?.[i]] && BUILDABLE.includes(saved.hotbar[i]) ? saved.hotbar[i] : id));
   const p = game.player;
   if (saved.pos) p.pos.set(...saved.pos); else p.pos.copy(game.spawnPoint);
   // Buildings can move between versions; never start inside a wall.
@@ -1398,6 +1402,7 @@ function frame(now) {
     if (p.pos.y < -20) { p.pos.copy(game.spawnPoint); p.vel.set(0, 0, 0); }
     game.world.updateDirty();
     game.creatures.update(dt, p.pos, game.spawnPoint, game.night);
+    game.treats.update(); game.statues.update(); // owner 2026-12-13: crafting (a treat's visitor, statues only in your own world)
     game.npcs.update(dt, p.pos);
     game.mp.update(dt);
     game.hideSeek.update(dt); // T30

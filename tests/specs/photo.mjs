@@ -11,7 +11,8 @@
 import fs from 'node:fs';
 import { devices } from 'playwright';
 import { ROOT, openGame, seedSave, continueGame, waitFor, click, pause, openMore } from '../helpers.mjs';
-import { PHOTO, SHOTS, shotCreatures, firstShot, groupLayout, rowsFor, fitDistance, BACKDROPS, fileName } from '../../src/photoshots.js';
+import { PHOTO, SHOTS, shotCreatures, firstShot, groupLayout, rowsFor, fitDistance, BACKDROPS as ALL_BACKDROPS, fileName } from '../../src/photoshots.js';
+const BACKDROPS = ALL_BACKDROPS.filter(b => !b.craft); // (owner 2026-12-13: the Picture World places are made in the Workshop: spec workshop part photo)
 
 const OUT = `${ROOT}/tests/screenshots`;
 const ONLY = process.env.PHOTO_ONLY;

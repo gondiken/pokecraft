@@ -4,7 +4,8 @@
 // your own Capture Cubes (a look only: the catch chance is the usual one) and Picture World blocks to build with in the main world.
 //
 // Save field `craft` (cleaned by loadCraft): { pouch: { thingId: n }, lesson: bool, designs: [design + { n }], use: index | -1,
-// souvenirsGiven: bool }. A creature caught in one of your cubes keeps that cube's look as `c.cube` (cleanLook).
+// souvenirsGiven: bool, wardrobe: [accessory id], backdrops: [backdrop id], statues: [cleanStatue] } (owner 2026-12-13: finishes,
+// accessories, more home blocks, statues, photo backdrops, treats). A creature caught in one of your cubes keeps that cube's look as `c.cube` (cleanLook).
 
 /* ---- things you collect (ids append-only: they are saved) ---- */
 export const PAINT_IDS = ['paint_r', 'paint_y', 'paint_b'];
@@ -77,6 +78,15 @@ export const CUBE_COLOURS = [
 export const PATTERNS = ['Plain', 'Stripes', 'Dots', 'Checks', 'Zigzag', 'Hearts']; // append-only
 export const STICKERS = ['None', 'Heart', 'Moon', 'Bolt', 'Leaf', 'Flame', 'Drop', 'Flower', 'Paw', 'Smile', 'My guardian']; // append-only
 export const GUARDIAN_STICKER = 10;
+// Finishes (owner 2026-12-13, recipe 1): a shine over the whole cube, and its creature pops out of it in a burst of the cube's colours.
+// Append-only (a design saves the index). `cost` is added to the design's cost.
+export const FINISHES = [
+  { name: 'None', cost: {} },
+  { name: 'Glitter', cost: { gold: 1 } },
+  { name: 'Glow', cost: { paint_y: 1, paint_b: 1 } },
+  { name: 'Gold', cost: { gold: 2 } },
+  { name: 'Rainbow', cost: { paint_r: 1, paint_y: 1, paint_b: 1 } },
+];
 // A design: top half, bottom half, band (colour indices), pattern (on both halves, in the band's colour), sticker (on the button).
 export const PLAIN = Object.freeze({ top: 3, bottom: 0, band: 1, pattern: 0, sticker: 0 }); // the Wizard's own first cube: red over white
 export const CUBE_MAKE = { gold: 1, makes: 3, designs: 6 }; // 1 gold nugget + the colours' paint -> 3 cubes; up to 6 saved designs
@@ -88,14 +98,17 @@ export function cleanLook(d) {
   return {
     top: idx(d.top, CUBE_COLOURS.length, PLAIN.top), bottom: idx(d.bottom, CUBE_COLOURS.length, PLAIN.bottom), band: idx(d.band, CUBE_COLOURS.length, PLAIN.band),
     pattern: idx(d.pattern, PATTERNS.length, 0), sticker: idx(d.sticker, STICKERS.length, 0),
+    ...(idx(d.finish, FINISHES.length, 0) ? { finish: d.finish } : {}), // (no finish = no key: a look from before finishes stays the same)
   };
 }
-export const sameLook = (a, b) => !!a && !!b && ['top', 'bottom', 'band', 'pattern', 'sticker'].every(k => a[k] === b[k]);
-export const lookKey = d => (d ? `${d.top}.${d.bottom}.${d.band}.${d.pattern}.${d.sticker}` : 'plain');
+export const sameLook = (a, b) => !!a && !!b && ['top', 'bottom', 'band', 'pattern', 'sticker'].every(k => a[k] === b[k]) && (a.finish || 0) === (b.finish || 0);
+// (a finish adds `.f<n>`; a look without one keeps its old key)
+export const lookKey = d => (d ? `${d.top}.${d.bottom}.${d.band}.${d.pattern}.${d.sticker}${d.finish ? `.f${d.finish}` : ''}` : 'plain');
 // The paint a design takes: one drop of each primary in each distinct colour it uses, plus the gold.
 export function designCost(d) {
   const need = { gold: CUBE_MAKE.gold };
   for (const c of new Set([d.top, d.bottom, d.band])) for (const p of CUBE_COLOURS[c]?.cost || []) need[p] = (need[p] || 0) + 1;
+  for (const [p, n] of Object.entries(FINISHES[d.finish || 0]?.cost || {})) need[p] = (need[p] || 0) + n;
   return need;
 }
 
@@ -115,10 +128,71 @@ export const WORLD_WOOL = {
   doodle: 'doodle', atlantis: 'atlantis', castle: 'knight', bubble: 'bubble', gravity: 'gravity', mirror: 'mirror',
 };
 for (const [w, wool] of Object.entries(WORLD_WOOL)) BLOCK_RECIPES.push({ id: `wool_${w}`, wool, world: w, paint: [], n: 8 });
+// Owner 2026-12-13 (recipe 3): more home blocks, each an existing Picture World block (no new ids are left), grouped by world.
+for (const [id, block, world, paint, n] of [
+  ['cookie', 'COOKIE', 'house', ['paint_y'], 8], ['wallpaper', 'WALLPAPER', 'house', ['paint_r'], 8], ['cupboard', 'CUPBOARD', 'house', [], 8],
+  ['hull', 'HULL', 'pirate', [], 8], ['deck', 'DECK', 'pirate', [], 8], ['palmlog', 'PALM_LOG', 'pirate', [], 8], ['palmleaves', 'PALM_LEAVES', 'pirate', ['paint_y', 'paint_b'], 8], ['shellsand', 'SHELL_SAND', 'pirate', [], 8],
+  ['checker', 'CHECKER', 'race', [], 8], ['tyrewall', 'TYRE_WALL', 'race', ['paint_r'], 8],
+  ['courtfloor', 'COURT_FLOOR', 'stadium', ['paint_y'], 8], ['standseat', 'STAND_SEAT', 'stadium', ['paint_b'], 8], ['pitchlight', 'PITCH_LIGHT', 'stadium', ['paint_y'], 4],
+  ['swirlstone', 'SWIRL_STONE', 'portal', [], 8], ['swirlpaint', 'SWIRL_PAINT', 'portal', ['paint_r', 'paint_b'], 8], ['swirlcloud', 'SWIRL_CLOUD', 'portal', [], 8], ['glowpuff', 'GLOW_PUFF', 'portal', ['paint_y'], 4],
+  ['candystripe', 'CANDY_STRIPE', 'fair', ['paint_r'], 8], ['marquee', 'MARQUEE', 'fair', ['paint_y'], 4], ['fairfloor', 'FAIR_FLOOR', 'fair', [], 8],
+  ['giftwall', 'GIFT_WALL', 'doors', ['paint_r'], 8], ['partyfloor', 'PARTY_FLOOR', 'doors', [], 8], ['present', 'PRESENT', 'doors', ['paint_b'], 4], ['cake', 'CAKE', 'doors', ['paint_r', 'paint_y'], 4],
+  ['paper', 'DO_PAPER', 'doodle', [], 8], ['ink', 'DO_INK', 'doodle', [], 8], ['binding', 'DO_BINDING', 'doodle', ['paint_r'], 8],
+  ['atbrick', 'AT_BRICK', 'atlantis', [], 8], ['mosaic', 'AT_MOSAIC', 'atlantis', ['paint_b'], 8], ['column', 'AT_COLUMN', 'atlantis', [], 8], ['coral', 'AT_RIM_CORAL', 'atlantis', ['paint_r'], 8],
+  ['fizzwall', 'FIZZ_WALL', 'bubble', ['paint_b'], 8], ['planetrock', 'PLANET_ROCK', 'gravity', [], 8],
+]) BLOCK_RECIPES.push({ id, block, world, paint, n });
 export const recipeNeed = r => { const need = { [svId(r.world)]: 1 }; for (const p of r.paint) need[p] = (need[p] || 0) + 1; return need; };
 
+/* ---- creature accessories (owner 2026-12-13, recipe 2): a look only, worn on the head. Made once, yours for good (`wardrobe`). ---- */
+// Ids append-only (a creature saves `c.wear` = an id). cost: souvenirs of its world.
+export const ACCESSORIES = [
+  { id: 'crown', icon: '👑', name: 'Crown', world: 'castle', n: 2 },
+  { id: 'piratehat', icon: '🏴‍☠️', name: 'Pirate hat', world: 'pirate', n: 2 },
+  { id: 'partyhat', icon: '🥳', name: 'Party hat', world: 'doors', n: 2 },
+  { id: 'bow', icon: '🎀', name: 'Bow', world: 'fair', n: 2 },
+  { id: 'tophat', icon: '🎩', name: 'Top hat', world: 'mirror', n: 2 },
+  { id: 'cap', icon: '🧢', name: 'Sports cap', world: 'stadium', n: 2 },
+  { id: 'chefhat', icon: '👨‍🍳', name: 'Chef hat', world: 'house', n: 2 },
+  { id: 'propeller', icon: '🌀', name: 'Propeller cap', world: 'portal', n: 2 },
+  { id: 'flowers', icon: '🌼', name: 'Flower crown', world: 'doodle', n: 2 },
+  { id: 'bandana', icon: '🧣', name: 'Bandana', world: 'race', n: 2 },
+];
+export const accessoryOf = id => ACCESSORIES.find(a => a.id === id) || null;
+export const accessoryNeed = a => ({ [svId(a.world)]: a.n });
+export const cleanWear = w => (typeof w === 'string' && accessoryOf(w) ? w : null);
+
+/* ---- creature tints (owner 2026-12-13, recipe 7): a treat brings a REGULAR creature in another colour. Same species, stats,
+   Book entry, where and when it appears: only its colour. `c.tint` = a CUBE_COLOURS index from TINTS. ---- */
+export const TINTS = [3, 4, 5, 6, 7, 8, 10, 11]; // red, orange, yellow, green, blue, purple, pink, sky blue
+export const cleanTint = t => (TINTS.includes(t) ? t : null);
+export const treatId = t => `treat_${t}`;
+for (const t of TINTS) addThing(treatId(t), { icon: '🍬', name: `${CUBE_COLOURS[t].name} treat`, tint: t, hex: CUBE_COLOURS[t].hex, where: 'Make it in the Workshop.' });
+export const treatNeed = t => { const need = {}; for (const p of CUBE_COLOURS[t].cost) need[p] = (need[p] || 0) + 1; return need; };
+export const TREAT = { wait: 60, every: 2 }; // a treat put down waits up to 60 s; a visitor is tried every 2 s (the usual spawn rules)
+
+/* ---- Picture World photo backdrops (owner 2026-12-13, recipe 6): made once, yours for good (`backdrops`). ids = photoshots.js BACKDROPS ids ---- */
+export const BACKDROP_RECIPES = [
+  { id: 'castle', world: 'castle' }, { id: 'fair', world: 'fair' }, { id: 'planets', world: 'gravity' }, { id: 'mirror', world: 'mirror' },
+  { id: 'bubble', world: 'bubble' }, { id: 'pirate', world: 'pirate' }, { id: 'atlantis', world: 'atlantis' }, { id: 'party', world: 'doors' },
+  { id: 'sketch', world: 'doodle' }, { id: 'house', world: 'house' }, { id: 'race', world: 'race' }, { id: 'stadium', world: 'stadium' }, { id: 'portal', world: 'portal' },
+];
+export const backdropNeed = r => ({ [svId(r.world)]: 2 });
+
+/* ---- statues (owner 2026-12-13, recipe 5): a stone or gold statue of a creature you caught, set up in your own world ---- */
+export const STATUE = { stone: { gold: 1 }, gold: { gold: 3 }, max: 24 };
+const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+export function cleanStatue(s) {
+  if (!s || typeof s !== 'object' || typeof s.species !== 'string' || !s.species) return null;
+  const x = num(s.x), y = num(s.y), z = num(s.z);
+  if (x == null || y == null || z == null) return null;
+  return {
+    species: s.species, kind: s.kind === 'gold' ? 'gold' : 'stone', x, y, z, yaw: num(s.yaw) ?? 0,
+    paint: s.paint ?? null, tint: cleanTint(s.tint), wear: cleanWear(s.wear), name: typeof s.name === 'string' ? s.name.slice(0, 24) : '',
+  };
+}
+
 /* ---- the save ---- */
-export function newCraft() { return { pouch: {}, lesson: false, designs: [], use: -1, souvenirsGiven: false, seen: false }; }
+export function newCraft() { return { pouch: {}, lesson: false, designs: [], use: -1, souvenirsGiven: false, seen: false, wardrobe: [], backdrops: [], statues: [] }; }
 export function loadCraft(saved) {
   const out = newCraft();
   if (!saved || typeof saved !== 'object') return out;
@@ -131,6 +205,9 @@ export function loadCraft(saved) {
     return look && { ...look, n: Number.isInteger(d.n) && d.n > 0 ? Math.min(POUCH_MAX, d.n) : 0 };
   }).filter(Boolean);
   out.use = Number.isInteger(saved.use) && saved.use >= 0 && saved.use < out.designs.length ? saved.use : -1;
+  out.wardrobe = [...new Set((Array.isArray(saved.wardrobe) ? saved.wardrobe : []).filter(cleanWear))];
+  out.backdrops = [...new Set((Array.isArray(saved.backdrops) ? saved.backdrops : []).filter(id => BACKDROP_RECIPES.some(r => r.id === id)))];
+  out.statues = (Array.isArray(saved.statues) ? saved.statues : []).map(cleanStatue).filter(Boolean).slice(0, STATUE.max);
   return out;
 }
 
@@ -152,3 +229,19 @@ export function makeCubes(craft, look) {
 }
 // The cube a battle throws: your chosen design while you have any, else a plain one (null).
 export function cubeToThrow(craft) { const d = craft?.designs?.[craft.use]; return d && d.n > 0 ? d : null; }
+
+// Make once and keep: an accessory or a backdrop. -> true when made (false: already yours, unknown, or too little in the pouch)
+export function makeAccessory(craft, id) {
+  const a = accessoryOf(id);
+  if (!a || craft.wardrobe.includes(id) || !pouchTake(craft, accessoryNeed(a))) return false;
+  craft.wardrobe.push(id); return true;
+}
+export function makeBackdrop(craft, id) {
+  const r = BACKDROP_RECIPES.find(q => q.id === id);
+  if (!r || craft.backdrops.includes(id) || !pouchTake(craft, backdropNeed(r))) return false;
+  craft.backdrops.push(id); return true;
+}
+export function makeTreat(craft, t) {
+  if (cleanTint(t) == null || !pouchTake(craft, treatNeed(t))) return false;
+  return pouchAdd(craft, treatId(t), 1) > 0;
+}
