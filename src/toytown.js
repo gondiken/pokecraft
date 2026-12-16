@@ -220,8 +220,11 @@ export function toytownLand(world, put) {
   for (const [x, y, z] of port) put(x, y, z, B.PLANKS);
   const r = 0.35, pend = C.pendulum;
   L.stones.push({ id: 'toycog', toy: true, home: { x: (P.x0 + P.x1 + 1) / 2, y: P.top + 1 + r, z: (P.z0 + P.z1 + 1) / 2 }, boxes: t => [pendulumBox(t)] });
-  L.bowls.push({ id: 'toycog', x: C.socket[0], y: C.chamber.y0 + r, z: C.socket[1], case: { id: 'toycog', front: port, cells: [], block: B.PLANKS } });
-  void pend;
+  // owner 2026-12-16 ("the ball was behind the pendulum but nothing happened"): a cog that comes to rest anywhere past the pendulum (on the
+  // window's sill or in the chamber) rolls into the socket; the old 0.7 catch left a cog lying on the sill, and one lying at the sill's
+  // edge sat inside the pendulum's swing, so lifting it again bonked it home
+  const W0 = C.window, catchBox = { x0: pend.x1 + 0.05, x1: C.chamber.x1 + 1, y0: W0.y0, y1: W0.y1 + 1, z0: W0.z0, z1: W0.z1 + 1 };
+  L.bowls.push({ id: 'toycog', x: C.socket[0], y: C.chamber.y0 + r, z: C.socket[1], catchBox, case: { id: 'toycog', front: port, cells: [], block: B.PLANKS } });
   // 5 Charm: the gatekeeper goat in the passage (charm.js: a 'big' mood), its nook north of it
   const CH = world.charm, gc = []; for (let y = G0; y <= TOY_BASE + H.h; y++) gc.push([H.goat, y, H.z]);
   for (const [x, y, z] of gc) put(x, y, z, PROP);

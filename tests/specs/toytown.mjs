@@ -56,7 +56,7 @@ export default async function ({ browser, base, t }) {
   if (want('node')) {
     const TB = await import('../toytownbots.mjs'), { WAYS_HELP } = await import('../../src/wayshelp.js');
     WAYS_HELP.misses = false;
-    for (const s of ['sneak', 'zap', 'rewind', 'lift', 'charm']) {
+    for (const s of ['sneak', 'zap', 'rewind', 'lift', 'charm', 'shut']) { // (shut: owner 2026-12-16, nobody gets in over the roofs or counts a step backwards)
       const { out, problems } = await TB.STEP_RUNS[s](), rows = Object.entries(out).map(([k, v]) => `${k} ${v.wins}/${v.of}`).join(', ');
       t.ok(!problems.length, `${s}: ${rows}${problems.length ? ' PROBLEMS ' + problems.join('; ') : ''}`);
     }

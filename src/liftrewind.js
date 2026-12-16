@@ -421,7 +421,10 @@ export class LiftRewindRun {
   settle(S, ev) { // a stone that came to rest: in a bowl?
     for (const B0 of this.bowls) {
       const b = B0.b;
-      if (B0.stone || Math.abs(S.pos.x - b.x) > FLOAT.catch || Math.abs(S.pos.z - b.z) > FLOAT.catch || Math.abs(S.pos.y - b.y) > 0.3) continue;
+      const k = b.catchBox; // (2026-12-16, Toytown's cog: a stone that comes to rest anywhere in that box rolls into the bowl)
+      const caught = k ? S.pos.x >= k.x0 && S.pos.x <= k.x1 && S.pos.y >= k.y0 && S.pos.y <= k.y1 && S.pos.z >= k.z0 && S.pos.z <= k.z1
+        : Math.abs(S.pos.x - b.x) <= FLOAT.catch && Math.abs(S.pos.z - b.z) <= FLOAT.catch && Math.abs(S.pos.y - b.y) <= 0.3;
+      if (B0.stone || !caught) continue;
       S.pos.x = b.x; S.pos.z = b.z; S.pos.y = b.y; // (it rolls into the bowl's middle)
       S.bowl = B0; B0.stone = S; B0.open = true;
       for (const [x, y, z] of b.case.front) this.set(x, y, z, B.AIR);

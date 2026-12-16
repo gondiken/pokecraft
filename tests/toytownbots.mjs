@@ -224,7 +224,7 @@ export async function runRewind({ tries = TRIES } = {}) {
 }
 
 /* ---- 4 LIFT: the cog through the window ---- */
-export function cogBrain({ waits = true, late = 0.15, slow = false } = {}) {
+export function cogBrain({ waits = true, late = 0.15, slow = false, dropX = null } = {}) {
   return () => (E, t, st) => {
     const p = E.player, R = E.w.trials.liftrewind, S = R.stones.find(q => q.s.id === 'toycog'), C = E.T.COG;
     if (!near(p, C.stand[0], C.stand[1], 0.3) && S.state !== 'held') { steer(p, C.stand[0], C.stand[1]); return { KeyW: true }; }
@@ -234,7 +234,7 @@ export function cogBrain({ waits = true, late = 0.15, slow = false } = {}) {
       const dx = q.x - S.pos.x, dy = q.y - S.pos.y, dz = q.z - S.pos.z, L = Math.hypot(dx, dy, dz), k = L > 1 ? 1 / L : 1;
       p.lookAt({ x: S.pos.x + dx * k - off.x, y: S.pos.y + dy * k - off.y, z: S.pos.z + dz * k - off.z });
     };
-    const y = 15.75, wait = { x: 251.2, y, z: 29 }, socket = { x: C.socket[0], y, z: 29 };
+    const y = 15.75, wait = { x: 251.2, y, z: 29 }, socket = { x: dropX ?? C.socket[0], y, z: 29 }; // (dropX: a child lets go as soon as it is past the pendulum)
     st.phase ??= 0;
     if (st.phase === 0) { aim(wait); if (Math.hypot(S.pos.x - wait.x, S.pos.y - wait.y) < 0.12) st.phase = 1; return {}; }
     if (st.phase === 1) { // wait for the pendulum to have just swung past the window (it comes back in a half swing)
@@ -245,7 +245,7 @@ export function cogBrain({ waits = true, late = 0.15, slow = false } = {}) {
     if (slow && st.n2 == null) st.n2 = 0;
     if (slow && (st.n2++ % 2)) return {}; // (a slow, careful hand: half the time it holds still)
     aim(socket);
-    if (Math.abs(S.pos.x - C.socket[0]) < 0.1) { st.press = true; st.phase = 3; } // (Drop!)
+    if (Math.abs(S.pos.x - socket.x) < 0.1) { st.press = true; st.phase = 3; } // (Drop!)
     return {};
   };
 }
@@ -255,6 +255,7 @@ export async function runLift({ tries = TRIES } = {}) {
   rows(E, 'lift', {
     skilled: { body: B.lifter, brain: cogBrain(), want: 'always' },
     kid: { body: B.lifter, brain: cogBrain({ late: 0.4 }), want: 'mostly' },
+    sill: { body: B.lifter, brain: cogBrain({ dropX: 253.2 }), want: 'always' }, // (owner 2026-12-16: let go on the window's sill, just past the pendulum: it rolls in)
     straight: { body: B.lifter, brain: cogBrain({ waits: false }), want: 'never' },
     slowStraight: { body: B.lifter, brain: cogBrain({ waits: false, slow: true }), want: 'report' },
     nonLifter: { body: B.zapper, brain: cogBrain(), want: 'never' },
@@ -289,9 +290,29 @@ export async function runCharm({ tries = TRIES } = {}) {
   return { out, problems };
 }
 
-export const STEP_RUNS = { sneak: runSneak, zap: runZap, rewind: runRewind, lift: runLift, charm: runCharm };
+/* ---- the town is shut (owner 2026-12-16): from Scribble Castle's summit nobody walks or flies the roofs into a yard; walking the
+   Toppling Tunnel backwards from the Gear Yard never counts the tram's step ---- */
+export async function runShut({ tries = TRIES } = {}) {
+  const E = await toySetup(), out = {}, problems = [], B = E.body, T = E.T, Y = T.YARDS;
+  const inYard = E2 => { const q = E2.player.pos, x = Math.floor(q.x), z = Math.floor(q.z); return q.y < 15 && ['toy', 'depot', 'gear', 'square'].some(n => x >= Y[n].x0 && x <= Y[n].x1 && z >= Y[n].z0 && z <= Y[n].z1); };
+  const anyStep = E2 => inYard(E2) || Object.values(E2.w.trials.toytown.done).some(Boolean);
+  // off the summit's north edge, walking or flying north, north-west or north-east, at several places along it
+  const starts = [233.5, 246.5, 252.5, 260.5, 268.5, 273.5].map(x => [x, 41, 89]);
+  for (const [row, body, fly] of [['walker', B.walker, false], ['flier', B.flier, true], ['climber', E.C.bodyOf('sproutle', E.S.SPECIES.sproutle), false]]) for (const fps of [60, 20]) {
+    let wins = 0, n = 0;
+    for (const yaw of [0, 0.6, -0.6]) for (const st of starts) { n++; if (play(E, { body, start: st, yaw, fps, secs: 20, brain: (E2) => { E2.player.yaw = yaw; return { KeyW: true, Space: fly }; }, won: anyStep }).won) wins++; }
+    out[`shut:${row}@${fps}`] = { wins, of: n, median: null, misses: 0 };
+    if (wins) problems.push(`shut: a ${row} off the summit got into a yard or a step ${wins}/${n} at ${fps} fps`);
+  }
+  // backwards through the tunnel (the gates as built): the Depot never counts as the tram's step
+  rows(E, 'shut', { backwards: { body: B.flier, brain: () => (E2) => { E2.player.yaw = -Math.PI / 2; E2.player.pitch = 0; return { KeyW: true }; }, want: 'never' } },
+    { tries: 2, secs: 15, start: [T.ARCH.x0 - 2.5, 11, 12], yaw: -Math.PI / 2, won: E2 => E2.w.trials.toytown.done.zap || E2.w.trials.toytown.done.rewind, period: 3 }, out, problems);
+  return { out, problems };
+}
+
+export const STEP_RUNS = { sneak: runSneak, zap: runZap, rewind: runRewind, lift: runLift, charm: runCharm, shut: runShut };
 if (typeof process !== "undefined" && import.meta.url === `file://${process.argv[1]}`) {
-  const which = (process.env.TOY_STEPS || 'sneak,zap,rewind,lift,charm').split(',');
+  const which = (process.env.TOY_STEPS || 'sneak,zap,rewind,lift,charm,shut').split(',');
   let bad = 0;
   for (const s of which) {
     const { out, problems } = await STEP_RUNS[s]();

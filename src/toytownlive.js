@@ -14,6 +14,7 @@ const MID = { x: 264, z: 43 };
 export const TOY_WORDS = {
   enter: '🧸 Clockwork Toytown! Every step needs another of your creatures.',
   stall: 'The tram ran out of zap! Zap the poles as you go by.',
+  roof: 'Whoa, the frozen roofs are too slippy! Toytown\'s way in is its gate.', // (owner 2026-12-16: the town is shut from above)
   crush: 'Bonk! A gate fell on you. Wait until its hand is low.',
   late: 'Too late to turn that gate back! Rewind it as soon as it falls.',
   done: {
@@ -81,6 +82,7 @@ export class ToytownLook extends ToyPiece {
     if (e.kind === 'board') play('fizzlift');
     else if (e.kind === 'stall') { play('miss'); this.say('stall', TOY_WORDS.stall); }
     else if (e.kind === 'puffed' && p) { play('boing'); this.s.puff?.({ x: p.pos.x, y: p.pos.y + 1, z: p.pos.z, colour: 0xffffff }); }
+    else if (e.kind === 'roof') this.say('roof', TOY_WORDS.roof);
     else if (e.kind === 'arrive') play('doorchime');
     else if (e.kind === 'done') { play('win'); this.saveStep(e.step); }
   }

@@ -8,10 +8,16 @@
 //                  and it stays done: `keys(beaten)` puts every saved one back (the marchers stand still, the tram's tunnel is clear,
 //                  the gates stay up, the cog sits in its socket, the goat stays in its nook).
 import { B } from './blocks.js';
-import { TRAM, YARDS, STEPS, toyKey, STREET } from './toytown.js';
+import { TRAM, YARDS, STEPS, toyKey, STREET, ARCH, TOY_ICE, GATE } from './toytown.js';
+import { TOYTOWN } from './pagelands.js';
 import { WaysHelp } from './wayshelp.js';
 
 export const TRAM_RULES = { stall: 1.0, board: 0.6 }; // a stalled tram puffs you back after `stall` s; you board when you stand on it
+// owner 2026-12-16 ("I came to that space from the top ... it said I completed a stage"): the town is shut from above. From Scribble Castle's
+// summit (40) you could step down onto the toy-block wall (33) and walk the frozen roofs into any yard. Now anyone up among the roofs
+// (feet from `y0` to `y1` inside the town's box, not in the Clock Square, where the Windy Crag and its fan go up, and not on Windy Heights,
+// whose own falls come first) slides off and is puffed back outside the gate. GUESS: puffed to the gate, not back to the summit.
+export const ROOFS = { y0: TOY_ICE + 1, y1: 36, open: YARDS.square };
 const inB = (b, x, z) => x >= b.x0 && x < b.x1 + 1 && z >= b.z0 && z < b.z1 + 1;
 export const MARCHERS = ['toylamp', ...STREET.marchers.map(m => m.id)];
 
@@ -37,6 +43,7 @@ export class ToytownRun {
   // everything back as built but the steps done (a reload of the live part, each bot try)
   reset() {
     if (this.seat) this.seat.leave();
+    this.was = null;
     this.u = this.done.zap ? TRAM.to : TRAM.from; this.state = this.done.zap ? 'parked' : 'stop'; this.window = null;
     this.tube();
   }
@@ -75,9 +82,19 @@ export class ToytownRun {
     const ev = this.events; this.events = [];
     const pos = p.pos, x = Math.floor(pos.x), z = Math.floor(pos.z), T = this.trials;
     // the steps: where you got to (each yard is reached only through its step), the cog in its socket, the goat aside
-    if (!this.done.sneak && inB(YARDS.toy, x, z) && pos.y < 15) this.finish('sneak');
-    if (!this.done.zap && inB(YARDS.depot, x, z) && pos.y < 15) this.finish('zap');
-    if (!this.done.rewind && inB(YARDS.gear, x, z) && pos.y < 15) this.finish('rewind');
+    // (owner 2026-12-16: a yard counts only when you came in through its step: from the street, by the tram (its arrival, below), out of the
+    // tunnel's west end. Walking the Toppling Tunnel backwards from the Gear Yard used to count the Depot as the tram's step)
+    const was = this.was; this.was = { x, z, y: pos.y };
+    const from = b => was && inB(b, was.x, was.z) && was.y < 15;
+    const street = { x0: STREET.x0, x1: STREET.x1, z0: STREET.z0, z1: STREET.z1 }, tunnel = { x0: ARCH.x0, x1: ARCH.x1, z0: ARCH.z0, z1: ARCH.z1 };
+    if (!this.done.sneak && inB(YARDS.toy, x, z) && pos.y < 15 && from(street)) this.finish('sneak');
+    if (!this.done.rewind && inB(YARDS.gear, x, z) && pos.y < 15 && from(tunnel)) this.finish('rewind');
+    // the roofs: slide off, back outside the gate
+    const R = ROOFS;
+    if (pos.y >= R.y0 && pos.y < R.y1 && x >= TOYTOWN.x0 && x <= TOYTOWN.x1 && z >= TOYTOWN.z0 && z <= TOYTOWN.z1 && !inB(R.open, x, z) && !p.carry && !T?.windy?.last) {
+      p.pos.set(GATE.out[0], 11, GATE.out[1]); p.vel.set(0, 0, 0); p.yaw = -Math.PI / 2; // (outside the gate, facing it; the ground there is 10)
+      ev.push({ kind: 'puffed', id: 'toyroof' }, { kind: 'roof' });
+    }
     if (!this.done.lift && T?.liftrewind?.bowls.find(b => b.b.id === 'toycog')?.open) this.finish('lift');
     if (!this.done.charm && T?.charm?.grumps.find(Q => Q.g.id === 'toygoat')?.state === 'aside') this.finish('charm');
     // the tram
